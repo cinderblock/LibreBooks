@@ -31,6 +31,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Figures line up down a column (Inter's default figures are proportional). */
+.mantine-Table-table,
+.mantine-NumberInput-input,
+.mantine-Kbd-root {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Native controls don't inherit the page font by default. */
 button,
 input,
@@ -232,6 +239,35 @@ samp {
   transform: scale(0.99);
 }
 
+/* ---- Sheets --------------------------------------------------------------------- */
+
+/*
+ * Mantine 9 turns size="auto" into var(--drawer-size-auto) and never defines it,
+ * so an "auto" sheet filled the whole screen. Defined here: a sheet as tall as
+ * what's in it.
+ */
+.mantine-Drawer-root {
+  --drawer-size-auto: auto;
+}
+
+/* A bottom sheet (Mantine marks one with --drawer-align: flex-end on its root): rounded top
+   corners only, and a grab handle that says it can be dismissed. */
+.mantine-Drawer-root[style*='--drawer-align: flex-end'] .mantine-Drawer-content {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mantine-Drawer-root[style*='--drawer-align: flex-end'] .mantine-Drawer-content::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--mantine-color-default-border);
+}
+
 /* ---- Notifications slide in from the edge they live on --------------------------- */
 
 .mantine-Notification-root {
@@ -240,32 +276,10 @@ samp {
 
 /* ---- Shared keyframes ------------------------------------------------------------- */
 
-/* A panel arriving: rises a few pixels as it fades in. */
-@keyframes lb-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
+/* Global keyframes (CSS modules scope animation names, so modules keep their own copies). */
 @keyframes lb-fade-in {
   from {
     opacity: 0;
-  }
-}
-
-/* A row or card being added to a list. */
-@keyframes lb-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-
-/* A value that just changed (a total, a balance): a brief tint behind it. */
-@keyframes lb-flash {
-  from {
-    background-color: color-mix(in srgb, var(--mantine-primary-color-filled) 22%, transparent);
   }
 }
 
@@ -277,51 +291,19 @@ samp {
   }
 }
 
-/* Utility classes for those keyframes. `backwards`, never `forwards`: a transform
-   left filling would make the element a containing block for fixed descendants. */
-.lb-rise-in {
-  animation: lb-rise-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
-}
-
-.lb-fade-in {
-  animation: lb-fade-in var(--lb-dur-base) var(--lb-ease-standard) backwards;
-}
-
+/* `backwards`, never `forwards`: a transform left filling would make the element a containing block for fixed descendants. */
 .lb-swap-in {
   display: inline-flex;
   animation: lb-swap-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
-}
-
-.lb-pop-in {
-  animation: lb-pop-in var(--lb-dur-base) var(--lb-ease-out) backwards;
-}
-
-/*
- * A custom clickable surface (a card, a tile, a list row): hover tint, a press
- * that gives slightly, and a focus ring for keyboards. Use with `data-clickable`
- * or the class directly.
- */
-.lb-clickable {
-  cursor: pointer;
-  transition: var(--lb-hover-transition);
-}
-
-@media (hover: hover) {
-  .lb-clickable:hover {
-    background-color: var(--mantine-color-default-hover);
-  }
-}
-
-.lb-clickable:focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
-  outline-offset: 2px;
 }
 
 /* A badge that is a link (a form's "From Sales Order 12"). */
 .lb-badge-link {
   cursor: pointer;
   border: 0;
-  transition: var(--lb-hover-transition), filter var(--lb-dur-fast) var(--lb-ease-standard);
+  transition:
+    var(--lb-hover-transition),
+    filter var(--lb-dur-fast) var(--lb-ease-standard);
 }
 
 @media (hover: hover) {
@@ -339,32 +321,12 @@ samp {
   outline-offset: 2px;
 }
 
-/* A card that opens something: lifts on hover. */
-.lb-card-link {
-  cursor: pointer;
-  transition: var(--lb-hover-transition);
-}
-
-@media (hover: hover) {
-  .lb-card-link:hover {
-    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--mantine-color-default-border));
-    box-shadow: var(--mantine-shadow-sm);
-    transform: translateY(-1px);
-  }
-}
-
-.lb-card-link:active {
-  transform: translateY(0) scale(0.99);
-  box-shadow: none;
-}
-
-.lb-card-link:focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
-  outline-offset: 2px;
-}
-
 /* ---- Reduced motion -------------------------------------------------------------- */
 
+/*
+ * Mantine's own transitions honour this through the theme (respectReducedMotion).
+ * Here: keyframes end at once, and only colours ease; lifts and presses don't move.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -373,12 +335,6 @@ samp {
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     scroll-behavior: auto !important;
-  }
-  .mantine-ActionIcon-root:active,
-  .mantine-CloseButton-root:active,
-  .mantine-Button-root:active,
-  .lb-card-link:hover,
-  .lb-card-link:active {
-    transform: none !important;
+    transition-property: color, background-color, border-color, box-shadow, opacity !important;
   }
 }

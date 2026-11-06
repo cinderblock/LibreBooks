@@ -7,7 +7,7 @@
 
 import { Alert, Anchor, Button, Card, Center, FileInput, Group, Loader, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAppWindow, IconFolderOpen, IconPlus } from '@tabler/icons-react';
+import { IconAppWindow, IconBuildingStore, IconChevronRight, IconFolderOpen, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
@@ -22,6 +22,7 @@ import { openNewWindow, wantsNewWindow } from '~/lib/newWindow';
 import { useIsMobile } from '~/lib/useMobile';
 import { CompanyInfoFields } from '~/screens/CompanyInfoFields';
 import { AlphaTitle } from '~/alpha/AlphaNotice';
+import classes from './shell.module.css';
 
 export function CompanyPicker({ force = false }: { /** Always show the list (the user menu's "Open another company"), even with one company. */ force?: boolean }) {
   const navigate = useNavigate();
@@ -81,7 +82,12 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
             <Group gap="xs" wrap="nowrap">
               <Button
                 variant="subtle"
-                justify="space-between"
+                color="gray"
+                c="var(--mantine-color-text)"
+                justify="flex-start"
+                leftSection={<IconBuildingStore size={18} color="var(--mantine-primary-color-filled)" />}
+                rightSection={<IconChevronRight size={16} className={classes.go} />}
+                className={classes.company}
                 style={{ flex: 1 }}
                 onClick={(e) => (wantsNewWindow(e) ? openNewWindow(home(c.id)) : navigate(home(c.id)))}
                 onAuxClick={(e) => {

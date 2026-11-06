@@ -71,7 +71,16 @@
 }
 
 .buttonGrid > :global(.mantine-Button-root) {
-  padding-inline: var(--mantine-spacing-xs);
+  height: auto;
+  min-height: 36px;
+  padding: 6px var(--mantine-spacing-xs);
+}
+
+/* A long label ("Enter Credit Card Charges") wraps inside its cell rather than being cut off. */
+.buttonGrid > :global(.mantine-Button-root) :global(.mantine-Button-label) {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
 }
 
 .clickable {

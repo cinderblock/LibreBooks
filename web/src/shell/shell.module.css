@@ -306,6 +306,32 @@
   }
 }
 
+/* ---- Company picker -------------------------------------------------------- */
+
+/* A company to open: name to the left, a chevron at the right that leans in on hover. */
+.company :global(.mantine-Button-inner) {
+  width: 100%;
+}
+
+.company :global(.mantine-Button-label) {
+  flex: 1;
+  font-weight: 600;
+}
+
+.go {
+  opacity: 0.45;
+  transition:
+    transform var(--lb-dur-base) var(--lb-ease-out),
+    opacity var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .company:hover .go {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+}
+
 /* ---- Mobile -------------------------------------------------------------- */
 
 .mobile {
@@ -358,7 +384,8 @@
   flex: 1;
   min-width: 0;
   font-weight: 650;
-  font-size: var(--mantine-font-size-lg);
+  /* A phone's navigation-bar title size: long QuickBooks window names need the room. */
+  font-size: 17px;
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -72,7 +72,7 @@ function Users() {
             <Table.Tr key={u.id} onClick={() => setSelected(u.id)} data-testid="user-row" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(u.id)} aria-label={`${u.display_name}, ${ROLE_LABEL[u.role]}`}>
               <Table.Td>{u.display_name}</Table.Td>
               <Table.Td>
-                <Badge variant="light" color={u.role === 'admin' ? 'grape' : u.role === 'bookkeeper' ? 'teal' : 'gray'}>
+                <Badge variant="light" size={mobile ? 'xs' : 'sm'} color={u.role === 'admin' ? 'grape' : u.role === 'bookkeeper' ? 'teal' : 'gray'}>
                   {ROLE_LABEL[u.role]}
                 </Badge>
               </Table.Td>
@@ -81,7 +81,17 @@ function Users() {
                   <When iso={u.created_at} />
                 </Table.Td>
               )}
-              <Table.Td>{u.disabled_at ? <Badge color="red" variant="light">Disabled</Badge> : <Text span c="dimmed">Active</Text>}</Table.Td>
+              <Table.Td>
+                {u.disabled_at ? (
+                  <Badge color="red" variant="light" size={mobile ? 'xs' : 'sm'}>
+                    Disabled
+                  </Badge>
+                ) : (
+                  <Text span size="sm" c="dimmed">
+                    Active
+                  </Text>
+                )}
+              </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

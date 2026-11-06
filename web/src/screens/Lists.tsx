@@ -218,7 +218,7 @@ function ItemsList() {
       rows={rows}
       loading={isLoading}
       error={error}
-      columns={[col(0, 'Type', '140px'), col(1, 'Description', 'minmax(200px, 2fr)'), col(2, 'Account', 'minmax(160px, 1.5fr)'), col(3, 'Price', '90px', 'right'), col(4, 'Cost', '90px', 'right')]}
+      columns={[col(0, 'Type', '160px'), col(1, 'Description', 'minmax(200px, 2fr)'), col(2, 'Account', 'minmax(160px, 1.5fr)'), col(3, 'Price', '90px', 'right'), col(4, 'Cost', '90px', 'right')]}
     />
   );
 }

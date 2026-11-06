@@ -84,7 +84,7 @@ function Enrollments() {
               <Table.Tr key={e.id} data-testid="enrollment-row">
                 <Table.Td>{e.purpose === 'add_device' ? (names.get(e.user_id ?? '') ?? e.user_id) : (e.display_name ?? <Text span c="dimmed">(name chosen when enrolling)</Text>)}</Table.Td>
                 <Table.Td>
-                  <Badge variant="light" color={e.purpose === 'add_device' ? 'grape' : 'teal'}>
+                  <Badge variant="light" size={mobile ? 'xs' : 'sm'} color={e.purpose === 'add_device' ? 'grape' : 'teal'} styles={{ label: { overflow: 'visible' } }}>
                     {PURPOSE_LABEL[e.purpose]}
                   </Badge>
                 </Table.Td>

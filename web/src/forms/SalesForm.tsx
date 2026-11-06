@@ -566,10 +566,12 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
       </div>
       <div>
         {salesTax && (
-          <Group gap="xs" grow mb="xs">
+          // The tax item's name ("Juniper County Sales Tax") gets the room; a tax code is a word.
+          <Group gap="xs" mb="xs" wrap={mobile ? 'wrap' : 'nowrap'} align="flex-start">
             <Select
               label="Tax"
               size="xs"
+              style={mobile ? { flex: '1 1 100%' } : { flex: 1, minWidth: 0 }}
               data={taxItems.filter((i) => i.is_active || i.id === draft.sales_tax_item_id).map((i) => ({ value: i.id, label: i.name }))}
               value={draft.sales_tax_item_id}
               onChange={(id) => {
@@ -582,6 +584,7 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
             <Select
               label="Customer Tax Code"
               size="xs"
+              w={mobile ? '100%' : 120}
               data={codeList.filter((c) => c.is_active || c.id === draft.customer_tax_code_id).map((c) => ({ value: c.id, label: c.name }))}
               value={draft.customer_tax_code_id}
               onChange={(customer_tax_code_id) => update({ customer_tax_code_id })}

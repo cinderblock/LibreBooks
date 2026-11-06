@@ -78,7 +78,7 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
           {title}
         </span>
         <AlphaBadge size="xs" />
-        <FixtureBadge />
+        <FixtureBadge size="xs" />
         <LiveIndicator status={live} />
         <ActionIcon variant="subtle" size="xl" aria-label="Search" onClick={() => spotlight.open()}>
           <IconSearch size={22} />

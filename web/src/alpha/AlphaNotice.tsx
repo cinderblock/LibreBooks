@@ -119,7 +119,8 @@ export function AlphaBadge({ size = 'sm' }: { size?: 'xs' | 'sm' | 'md' }) {
       variant="light"
       color="orange"
       size={size}
-      style={{ cursor: 'pointer', flexShrink: 0 }}
+      className="lb-badge-link"
+      style={{ flexShrink: 0 }}
       onClick={() => notice.view()}
       aria-label="Alpha software: read the notice"
       data-testid="alpha-badge"
