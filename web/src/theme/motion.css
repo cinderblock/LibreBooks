@@ -145,6 +145,15 @@ samp {
   animation: lb-fade-in var(--lb-dur-base) var(--lb-ease-standard);
 }
 
+/* An unticked box or radio darkens its border under the pointer, as a field does. */
+@media (hover: hover) {
+  .mantine-Checkbox-root:not([data-disabled]) .mantine-Checkbox-input:not(:checked, :disabled):hover,
+  .mantine-Checkbox-body:hover .mantine-Checkbox-input:not(:checked, :disabled),
+  .mantine-Radio-body:hover .mantine-Radio-radio:not(:checked, :disabled) {
+    border-color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
+  }
+}
+
 /* Switch thumbs travel with a little spring. */
 .mantine-Switch-thumb,
 .mantine-Switch-track {

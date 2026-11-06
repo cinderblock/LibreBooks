@@ -178,6 +178,12 @@ Ctrl+W/T/N/Tab can't be captured).
   through `windows/handoff.ts` (as memorized transactions are): the person
   sees the invoice, receipt or bill before anything is saved, and the number,
   terms and dates are the form's.
+- Type and motion follow `plans/ui-polish.md`: Inter is self-hosted; the theme
+  (`src/theme/`) gives every overlay its transition (dialogs grow from what
+  opened them, dropdowns unfold from their anchor); custom clickable surfaces
+  get hover, press and focus cues; nothing animates in the way of typing, and
+  reduced motion turns movement off. Confirmations use `confirmAction()`
+  (`components/confirm.tsx`), never `window.confirm`.
 
 ## Architecture
 
@@ -382,8 +388,8 @@ window, so popovers, entry rows and dialogs that handle Escape themselves must
   reports scroll sideways inside the grid with the label column sticky;
   reconcile shows one column at a time with the difference pinned; bank-feed
   downloads and attachments are cards; the user detail is a full-screen drawer;
-  the list editors stack their fields under the tabs with the Save bar fixed
-  above the tab bar; nothing scrolls the page sideways (asserted at 375px).
+  the list editors stack their fields under the tabs with the Save bar sticky
+  at the foot of the window; nothing scrolls the page sideways (asserted at 375px).
 - Inputs are 16px on touch (no iOS zoom), use `inputMode`/`enterKeyHint`, QuickFill
   opens its list on tap, keyboard hints are hidden on touch. Safe-area insets
   respected. The camera input uses `capture="environment"`.
