@@ -18,6 +18,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
+import { confirmAction } from '~/components/confirm';
 
 export const LIST_TITLES: Record<string, string> = {
   items: 'Item List',
@@ -89,7 +90,7 @@ function Frame({ list, rows, columns, loading, error, newParams, noun, quickRepo
   const create = () => open(paths.newRecord(list, newParams));
   const edit = (r: Row) => open(paths.record(list, r.id));
   const remove = async (r: Row) => {
-    if (!window.confirm(`Delete the ${noun} "${r.name}"?`)) return;
+    if (!(await confirmAction({ title: `Delete this ${noun}?`, message: `"${r.name}" will be deleted.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: r.id, editSeq: r.edit_seq });
       notifications.show({ message: `Deleted ${r.name}.` });

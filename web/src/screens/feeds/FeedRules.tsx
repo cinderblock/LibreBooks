@@ -14,6 +14,7 @@ import { MoneyField } from '~/inputs/MoneyField';
 import { AccountQuickFill, ClassQuickFill, NameQuickFill } from '~/inputs/pickers';
 import { formatMoney } from '~/lib/money';
 import { useIsMobile } from '~/lib/useMobile';
+import { confirmAction } from '~/components/confirm';
 
 const blankRule = (): FeedRule => ({
   id: '',
@@ -125,7 +126,17 @@ export function FeedRules() {
                   <ActionIcon size="sm" variant="subtle" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
                     <IconPencil size={14} />
                   </ActionIcon>
-                  <ActionIcon size="sm" variant="subtle" color="red" aria-label={`Delete ${r.name}`} onClick={() => window.confirm(`Delete the rule "${r.name}"?`) && void run(() => api.deleteFeedRule(co, r.id), 'Rule deleted.')}>
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    color="red"
+                    aria-label={`Delete ${r.name}`}
+                    onClick={() =>
+                      void confirmAction({ title: 'Delete this rule?', message: `"${r.name}" will no longer sort downloads.`, confirmLabel: 'Delete', danger: true }).then((ok) => {
+                        if (ok) void run(() => api.deleteFeedRule(co, r.id), 'Rule deleted.');
+                      })
+                    }
+                  >
                     <IconTrash size={14} />
                   </ActionIcon>
                 </Group>

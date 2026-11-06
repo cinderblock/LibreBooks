@@ -26,6 +26,7 @@ import { useWindow, useWindows } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton } from './common';
 import { MemorizeModal } from './MemorizeModal';
 import { hasErrors, noErrors, type FormErrors, type TxnFormSpec } from './model';
+import { confirmAction } from '~/components/confirm';
 
 export interface TxnFormOptions<D> {
   spec: TxnFormSpec<D>;
@@ -158,7 +159,7 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
 
   const remove = async () => {
     if (!saved) return;
-    if (!window.confirm(`Delete this ${noun}? This can't be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete this ${noun}?`, message: "This can't be undone.", confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: saved.id, editSeq: saved.edit_seq });
       notifications.show({ message: `${capitalize(noun)} deleted.`, color: 'gray' });
@@ -170,7 +171,7 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
 
   const voidIt = async () => {
     if (!saved) return;
-    if (!window.confirm(`Void this ${noun}? Its amounts become zero; it stays in the books marked VOID.`)) return;
+    if (!(await confirmAction({ title: `Void this ${noun}?`, message: 'Its amounts become zero; it stays in the books marked VOID.', confirmLabel: 'Void', danger: true }))) return;
     try {
       await voidM.mutateAsync({ id: saved.id, editSeq: saved.edit_seq });
       notifications.show({ message: `${capitalize(noun)} voided.`, color: 'gray' });

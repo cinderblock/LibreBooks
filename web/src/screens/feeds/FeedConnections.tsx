@@ -16,6 +16,7 @@ import { DateField } from '~/inputs/DateField';
 import { AccountQuickFill } from '~/inputs/pickers';
 import { formatDate } from '~/lib/dates';
 import { useIsMobile } from '~/lib/useMobile';
+import { confirmAction } from '~/components/confirm';
 
 const PROVIDER_LABEL: Record<ProviderSettings['provider'], string> = { File: 'File import', SimpleFin: 'SimpleFIN', OfxDirect: 'Direct Connect', Plaid: 'Plaid', Teller: 'Teller' };
 const FEED_ACCOUNT_TYPES = ['Bank', 'CreditCard', 'OtherCurrentAsset', 'OtherCurrentLiability', 'LongTermLiability'] as const;
@@ -60,7 +61,7 @@ export function FeedConnections({ onImport }: { onImport(accountId: string | nul
     }
   };
   const remove = async (c: FeedConnection) => {
-    if (!window.confirm(`Remove "${c.name}"? Its downloads stay; its credentials are deleted unless another connection uses them.`)) return;
+    if (!(await confirmAction({ title: `Remove "${c.name}"?`, message: 'Its downloads stay; its credentials are deleted unless another connection uses them.', confirmLabel: 'Remove', danger: true }))) return;
     try {
       await api.deleteFeedConnection(co, c.id, c.edit_seq);
       refresh();

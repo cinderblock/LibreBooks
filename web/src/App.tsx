@@ -23,6 +23,7 @@ import { CompanyShell } from './shell/CompanyShell';
 import { AlphaNoticeModal } from './alpha/AlphaNotice';
 import { theme } from './theme';
 import { installOriginTracking } from './theme/origin';
+import { ConfirmHost } from './components/confirm';
 
 installOriginTracking();
 
@@ -64,6 +65,7 @@ export function App() {
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <Notifications position="top-right" limit={4} />
       <AlphaNoticeModal />
+      <ConfirmHost />
       <QueryClientProvider client={queryClient}>
         <ApiProvider client={client}>
           <KeyboardProvider>

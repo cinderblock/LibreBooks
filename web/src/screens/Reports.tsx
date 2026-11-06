@@ -54,6 +54,7 @@ import { useOpenWindow, useWindow, useWindows } from '~/windows/WindowsProvider'
 import { paths } from '~/windows/paths';
 import { ShortcutButton } from '~/forms/common';
 import classes from './screens.module.css';
+import { confirmAction } from '~/components/confirm';
 
 const FORMAT_ICON: Record<ExportFormat, typeof IconDownload> = { Xlsx: IconFileSpreadsheet, Pdf: IconFileTypePdf, Csv: IconFileTypeCsv };
 
@@ -137,7 +138,7 @@ export function ReportCenter() {
                     aria-label={`Delete memorized report ${s.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (window.confirm(`Delete the memorized report "${s.name}"?`)) del.mutate(s.id);
+                      void confirmAction({ title: 'Delete this memorized report?', message: `"${s.name}" will be deleted.`, confirmLabel: 'Delete', danger: true }).then((ok) => ok && del.mutate(s.id));
                     }}
                   >
                     <IconTrash size={16} />

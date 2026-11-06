@@ -23,6 +23,7 @@ import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import formClasses from '~/forms/forms.module.css';
+import { confirmAction } from '~/components/confirm';
 
 export function Reconcile() {
   const win = useWindow();
@@ -104,8 +105,14 @@ function Begin({ account, beginning, history }: { account: { id: string; full_na
             <Button
               variant="default"
               loading={undo.isPending}
-              onClick={() => {
-                if (!window.confirm(`Undo the reconciliation of ${formatDate(last.statement_date)}? Its ${last.cleared_txn_ids.length} cleared transactions become uncleared again.`)) return;
+              onClick={async () => {
+                const ok = await confirmAction({
+                  title: `Undo the reconciliation of ${formatDate(last.statement_date)}?`,
+                  message: `Its ${last.cleared_txn_ids.length} cleared transactions become uncleared again.`,
+                  confirmLabel: 'Undo reconciliation',
+                  danger: true,
+                });
+                if (!ok) return;
                 undo.mutate(undefined, { onSuccess: () => notifications.show({ message: 'Last reconciliation undone.', color: 'gray' }), onError: (e) => setError(describeError(e)) });
               }}
             >
@@ -312,7 +319,7 @@ function ReconcileWindow({ account, rec }: { account: { id: string; full_name: s
             variant="subtle"
             color="red"
             onClick={() => {
-              if (window.confirm('Discard this reconciliation? Marks made so far are cleared.')) discard.mutate(rec.id, { onError: (e) => setError(describeError(e)) });
+              void confirmAction({ title: 'Discard this reconciliation?', message: 'Marks made so far are cleared.', confirmLabel: 'Discard', danger: true }).then((ok) => ok && discard.mutate(rec.id, { onError: (e) => setError(describeError(e)) }));
             }}
           >
             Discard

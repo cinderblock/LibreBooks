@@ -25,6 +25,7 @@ import { paths } from '~/windows/paths';
 import { useWindow, useWindows } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, RemoteChangeBanner, ShortcutButton } from './common';
 import { hasErrors, noErrors, type FormErrors } from './model';
+import { confirmAction } from '~/components/confirm';
 
 /** What `useRecordForm` needs from an editor's pure model. */
 export interface RecordFormSpec<L extends ListName, D> {
@@ -187,7 +188,7 @@ export function useRecordForm<L extends ListName, D>({ spec, saved, params, onSa
 
   const remove = async () => {
     if (!saved) return;
-    if (!window.confirm(`Delete this ${noun}? This can't be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete this ${noun}?`, message: "This can't be undone.", confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: saved.id, editSeq: saved.edit_seq });
       notifications.show({ message: `${capitalize(noun)} deleted.`, color: 'gray' });

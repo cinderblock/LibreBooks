@@ -38,6 +38,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Dialog and sheet titles read as titles. */
+.mantine-Modal-title,
+.mantine-Drawer-title {
+  font-weight: 600;
+}
+
 /* Native controls don't inherit the page font by default. */
 button,
 input,

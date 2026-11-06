@@ -21,6 +21,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { useWindow, useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
+import { confirmAction } from '~/components/confirm';
 
 export function openAccount(open: (p: string) => void, a: Account) {
   open(hasRegister(a.account_type) ? paths.register(a.id) : paths.report('AccountQuickReport', { acct: a.id, dates: 'ThisFiscalYearToDate' }));
@@ -57,7 +58,7 @@ export function ChartOfAccounts() {
   useShortcut('record.delete', () => current && void remove(current), { enabled });
 
   const remove = async (a: Account) => {
-    if (!window.confirm(`Delete the account "${a.full_name}"?`)) return;
+    if (!(await confirmAction({ title: 'Delete this account?', message: `"${a.full_name}" will be deleted.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: a.id, editSeq: a.edit_seq });
       notifications.show({ message: `Deleted ${a.full_name}.` });

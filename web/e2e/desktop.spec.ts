@@ -232,8 +232,9 @@ test('reconcile: begin, mark all deposits, the difference moves, discard', async
   await rec.getByTestId('reconcile-deposits').getByRole('button', { name: 'Mark All', exact: true }).click();
   await expect(rec.getByTestId('reconcile-deposits').getByRole('checkbox').first()).toBeChecked();
   await expect(rec.getByTestId('reconcile-summary').getByLabel('Difference')).not.toHaveText(diffBefore!);
-  page.once('dialog', (d) => void d.accept());
   await rec.getByRole('button', { name: 'Discard' }).click();
+  // The app's own confirm dialog, not the browser's.
+  await page.getByRole('dialog', { name: 'Discard this reconciliation?' }).getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByTestId('reconcile-begin')).toBeVisible();
 });
 
@@ -709,8 +710,8 @@ test('deleting an account in use is refused with the reason; terms are edited in
   await page.keyboard.press('Control+E');
   const editor = page.getByTestId('record-account');
   await expect(page.getByRole('tab', { name: 'Edit Account: Checking' })).toBeVisible();
-  page.once('dialog', (d) => void d.accept());
   await editor.getByRole('button', { name: /Delete/ }).click();
+  await page.getByRole('dialog', { name: 'Delete this account?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(editor.getByRole('alert')).toContainText('make it inactive instead');
   await page.keyboard.press('Escape');
   // Terms: date-driven fields appear with the kind.
