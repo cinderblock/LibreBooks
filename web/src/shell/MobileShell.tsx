@@ -23,7 +23,7 @@ import {
   IconUserPlus,
   IconUsers,
 } from '@tabler/icons-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { LiveStatus } from '~/api/context';
 import { useQuickCreate } from '~/inputs/QuickCreate';
@@ -37,9 +37,9 @@ import { WindowHost } from './WindowHost';
 import classes from './shell.module.css';
 import { AlphaBadge } from '~/alpha/AlphaNotice';
 
-function SheetItem({ icon, label, onClick, todo }: { icon: ReactNode; label: string; onClick(): void; todo?: boolean }) {
+function SheetItem({ icon, label, onClick, todo, index = 0 }: { icon: ReactNode; label: string; onClick(): void; todo?: boolean; index?: number }) {
   return (
-    <UnstyledButton className={classes.sheetItem} onClick={onClick} data-todo={todo || undefined}>
+    <UnstyledButton className={classes.sheetItem} onClick={onClick} data-todo={todo || undefined} style={{ '--i': index } as CSSProperties}>
       {icon}
       {label}
     </UnstyledButton>
@@ -73,7 +73,10 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
         ) : (
           <span style={{ width: 8 }} />
         )}
-        <span className={classes.mtitle}>{title}</span>
+        {/* Keyed by window, so a new title slides in rather than swapping in place. */}
+        <span key={active?.key ?? 'none'} className={classes.mtitle} data-changed={state.windows.length > 1 || undefined}>
+          {title}
+        </span>
         <AlphaBadge size="xs" />
         <FixtureBadge />
         <LiveIndicator status={live} />
@@ -86,35 +89,44 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
       </main>
       <nav className={classes.tabbar} aria-label="Main">
         <UnstyledButton className={classes.tabbarItem} data-active={tab(['home'])} onClick={() => go(paths.home())}>
-          <IconHome size={24} stroke={1.6} />
+          <span className={classes.tabbarIcon}>
+            <IconHome size={22} stroke={1.6} />
+          </span>
           Home
         </UnstyledButton>
         <UnstyledButton className={classes.tabbarItem} data-active={tab(['customers'])} onClick={() => go(paths.customers())}>
-          <IconUsers size={24} stroke={1.6} />
+          <span className={classes.tabbarIcon}>
+            <IconUsers size={22} stroke={1.6} />
+          </span>
           Customers
         </UnstyledButton>
-        <ActionIcon className={classes.plus} size={54} radius="xl" aria-label="Create" onClick={() => setPlus(true)}>
+        <ActionIcon className={classes.plus} size={54} radius="xl" aria-label="Create" data-open={plus || undefined} onClick={() => setPlus(true)}>
           <IconPlus size={28} />
         </ActionIcon>
         <UnstyledButton className={classes.tabbarItem} data-active={tab(['banking', 'register', 'check'])} onClick={() => go(paths.banking())}>
-          <IconBuildingBank size={24} stroke={1.6} />
+          <span className={classes.tabbarIcon}>
+            <IconBuildingBank size={22} stroke={1.6} />
+          </span>
           Banking
         </UnstyledButton>
         <UnstyledButton className={classes.tabbarItem} data-active={tab(['vendors', 'employees', 'reports', 'report', 'accounts', 'list', 'company', 'find'])} onClick={() => setMore(true)}>
-          <IconDots size={24} stroke={1.6} />
+          <span className={classes.tabbarIcon}>
+            <IconDots size={22} stroke={1.6} />
+          </span>
           More
         </UnstyledButton>
       </nav>
 
       <Drawer opened={plus} onClose={() => setPlus(false)} position="bottom" size="auto" title="Create" radius="md">
         <div className={classes.sheetGrid}>
-          <SheetItem icon={<IconChecks size={26} />} label="Write Check" onClick={() => go(paths.newCheck())} />
-          <SheetItem icon={<IconFileInvoice size={26} />} label="Invoice" onClick={() => go(paths.form('invoice'))} />
-          <SheetItem icon={<IconCash size={26} />} label="Receive Payment" onClick={() => go(paths.form('receive-payment'))} />
-          <SheetItem icon={<IconReceipt size={26} />} label="Enter Bill" onClick={() => go(paths.form('bill'))} />
-          <SheetItem icon={<IconBuildingBank size={26} />} label="Deposit" onClick={() => go(paths.form('deposit'))} />
-          <SheetItem icon={<IconCreditCard size={26} />} label="Card Charge" onClick={() => go(paths.form('cc-charge'))} />
+          <SheetItem index={0} icon={<IconChecks size={26} />} label="Write Check" onClick={() => go(paths.newCheck())} />
+          <SheetItem index={1} icon={<IconFileInvoice size={26} />} label="Invoice" onClick={() => go(paths.form('invoice'))} />
+          <SheetItem index={2} icon={<IconCash size={26} />} label="Receive Payment" onClick={() => go(paths.form('receive-payment'))} />
+          <SheetItem index={3} icon={<IconReceipt size={26} />} label="Enter Bill" onClick={() => go(paths.form('bill'))} />
+          <SheetItem index={4} icon={<IconBuildingBank size={26} />} label="Deposit" onClick={() => go(paths.form('deposit'))} />
+          <SheetItem index={5} icon={<IconCreditCard size={26} />} label="Card Charge" onClick={() => go(paths.form('cc-charge'))} />
           <SheetItem
+            index={6}
             icon={<IconUserPlus size={26} />}
             label="New Customer"
             onClick={() => {
@@ -123,6 +135,7 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
             }}
           />
           <SheetItem
+            index={7}
             icon={<IconTruck size={26} />}
             label="New Vendor"
             onClick={() => {
@@ -131,6 +144,7 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
             }}
           />
           <SheetItem
+            index={8}
             icon={<IconPlus size={26} />}
             label="New Account"
             onClick={() => {
@@ -144,12 +158,13 @@ export function MobileShell({ live, onShortcuts }: { live: LiveStatus; onShortcu
       <Drawer opened={more} onClose={() => setMore(false)} position="bottom" size="auto" title="More" radius="md">
         <Stack gap="md">
           <div className={classes.sheetGrid}>
-            {NAV_ITEMS.filter((n) => !['Home', 'Customers', 'Banking'].includes(n.label)).map((n) => (
-              <SheetItem key={n.label} icon={NAV_ICONS[n.icon]!(26)} label={n.label === 'Lists' ? 'Accounts' : n.label} onClick={() => go(n.path)} />
+            {NAV_ITEMS.filter((n) => !['Home', 'Customers', 'Banking'].includes(n.label)).map((n, i) => (
+              <SheetItem key={n.label} index={i} icon={NAV_ICONS[n.icon]!(26)} label={n.label === 'Lists' ? 'Accounts' : n.label} onClick={() => go(n.path)} />
             ))}
-            <SheetItem icon={<IconSearch size={26} />} label="Find" onClick={() => go(paths.find())} />
-            <SheetItem icon={<IconUserCircle size={26} />} label="My Account" onClick={() => go(paths.account())} />
+            <SheetItem index={5} icon={<IconSearch size={26} />} label="Find" onClick={() => go(paths.find())} />
+            <SheetItem index={6} icon={<IconUserCircle size={26} />} label="My Account" onClick={() => go(paths.account())} />
             <SheetItem
+              index={7}
               icon={<IconBuildingStore size={26} />}
               label="Companies"
               onClick={() => {

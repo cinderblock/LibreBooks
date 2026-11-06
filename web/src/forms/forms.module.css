@@ -7,12 +7,12 @@
 }
 
 .mobileForm {
+  /* Fills the window, so a short form still has its Save bar at the bottom. */
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
   padding: var(--mantine-spacing-sm);
-  /* Room for the sticky action bar. */
-  padding-bottom: 88px;
 }
 
 /* The check itself: a tinted panel laid out like the paper check. */
@@ -111,14 +111,19 @@
   padding-top: var(--mantine-spacing-sm);
 }
 
+/*
+ * The phone's Save bar: sticks to the bottom of the window while the form
+ * scrolls under it. Sticky, not fixed, so it belongs to its window (a window
+ * sliding in brings its bar along) and needs no room reserved under the form.
+ */
 .mobileActions {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(64px + env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: 0;
   z-index: 50;
+  margin: auto calc(-1 * var(--mantine-spacing-sm)) calc(-1 * var(--mantine-spacing-sm));
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  background: var(--mantine-color-body);
+  background: color-mix(in srgb, var(--mantine-color-body) 88%, transparent);
+  backdrop-filter: blur(8px);
   border-top: 1px solid var(--mantine-color-default-border);
 }
 

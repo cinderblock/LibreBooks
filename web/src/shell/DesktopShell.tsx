@@ -4,7 +4,7 @@
 import { CloseButton, Kbd, Menu, Menubar, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
 import { IconCheck, IconSearch } from '@tabler/icons-react';
-import type { MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { LiveStatus } from '~/api/context';
 import { useComboHint, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 import type { CommandId } from '~/keyboard/commands';
@@ -19,6 +19,7 @@ import { UserMenu } from './UserMenu';
 import { WindowHost } from './WindowHost';
 import classes from './shell.module.css';
 import { AlphaBadge } from '~/alpha/AlphaNotice';
+import { dropdown } from '~/theme';
 
 function Hint({ command }: { command?: CommandId }) {
   const hint = useComboHint(command ?? 'palette.open');
@@ -51,7 +52,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
   return (
     <Menubar trigger="click" aria-label="Main menu">
       {MENUS.map((m) => (
-        <Menubar.Menu key={m.label}>
+        <Menubar.Menu key={m.label} transitionProps={dropdown}>
           <Menubar.Target>{m.label}</Menubar.Target>
           <Menubar.Dropdown>
             {visibleEntries(m.entries, admin, prefs).map((e, i) =>
@@ -75,7 +76,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
           </Menubar.Dropdown>
         </Menubar.Menu>
       ))}
-      <Menubar.Menu>
+      <Menubar.Menu transitionProps={dropdown}>
         <Menubar.Target>Window</Menubar.Target>
         <Menubar.Dropdown>
           <Menu.Item rightSection={<Hint command="window.close" />} disabled={!state.active} onClick={() => state.active && windows.close(state.active)}>
@@ -100,7 +101,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
           ))}
         </Menubar.Dropdown>
       </Menubar.Menu>
-      <Menubar.Menu>
+      <Menubar.Menu transitionProps={dropdown}>
         <Menubar.Target>Help</Menubar.Target>
         <Menubar.Dropdown>
           <Menu.Item rightSection={<Text size="xs" c="dimmed">{format('help.shortcuts').join(' / ')}</Text>} onClick={onShortcuts}>
@@ -135,41 +136,117 @@ function NavRail() {
   );
 }
 
+interface Ghost {
+  key: string;
+  title: string;
+  /** Where it stood among the tabs, so it collapses in place. */
+  index: number;
+  width: number;
+  active: boolean;
+}
+
+/**
+ * Tabs open by growing into the strip and close by collapsing where they
+ * stood, so the neighbours slide over rather than jump. A closed tab lingers as
+ * a "ghost" (inert, aria-hidden) for the length of its collapse.
+ */
+function useTabGhosts(windows: readonly { key: string }[], titles: (key: string) => string, active: string | null) {
+  const els = useRef(new Map<string, HTMLDivElement>());
+  const widths = useRef(new Map<string, number>());
+  const prev = useRef<{ keys: string[]; active: string | null }>({ keys: [], active: null });
+  const titleOf = useRef(titles);
+  titleOf.current = titles;
+  const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  // Keys there when the strip first drew don't animate in (a reload isn't an "open").
+  const initial = useRef<Set<string> | null>(null);
+  if (initial.current === null) initial.current = new Set(windows.map((w) => w.key));
+  const lastTitles = useRef(new Map<string, string>());
+
+  useLayoutEffect(() => {
+    const keys = windows.map((w) => w.key);
+    const gone = prev.current.keys.flatMap((k, index) =>
+      keys.includes(k) ? [] : [{ key: k, title: lastTitles.current.get(k) ?? '', index, width: widths.current.get(k) ?? 0, active: prev.current.active === k }],
+    );
+    if (gone.length) setGhosts((g) => [...g.filter((x) => !gone.some((n) => n.key === x.key)), ...gone]);
+    // Measure for the next close: the widths as they stand now.
+    for (const k of keys) {
+      const el = els.current.get(k);
+      if (el) widths.current.set(k, el.getBoundingClientRect().width);
+      lastTitles.current.set(k, titleOf.current(k));
+    }
+    prev.current = { keys, active };
+  });
+
+  const ref = (key: string) => (el: HTMLDivElement | null) => {
+    if (el) els.current.set(key, el);
+    else els.current.delete(key);
+  };
+  const drop = (key: string) => setGhosts((g) => g.filter((x) => x.key !== key));
+  return { ghosts, ref, drop, isNew: (key: string) => !initial.current!.has(key) };
+}
+
 function WindowTabs() {
   const windows = useWindows();
   const { state } = windows;
+  const { ghosts, ref, drop, isNew } = useTabGhosts(state.windows, (k) => {
+    const w = state.windows.find((x) => x.key === k);
+    return w ? windowTitle(w, state.titles) : '';
+  }, state.active);
+
+  const tabs: ReactNode[] = state.windows.map((w) => {
+    const title = windowTitle(w, state.titles);
+    const active = w.key === state.active;
+    return (
+      <div
+        key={w.key}
+        ref={ref(w.key)}
+        role="tab"
+        aria-selected={active}
+        tabIndex={-1}
+        className={classes.tab}
+        data-active={active || undefined}
+        data-new={isNew(w.key) || undefined}
+        title={title}
+        onClick={() => windows.activate(w.key)}
+        onAuxClick={(e: MouseEvent) => {
+          if (e.button === 1) windows.close(w.key);
+        }}
+      >
+        {state.dirty[w.key] && <span className={classes.dirtyDot} aria-label="Unsaved changes" />}
+        <span className={classes.tabTitle}>{title}</span>
+        <CloseButton
+          size="xs"
+          className={classes.tabClose}
+          aria-label={`Close ${title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            windows.close(w.key);
+          }}
+        />
+      </div>
+    );
+  });
+  // Ghosts back where they stood (earlier indexes first, so later ones land right).
+  for (const g of [...ghosts].sort((a, b) => a.index - b.index)) {
+    tabs.splice(
+      Math.min(g.index, tabs.length),
+      0,
+      <div
+        key={`ghost:${g.key}`}
+        className={classes.tab}
+        data-ghost
+        data-active={g.active || undefined}
+        aria-hidden
+        style={{ '--lb-tab-w': `${g.width}px` } as CSSProperties}
+        onAnimationEnd={() => drop(g.key)}
+      >
+        <span className={classes.tabTitle}>{g.title}</span>
+      </div>,
+    );
+  }
   return (
     <div className={classes.tabs} role="tablist" aria-label="Open windows">
-      {state.windows.map((w) => {
-        const title = windowTitle(w, state.titles);
-        const active = w.key === state.active;
-        return (
-          <div
-            key={w.key}
-            role="tab"
-            aria-selected={active}
-            tabIndex={-1}
-            className={classes.tab}
-            data-active={active || undefined}
-            title={title}
-            onClick={() => windows.activate(w.key)}
-            onAuxClick={(e: MouseEvent) => {
-              if (e.button === 1) windows.close(w.key);
-            }}
-          >
-            {state.dirty[w.key] && <span className={classes.dirtyDot} aria-label="Unsaved changes" />}
-            <span className={classes.tabTitle}>{title}</span>
-            <CloseButton
-              size="xs"
-              aria-label={`Close ${title}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                windows.close(w.key);
-              }}
-            />
-          </div>
-        );
-      })}
+      {tabs}
     </div>
   );
 }

@@ -35,7 +35,10 @@ export function ThemeToggle() {
   return (
     <Tooltip label={dark ? 'Light mode' : 'Dark mode'}>
       <ActionIcon variant="subtle" color="gray" onClick={() => setColorScheme(dark ? 'light' : 'dark')} aria-label="Toggle dark mode">
-        {dark ? <IconSun size={18} /> : <IconMoon size={18} />}
+        {/* Keyed, so the new icon turns in rather than swapping in place. */}
+        <span key={dark ? 'sun' : 'moon'} className="lb-swap-in">
+          {dark ? <IconSun size={18} /> : <IconMoon size={18} />}
+        </span>
       </ActionIcon>
     </Tooltip>
   );

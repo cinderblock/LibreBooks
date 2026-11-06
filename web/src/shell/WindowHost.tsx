@@ -2,9 +2,13 @@
 // mounted, so switching back finds the half-written check exactly as it was.
 // Each window has its own error boundary: one broken screen doesn't take the
 // others (and their unsaved work) down with it.
+//
+// The window coming forward animates by how it got there (`data-enter`): a new
+// one arrives, one revealed by closing another comes back, any other switch
+// just fades. The CSS (shell.module.css) gives each its phone and desktop look.
 
 import { Alert, Button, Stack, Text } from '@mantine/core';
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { NotFound } from '~/screens/Placeholder';
 import { WINDOW_KINDS } from '~/windows/catalog';
 import { WindowProvider, useWindows } from '~/windows/WindowsProvider';
@@ -32,8 +36,27 @@ class WindowErrorBoundary extends Component<{ children: ReactNode; onClose(): vo
   }
 }
 
+type Enter = 'open' | 'back' | 'switch';
+
+/** How the active window came forward, from what was open and active before. */
+function useEnter(active: string | null, keys: readonly string[]): Enter | undefined {
+  const prev = useRef<{ active: string | null; keys: readonly string[] } | null>(null);
+  const last = useRef<{ active: string | null; enter: Enter | undefined }>({ active: null, enter: undefined });
+  const p = prev.current;
+  if (active !== last.current.active) {
+    // The first window of the session doesn't animate: there's nothing it came from.
+    const enter: Enter | undefined = !p || !p.active ? undefined : !p.keys.includes(active ?? '') ? 'open' : p.active && !keys.includes(p.active) ? 'back' : 'switch';
+    last.current = { active, enter };
+  }
+  useEffect(() => {
+    prev.current = { active, keys };
+  });
+  return last.current.enter;
+}
+
 export function WindowHost() {
   const { state, notFound, close } = useWindows();
+  const enter = useEnter(state.active, state.windows.map((w) => w.key));
   return (
     <div className={classes.host}>
       {notFound && (
@@ -44,7 +67,7 @@ export function WindowHost() {
       {state.windows.map((desc) => {
         const active = desc.key === state.active && !notFound;
         return (
-          <div key={desc.key} className={classes.window} hidden={!active} data-window={desc.key} aria-hidden={!active}>
+          <div key={desc.key} className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
             <WindowProvider desc={desc} isActive={active}>
               <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>{WINDOW_KINDS[desc.kind].render(desc)}</WindowErrorBoundary>
             </WindowProvider>

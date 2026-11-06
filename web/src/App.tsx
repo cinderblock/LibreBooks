@@ -2,9 +2,12 @@ import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/spotlight/styles.css';
+import '@fontsource-variable/inter/opsz.css';
+import '@fontsource-variable/inter/opsz-italic.css';
+import './theme/motion.css';
 import './app.css';
 
-import { createTheme, MantineProvider } from '@mantine/core';
+import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,14 +21,10 @@ import { KeyboardProvider } from './keyboard/KeyboardProvider';
 import { CompanyPicker } from './shell/CompanyPicker';
 import { CompanyShell } from './shell/CompanyShell';
 import { AlphaNoticeModal } from './alpha/AlphaNotice';
+import { theme } from './theme';
+import { installOriginTracking } from './theme/origin';
 
-const theme = createTheme({
-  primaryColor: 'teal',
-  defaultRadius: 'sm',
-  cursorType: 'pointer',
-  fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  fontFamilyMonospace: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
-});
+installOriginTracking();
 
 const router = createBrowserRouter([
   { path: '/', element: <CompanyPicker /> },

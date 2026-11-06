@@ -1,0 +1,343 @@
+/*
+ * Motion and interaction cues shared by the whole app (see plans/ui-polish.md).
+ *
+ * - Tokens: durations and easings as variables, so components agree.
+ * - Every Mantine control eases its hover/press/focus changes instead of snapping.
+ * - Dropdowns unfold from the side their anchor is on.
+ * - `prefers-reduced-motion` turns movement off (colour changes stay, instant).
+ */
+
+:root {
+  --lb-dur-fast: 120ms;
+  --lb-dur-base: 180ms;
+  --lb-dur-slow: 240ms;
+  --lb-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --lb-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --lb-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --lb-hover-transition:
+    background-color var(--lb-dur-fast) var(--lb-ease-standard), color var(--lb-dur-fast) var(--lb-ease-standard),
+    border-color var(--lb-dur-fast) var(--lb-ease-standard), box-shadow var(--lb-dur-fast) var(--lb-ease-standard),
+    opacity var(--lb-dur-fast) var(--lb-ease-standard), transform var(--lb-dur-fast) var(--lb-ease-standard);
+  /* A soft focus halo in the primary colour (inputs, cards). */
+  --lb-focus-ring: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-filled) 22%, transparent);
+}
+
+/* ---- Type -------------------------------------------------------------------- */
+
+body {
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Native controls don't inherit the page font by default. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Keys and inline code: the monospace stack, never the browser's serif-ish default. */
+kbd,
+code,
+pre,
+samp {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* ---- Controls ease their state changes ---------------------------------------- */
+
+.mantine-Button-root,
+.mantine-ActionIcon-root,
+.mantine-CloseButton-root,
+.mantine-UnstyledButton-root,
+.mantine-Menu-item,
+.mantine-Menubar-target,
+.mantine-Combobox-option,
+.mantine-Tabs-tab,
+.mantine-SegmentedControl-label,
+.mantine-NavLink-root,
+.mantine-Chip-label,
+.mantine-Pill-root,
+.mantine-Anchor-root,
+.mantine-Checkbox-input,
+.mantine-Radio-radio,
+.mantine-Spotlight-action,
+.mantine-Accordion-control,
+.mantine-Card-root[data-clickable] {
+  transition: var(--lb-hover-transition);
+}
+
+/* Mantine's Button already darkens on hover; add the same press feel to every pressable control. */
+.mantine-ActionIcon-root:not(:disabled, [data-disabled], [data-loading]):active,
+.mantine-CloseButton-root:not(:disabled, [data-disabled]):active {
+  transform: scale(0.92);
+}
+
+.mantine-Button-root:not(:disabled, [data-disabled], [data-loading]):active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Default and light buttons lift their border on hover, so an outline reads as pressable. */
+@media (hover: hover) {
+  .mantine-Button-root[data-variant='default']:not(:disabled, [data-disabled], [data-loading]):hover {
+    border-color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-2));
+  }
+  .mantine-Button-root[data-variant='filled']:not(:disabled, [data-disabled], [data-loading]):hover {
+    box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--button-bg, var(--mantine-primary-color-filled)) 70%, transparent);
+  }
+}
+
+/* Inputs: the border tints, and a soft halo marks the focused field. */
+.mantine-Input-input {
+  transition:
+    border-color var(--lb-dur-fast) var(--lb-ease-standard),
+    box-shadow var(--lb-dur-fast) var(--lb-ease-standard),
+    background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .mantine-Input-input[data-variant='default']:not(:focus, :focus-within, :disabled, [data-disabled], [data-error]):hover {
+    border-color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  }
+}
+
+.mantine-Input-input[data-variant='default']:focus,
+.mantine-Input-input[data-variant='default']:focus-within {
+  box-shadow: var(--lb-focus-ring);
+}
+
+.mantine-Input-input[data-error]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-color-error) 20%, transparent);
+}
+
+/* Switch thumbs travel with a little spring. */
+.mantine-Switch-thumb,
+.mantine-Switch-track {
+  transition:
+    left var(--lb-dur-base) var(--lb-ease-out),
+    inset-inline-start var(--lb-dur-base) var(--lb-ease-out),
+    background-color var(--lb-dur-base) var(--lb-ease-standard),
+    border-color var(--lb-dur-base) var(--lb-ease-standard);
+}
+
+/* The segmented control's indicator slides between options. */
+.mantine-SegmentedControl-indicator {
+  transition-timing-function: var(--lb-ease-out) !important;
+}
+
+/* ---- Dropdowns unfold from their anchor ------------------------------------------ */
+
+.mantine-Popover-dropdown,
+.mantine-Menu-dropdown,
+.mantine-Combobox-dropdown,
+.mantine-HoverCard-dropdown {
+  transform-origin: top center;
+}
+
+.mantine-Popover-dropdown[data-position='bottom-start'],
+.mantine-Menu-dropdown[data-position='bottom-start'],
+.mantine-Combobox-dropdown[data-position='bottom-start'],
+.mantine-HoverCard-dropdown[data-position='bottom-start'] {
+  transform-origin: top left;
+}
+
+.mantine-Popover-dropdown[data-position='bottom-end'],
+.mantine-Menu-dropdown[data-position='bottom-end'],
+.mantine-Combobox-dropdown[data-position='bottom-end'],
+.mantine-HoverCard-dropdown[data-position='bottom-end'] {
+  transform-origin: top right;
+}
+
+.mantine-Popover-dropdown[data-position='top'],
+.mantine-Menu-dropdown[data-position='top'],
+.mantine-Combobox-dropdown[data-position='top'],
+.mantine-HoverCard-dropdown[data-position='top'] {
+  transform-origin: bottom center;
+}
+
+.mantine-Popover-dropdown[data-position='top-start'],
+.mantine-Menu-dropdown[data-position='top-start'],
+.mantine-Combobox-dropdown[data-position='top-start'],
+.mantine-HoverCard-dropdown[data-position='top-start'] {
+  transform-origin: bottom left;
+}
+
+.mantine-Popover-dropdown[data-position='top-end'],
+.mantine-Menu-dropdown[data-position='top-end'],
+.mantine-Combobox-dropdown[data-position='top-end'],
+.mantine-HoverCard-dropdown[data-position='top-end'] {
+  transform-origin: bottom right;
+}
+
+.mantine-Popover-dropdown[data-position='right'],
+.mantine-Menu-dropdown[data-position='right'],
+.mantine-Combobox-dropdown[data-position='right'],
+.mantine-HoverCard-dropdown[data-position='right'],
+.mantine-Popover-dropdown[data-position='right-start'],
+.mantine-Menu-dropdown[data-position='right-start'],
+.mantine-Combobox-dropdown[data-position='right-start'],
+.mantine-HoverCard-dropdown[data-position='right-start'] {
+  transform-origin: left top;
+}
+
+.mantine-Popover-dropdown[data-position='right-end'],
+.mantine-Menu-dropdown[data-position='right-end'],
+.mantine-Combobox-dropdown[data-position='right-end'],
+.mantine-HoverCard-dropdown[data-position='right-end'] {
+  transform-origin: left bottom;
+}
+
+.mantine-Popover-dropdown[data-position='left'],
+.mantine-Menu-dropdown[data-position='left'],
+.mantine-Combobox-dropdown[data-position='left'],
+.mantine-HoverCard-dropdown[data-position='left'],
+.mantine-Popover-dropdown[data-position='left-start'],
+.mantine-Menu-dropdown[data-position='left-start'],
+.mantine-Combobox-dropdown[data-position='left-start'],
+.mantine-HoverCard-dropdown[data-position='left-start'] {
+  transform-origin: right top;
+}
+
+.mantine-Popover-dropdown[data-position='left-end'],
+.mantine-Menu-dropdown[data-position='left-end'],
+.mantine-Combobox-dropdown[data-position='left-end'],
+.mantine-HoverCard-dropdown[data-position='left-end'] {
+  transform-origin: right bottom;
+}
+
+/* Menu items: hover fill, plus a gentle nudge of the label (not of the whole row). */
+.mantine-Menu-item:not(:disabled, [data-disabled]):active {
+  transform: scale(0.99);
+}
+
+/* ---- Notifications slide in from the edge they live on --------------------------- */
+
+.mantine-Notification-root {
+  box-shadow: var(--mantine-shadow-lg);
+}
+
+/* ---- Shared keyframes ------------------------------------------------------------- */
+
+/* A panel arriving: rises a few pixels as it fades in. */
+@keyframes lb-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes lb-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A row or card being added to a list. */
+@keyframes lb-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* A value that just changed (a total, a balance): a brief tint behind it. */
+@keyframes lb-flash {
+  from {
+    background-color: color-mix(in srgb, var(--mantine-primary-color-filled) 22%, transparent);
+  }
+}
+
+/* An icon replaced by another (light/dark): the new one turns in. */
+@keyframes lb-swap-in {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.5);
+  }
+}
+
+/* Utility classes for those keyframes. `backwards`, never `forwards`: a transform
+   left filling would make the element a containing block for fixed descendants. */
+.lb-rise-in {
+  animation: lb-rise-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
+}
+
+.lb-fade-in {
+  animation: lb-fade-in var(--lb-dur-base) var(--lb-ease-standard) backwards;
+}
+
+.lb-swap-in {
+  display: inline-flex;
+  animation: lb-swap-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
+}
+
+.lb-pop-in {
+  animation: lb-pop-in var(--lb-dur-base) var(--lb-ease-out) backwards;
+}
+
+/*
+ * A custom clickable surface (a card, a tile, a list row): hover tint, a press
+ * that gives slightly, and a focus ring for keyboards. Use with `data-clickable`
+ * or the class directly.
+ */
+.lb-clickable {
+  cursor: pointer;
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .lb-clickable:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
+}
+
+.lb-clickable:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+/* A card that opens something: lifts on hover. */
+.lb-card-link {
+  cursor: pointer;
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .lb-card-link:hover {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--mantine-color-default-border));
+    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-1px);
+  }
+}
+
+.lb-card-link:active {
+  transform: translateY(0) scale(0.99);
+  box-shadow: none;
+}
+
+.lb-card-link:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+/* ---- Reduced motion -------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .mantine-ActionIcon-root:active,
+  .mantine-CloseButton-root:active,
+  .mantine-Button-root:active,
+  .lb-card-link:hover,
+  .lb-card-link:active {
+    transform: none !important;
+  }
+}

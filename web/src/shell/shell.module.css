@@ -20,6 +20,7 @@
 
 .brand {
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--mantine-primary-color-filled);
   padding: 0 var(--mantine-spacing-xs);
   white-space: nowrap;
@@ -34,16 +35,25 @@
   align-items: center;
   gap: 8px;
   height: 26px;
-  padding: 0 8px;
+  padding: 0 4px 0 8px;
   min-width: 260px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-sm);
   color: var(--mantine-color-dimmed);
   font-size: var(--mantine-font-size-sm);
+  transition: var(--lb-hover-transition);
 }
 
-.searchButton:hover {
-  background: var(--mantine-color-default-hover);
+@media (hover: hover) {
+  .searchButton:hover {
+    background: var(--mantine-color-default-hover);
+    border-color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+    color: var(--mantine-color-text);
+  }
+}
+
+.searchButton:active {
+  transform: scale(0.99);
 }
 
 .body {
@@ -64,24 +74,61 @@
 }
 
 .railItem {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   padding: 8px 2px;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--mantine-radius-md);
   font-size: 11px;
-  color: var(--mantine-color-text);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
+  transition: var(--lb-hover-transition);
 }
 
-.railItem:hover {
-  background: var(--mantine-color-default-hover);
+.railItem svg {
+  transition: transform var(--lb-dur-base) var(--lb-ease-out);
 }
 
+@media (hover: hover) {
+  .railItem:hover {
+    background: var(--mantine-color-default-hover);
+    color: var(--mantine-color-text);
+  }
+
+  .railItem:hover svg {
+    transform: translateY(-1px);
+  }
+}
+
+.railItem:active svg {
+  transform: scale(0.9);
+}
+
+/* The active section: a tinted pill, and an accent bar against the rail's edge. */
 .railItem[data-active] {
   background: var(--mantine-primary-color-light);
-  color: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-light-color);
   font-weight: 600;
+}
+
+.railItem::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--mantine-primary-color-filled);
+  transform: translateY(-50%);
+  transition: height var(--lb-dur-base) var(--lb-ease-out);
+}
+
+.railItem[data-active]::before {
+  height: 60%;
 }
 
 .main {
@@ -105,6 +152,7 @@
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -115,17 +163,93 @@
   border-bottom: 0;
   border-radius: var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0;
   font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
   background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
   cursor: pointer;
   white-space: nowrap;
   flex: 0 0 auto;
+  overflow: hidden;
+  transition:
+    var(--lb-hover-transition),
+    height var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .tab:not([data-active], [data-ghost]):hover {
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+    color: var(--mantine-color-text);
+  }
 }
 
 .tab[data-active] {
   background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
   font-weight: 600;
   height: 30px;
   margin-bottom: -1px;
+}
+
+/* The active tab's accent along its top edge, drawn out from the middle. */
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--mantine-primary-color-filled);
+  transform: scaleX(0);
+  transition: transform var(--lb-dur-base) var(--lb-ease-out);
+}
+
+.tab[data-active]::before {
+  transform: scaleX(1);
+}
+
+/* The close button shows on the active tab and on hover; it keeps its space, so titles never shift. */
+.tabClose {
+  opacity: 0;
+}
+
+.tab[data-active] .tabClose,
+.tab:hover .tabClose,
+.tabClose:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tabClose {
+    opacity: 1;
+  }
+}
+
+/* A window opened: its tab grows into the strip. */
+.tab[data-new] {
+  animation: lb-tab-in var(--lb-dur-base) var(--lb-ease-out) backwards;
+}
+
+@keyframes lb-tab-in {
+  from {
+    max-width: 0;
+    opacity: 0;
+    padding-inline: 0;
+  }
+}
+
+/* A window closed: its tab collapses where it stood and the neighbours slide over. */
+.tab[data-ghost] {
+  pointer-events: none;
+  max-width: var(--lb-tab-w);
+  animation: lb-tab-out var(--lb-dur-base) var(--lb-ease-in) forwards;
+}
+
+@keyframes lb-tab-out {
+  to {
+    max-width: 0;
+    opacity: 0;
+    padding-inline: 0;
+    border-width: 0;
+    margin-inline: -1px;
+  }
 }
 
 .tabTitle {
@@ -139,12 +263,14 @@
   border-radius: 50%;
   background: var(--mantine-color-orange-6);
   flex: 0 0 auto;
+  animation: lb-pop-in var(--lb-dur-base) var(--lb-ease-out) backwards;
 }
 
 .host {
   flex: 1;
   min-height: 0;
   position: relative;
+  overflow: clip;
 }
 
 .window {
@@ -159,6 +285,27 @@
   display: none;
 }
 
+/*
+ * The window coming forward (data-enter, from WindowHost). Plays each time a
+ * window goes from hidden to shown. Short, and never in the way of typing:
+ * focus and keys land at once, only the paint eases in.
+ */
+.window[data-enter='open'] {
+  animation: lb-window-open var(--lb-dur-slow) var(--lb-ease-out);
+}
+
+.window[data-enter='switch'],
+.window[data-enter='back'] {
+  animation: lb-fade-in var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@keyframes lb-window-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* ---- Mobile -------------------------------------------------------------- */
 
 .mobile {
@@ -166,6 +313,33 @@
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
+}
+
+/* Windows are a stack on a phone: a new one pushes in from the right, Back brings the one before in from the left. */
+.mobile .window[data-enter='open'] {
+  animation: lb-push-in var(--lb-dur-slow) var(--lb-ease-out);
+}
+
+.mobile .window[data-enter='back'] {
+  animation: lb-pop-back var(--lb-dur-slow) var(--lb-ease-out);
+}
+
+.mobile .window[data-enter='switch'] {
+  animation: lb-fade-in var(--lb-dur-base) var(--lb-ease-standard);
+}
+
+@keyframes lb-push-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes lb-pop-back {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
 }
 
 .mheader {
@@ -183,12 +357,18 @@
 .mtitle {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 650;
   font-size: var(--mantine-font-size-lg);
+  letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   padding-left: 4px;
+}
+
+/* A new title slides up into place as the window changes. */
+.mtitle[data-changed] {
+  animation: lb-rise-in var(--lb-dur-base) var(--lb-ease-out);
 }
 
 .mmain {
@@ -220,12 +400,35 @@
   gap: 2px;
   height: 100%;
   font-size: 11px;
+  font-weight: 500;
   color: var(--mantine-color-dimmed);
+  transition: color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+/* The icon sits in a pill that fills in for the active tab. */
+.tabbarIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 28px;
+  border-radius: 14px;
+  transition:
+    background-color var(--lb-dur-base) var(--lb-ease-standard),
+    transform var(--lb-dur-fast) var(--lb-ease-out);
+}
+
+.tabbarItem:active .tabbarIcon {
+  transform: scale(0.9);
 }
 
 .tabbarItem[data-active] {
-  color: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-light-color);
   font-weight: 600;
+}
+
+.tabbarItem[data-active] .tabbarIcon {
+  background: var(--mantine-primary-color-light);
 }
 
 .plus {
@@ -235,6 +438,15 @@
   border-radius: 50%;
   margin-top: -18px;
   box-shadow: var(--mantine-shadow-md);
+}
+
+/* The plus turns into a close mark while its sheet is up. */
+.plus svg {
+  transition: transform var(--lb-dur-slow) var(--lb-ease-out);
+}
+
+.plus[data-open] svg {
+  transform: rotate(45deg);
 }
 
 .sheetGrid {
@@ -255,10 +467,21 @@
   border: 1px solid var(--mantine-color-default-border);
   text-align: center;
   font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  transition: var(--lb-hover-transition);
+  /* Each tile rises in a beat after the one before (--i is set per tile). */
+  animation: lb-rise-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms + 60ms);
+}
+
+.sheetItem svg {
+  color: var(--mantine-primary-color-filled);
 }
 
 .sheetItem:active {
   background: var(--mantine-color-default-hover);
+  transform: scale(0.96);
 }
 
 .sheetItem[data-todo] {
@@ -270,18 +493,27 @@
   height: 8px;
   border-radius: 50%;
   flex: 0 0 auto;
+  transition: background-color var(--lb-dur-base) var(--lb-ease-standard);
 }
 
 .live[data-status='open'] {
   background: var(--mantine-color-teal-6);
 }
 
+/* Connecting: a slow pulse, so "trying" looks different from "stuck". */
 .live[data-status='connecting'] {
   background: var(--mantine-color-yellow-6);
+  animation: lb-pulse 1.2s ease-in-out infinite;
 }
 
 .live[data-status='error'] {
   background: var(--mantine-color-red-6);
+}
+
+@keyframes lb-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 @media print {
@@ -297,8 +529,33 @@
     height: auto;
     overflow: visible;
   }
+  .host {
+    overflow: visible;
+  }
   .window {
     position: static;
     overflow: visible;
+    animation: none !important;
+  }
+}
+
+/* Local copies of the shared keyframes (theme/motion.css): CSS modules scope animation names to the file. */
+@keyframes lb-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lb-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes lb-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
   }
 }
