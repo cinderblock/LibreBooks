@@ -10,6 +10,11 @@
   --warn-fg: #8a4b00;
   --error-bg: #fdecec;
   --error-fg: #a11d1d;
+  --hover: rgba(0, 0, 0, 0.045);
+  --accent-hover: #176a47;
+  --ring: rgba(28, 124, 84, 0.22);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   font-family: system-ui, -apple-system, 'Segoe UI', Ubuntu, Cantarell, sans-serif;
   font-size: 14px;
   color: var(--fg);
@@ -27,6 +32,9 @@
     --warn-fg: #ffcf8a;
     --error-bg: #3d1a1a;
     --error-fg: #ffb3b3;
+    --hover: rgba(255, 255, 255, 0.06);
+    --accent-hover: #22946a;
+    --ring: rgba(56, 178, 128, 0.3);
   }
 }
 
@@ -130,6 +138,16 @@ input[type='number'] {
   border-radius: 6px;
   padding: 6px 8px;
   width: 100%;
+  transition:
+    border-color 120ms var(--ease),
+    box-shadow 120ms var(--ease);
+}
+
+input[type='text']:focus,
+input[type='number']:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+  outline: none;
 }
 
 input[type='number'] {
@@ -148,6 +166,7 @@ input[readonly] {
 
 button {
   font: inherit;
+  font-weight: 500;
   color: inherit;
   background: var(--field);
   border: 1px solid var(--line);
@@ -155,6 +174,21 @@ button {
   padding: 6px 12px;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
+    color 120ms var(--ease),
+    box-shadow 120ms var(--ease),
+    transform 120ms var(--ease);
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--dim);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
 button:disabled {
@@ -168,12 +202,39 @@ button.primary {
   color: var(--accent-text);
 }
 
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: 0 2px 6px -2px var(--accent);
+}
+
 button.link {
   border: none;
   background: none;
   padding: 0;
   color: var(--accent);
   text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+button.link:active:not(:disabled) {
+  transform: none;
+}
+
+label.choice:hover input,
+label.check:hover input {
+  filter: brightness(0.95);
+}
+
+input[type='radio'],
+input[type='checkbox'] {
+  accent-color: var(--accent);
 }
 
 code {
@@ -181,6 +242,7 @@ code {
 }
 
 .banner {
+  animation: rise-in 240ms var(--ease-out);
   margin: 8px 20px;
   padding: 10px 12px;
   border-radius: 6px;
@@ -221,4 +283,26 @@ footer {
 
 [hidden] {
   display: none !important;
+}
+
+/* Sections that appear (the local / remote details, warnings) ease in rather than pop. */
+.detail,
+.warn {
+  animation: rise-in 200ms var(--ease-out);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
