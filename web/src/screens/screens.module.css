@@ -27,13 +27,29 @@
   padding: var(--mantine-spacing-sm) 4px;
   border-radius: var(--mantine-radius-md);
   border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
   text-align: center;
   min-height: 84px;
   justify-content: center;
+  transition: var(--lb-hover-transition);
 }
 
-.action:hover {
-  background: var(--mantine-color-default-hover);
+/* A shortcut tile: lifts, tints its border, and its icon rises to meet the pointer. */
+@media (hover: hover) {
+  .action:hover {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--mantine-color-default-border));
+    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-1px);
+  }
+
+  .action:hover .actionIcon {
+    transform: translateY(-2px) scale(1.06);
+  }
+}
+
+.action:active {
+  transform: scale(0.98);
+  box-shadow: none;
 }
 
 .action[data-todo] {
@@ -41,11 +57,63 @@
 }
 
 .actionIcon {
+  display: flex;
   color: var(--mantine-primary-color-filled);
+  transition: transform var(--lb-dur-base) var(--lb-ease-out);
+}
+
+/* Anything that opens on a click: rows tint, cards lift. */
+/* A phone's row of form buttons as an even grid. */
+.buttonGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mantine-spacing-xs);
+}
+
+.buttonGrid > :global(.mantine-Button-root) {
+  padding-inline: var(--mantine-spacing-xs);
 }
 
 .clickable {
   cursor: pointer;
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .clickable:global(.mantine-Card-root):hover {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--mantine-color-default-border));
+    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-1px);
+  }
+}
+
+.clickable:global(.mantine-Card-root):active {
+  transform: scale(0.99);
+  box-shadow: none;
+}
+
+/* A card inside a button (the Report Center): the button gets the focus ring, the card the lift. */
+.cardLink {
+  display: block;
+  height: 100%;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.cardLink > :global(.mantine-Card-root) {
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .cardLink:hover > :global(.mantine-Card-root) {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--mantine-color-default-border));
+    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-1px);
+  }
+}
+
+.cardLink:active > :global(.mantine-Card-root) {
+  transform: scale(0.99);
+  box-shadow: none;
 }
 
 /* Two fields side by side on a phone (From / To). */
@@ -94,6 +162,13 @@
   cursor: default;
   border-bottom: 1px solid var(--mantine-color-default-border);
   user-select: none;
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .listRow:not([data-selected]):hover {
+    background: var(--mantine-color-default-hover);
+  }
 }
 
 .listHead > *,
@@ -134,8 +209,8 @@
 .centerList {
   display: flex;
   flex-direction: column;
-  width: 340px;
-  flex: 0 0 340px;
+  width: 380px;
+  flex: 0 0 380px;
   min-height: 0;
   gap: var(--mantine-spacing-xs);
 }
@@ -234,4 +309,9 @@
   padding: 12px var(--mantine-spacing-sm);
   border-bottom: 1px solid var(--mantine-color-default-border);
   width: 100%;
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.mobileRow:active {
+  background: var(--mantine-color-default-hover);
 }

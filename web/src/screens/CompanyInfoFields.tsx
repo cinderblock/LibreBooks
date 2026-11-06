@@ -10,6 +10,12 @@ import { AddressFields } from '~/forms/records/AddressFields';
 export const MONTHS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: new Date(2000, i, 1).toLocaleString(undefined, { month: 'long' }) }));
 const TAX_FORMS = ['Form1040', 'Form1065', 'Form1120', 'Form1120S', 'Form990', 'Form990PF', 'Form990T', 'Other'];
 
+/** `Form1120S` → "Form 1120-S", `Form990PF` → "Form 990-PF": the stored value as the IRS writes it. */
+export function taxFormLabel(form: string): string {
+  const m = /^Form(\d+)([A-Z]*)$/.exec(form);
+  return m ? `Form ${m[1]}${m[2] ? `-${m[2]}` : ''}` : form;
+}
+
 export function CompanyInfoFields({ draft, onChange, fieldError, autoFocusName = true }: { draft: CompanyInfo; onChange(info: CompanyInfo): void; /** The server's 400 `invalid` message for a field, if it named one. */ fieldError?(field: string): string | undefined; autoFocusName?: boolean }) {
   const set = (patch: Partial<CompanyInfo>) => onChange({ ...draft, ...patch });
   const prefs = draft.preferences;
@@ -30,7 +36,7 @@ export function CompanyInfoFields({ draft, onChange, fieldError, autoFocusName =
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <TextInput label="EIN / tax id" value={draft.ein ?? ''} onChange={(e) => set({ ein: e.currentTarget.value || null })} aria-label="EIN" />
         <Select label="Fiscal year starts" data={MONTHS} value={String(draft.fiscal_year_start_month)} onChange={(v) => v && set({ fiscal_year_start_month: Number(v) })} allowDeselect={false} error={err('fiscal_year_start_month')} aria-label="Fiscal year starts" />
-        <Select label="Income tax form" data={TAX_FORMS} value={draft.tax_form} onChange={(v) => set({ tax_form: v })} clearable aria-label="Income tax form" />
+        <Select label="Income tax form" data={TAX_FORMS.map((f) => ({ value: f, label: taxFormLabel(f) }))} value={draft.tax_form} onChange={(v) => set({ tax_form: v })} clearable aria-label="Income tax form" />
       </SimpleGrid>
       <Text fw={500} mt="xs">
         Preferences

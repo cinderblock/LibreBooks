@@ -9,6 +9,7 @@ import { notifications } from '@mantine/notifications';
 import { IconDeviceMobile, IconKey, IconLink, IconUserPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { LoadingRows } from '~/components/LoadingRows';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError } from '~/api/errors';
 import { useCompanyInfo, useInvalidate, useSession, useUser, useUsers } from '~/api/hooks';
@@ -66,6 +67,7 @@ function Users() {
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
+          {users.isLoading && <LoadingRows cols={mobile ? 3 : 4} />}
           {rows.map((u) => (
             <Table.Tr key={u.id} onClick={() => setSelected(u.id)} data-testid="user-row" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(u.id)} aria-label={`${u.display_name}, ${ROLE_LABEL[u.role]}`}>
               <Table.Td>{u.display_name}</Table.Td>

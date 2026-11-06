@@ -297,7 +297,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
           )}
           <SimpleGrid cols={{ base: 1, md: twoSided ? 2 : 1 }} spacing="md">
             {twoSided && (
-              <Stack gap="sm" className={mobile ? undefined : classes.headerGrid} style={{ display: 'flex' }}>
+              <Stack gap="sm" className={mobile ? undefined : classes.panel}>
                 <Text fw={600} size="sm">
                   Purchase information
                 </Text>
@@ -309,7 +309,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
                 <NameQuickFill label="Preferred vendor" kinds={['Vendor']} value={it.preferred_vendor_id} onChange={(preferred_vendor_id) => setItem({ preferred_vendor_id })} aria-label="Preferred vendor" />
               </Stack>
             )}
-            <Stack gap="sm" className={mobile ? undefined : classes.headerGrid} style={{ display: 'flex' }}>
+            <Stack gap="sm" className={mobile ? undefined : classes.panel}>
               <Text fw={600} size="sm">
                 {twoSided ? 'Sales information' : 'Sale'}
               </Text>
@@ -323,7 +323,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
             </Stack>
           </SimpleGrid>
           {t === 'Inventory' && (
-            <Stack gap="sm" className={mobile ? undefined : classes.headerGrid} style={{ display: 'flex' }}>
+            <Stack gap="sm" className={mobile ? undefined : classes.panel}>
               <Text fw={600} size="sm">
                 Inventory information
               </Text>

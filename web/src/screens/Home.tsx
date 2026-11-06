@@ -2,8 +2,8 @@
 // what's owed both ways, the common forms one click away, and the latest
 // transactions.
 
-import { Badge, Card, Group, SimpleGrid, Skeleton, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
-import { IconBuildingBank, IconChecks, IconFileInvoice, IconReceipt, IconReportMoney, IconCash, IconListTree, IconCreditCard } from '@tabler/icons-react';
+import { Button, Card, Group, SimpleGrid, Skeleton, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
+import { IconBuildingBank, IconChecks, IconFileInvoice, IconReceipt, IconReportMoney, IconCash, IconListTree, IconCreditCard, IconChevronRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useAccounts, useBalanceMap, useCompanyInfo, useTxns } from '~/api/hooks';
 import { naturalBalance } from '~/lib/accountTypes';
@@ -27,9 +27,10 @@ function Action({ icon, label, path, command, todo }: { icon: ReactNode; label: 
       <Text size="sm" fw={500}>
         {label}
       </Text>
-      {command && hint && !mobile && (
-        <Text size="xs" c="dimmed">
-          {hint}
+      {/* Every desktop tile keeps the hint's line, so the labels line up across the row. */}
+      {!mobile && (
+        <Text size="xs" c="dimmed" style={command && hint ? undefined : { visibility: 'hidden' }} aria-hidden={!(command && hint)}>
+          {(command && hint) || ' '}
         </Text>
       )}
     </UnstyledButton>
@@ -113,9 +114,14 @@ export function Home() {
           <Card withBorder padding="sm">
             <Group justify="space-between" mb="xs">
               <Text fw={600}>Recent transactions</Text>
-              <Badge variant="light" className={classes.clickable} onClick={() => open(paths.report('TransactionListByDate', { dates: 'ThisMonthToDate' }))}>
-                All
-              </Badge>
+              <Button
+                variant="subtle"
+                size="compact-xs"
+                rightSection={<IconChevronRight size={14} />}
+                onClick={() => open(paths.report('TransactionListByDate', { dates: 'ThisMonthToDate' }))}
+              >
+                View all
+              </Button>
             </Group>
             {recent.isLoading ? (
               <Skeleton h={160} />

@@ -70,6 +70,11 @@ samp {
   transition: var(--lb-hover-transition);
 }
 
+/* Table rows (highlightOnHover) ease their tint too. */
+.mantine-Table-tr {
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
 /* Mantine's Button already darkens on hover; add the same press feel to every pressable control. */
 .mantine-ActionIcon-root:not(:disabled, [data-disabled], [data-loading]):active,
 .mantine-CloseButton-root:not(:disabled, [data-disabled]):active {
@@ -111,6 +116,20 @@ samp {
 
 .mantine-Input-input[data-error]:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-color-error) 20%, transparent);
+}
+
+/* A disclosure's chevron turns to point down as its section opens (the control carries aria-expanded). */
+.lb-chevron {
+  transition: transform var(--lb-dur-base) var(--lb-ease-out);
+}
+
+[aria-expanded='true'] .lb-chevron {
+  transform: rotate(90deg);
+}
+
+/* Tab panels fade in as they're chosen (Mantine keeps them mounted and toggles display). */
+.mantine-Tabs-panel {
+  animation: lb-fade-in var(--lb-dur-base) var(--lb-ease-standard);
 }
 
 /* Switch thumbs travel with a little spring. */
@@ -294,6 +313,28 @@ samp {
 }
 
 .lb-clickable:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+/* A badge that is a link (a form's "From Sales Order 12"). */
+.lb-badge-link {
+  cursor: pointer;
+  border: 0;
+  transition: var(--lb-hover-transition), filter var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .lb-badge-link:hover {
+    filter: brightness(0.94) saturate(1.2);
+  }
+}
+
+.lb-badge-link:active {
+  transform: scale(0.97);
+}
+
+.lb-badge-link:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: 2px;
 }

@@ -23,7 +23,7 @@ import { useEnterBehavior } from '~/lib/prefs';
 import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
-import { CompanyInfoFields, MONTHS } from './CompanyInfoFields';
+import { CompanyInfoFields, MONTHS, taxFormLabel } from './CompanyInfoFields';
 import classes from './screens.module.css';
 
 export function Company() {
@@ -71,7 +71,7 @@ export function Company() {
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Td c="dimmed">Tax form</Table.Td>
-                  <Table.Td>{info.tax_form ?? '—'}</Table.Td>
+                  <Table.Td>{info.tax_form ? taxFormLabel(info.tax_form) : '—'}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Td c="dimmed">EIN</Table.Td>

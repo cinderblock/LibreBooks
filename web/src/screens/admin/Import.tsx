@@ -15,7 +15,7 @@
 
 import { Alert, Badge, Button, Card, Checkbox, Code, Collapse, CopyButton, Group, List, Modal, MultiSelect, NumberInput, PasswordInput, Progress, SegmentedControl, Select, SimpleGrid, Stack, Switch, Table, Tabs, Text, TextInput, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconCheck, IconChevronDown, IconChevronRight, IconCopy, IconDownload, IconFolderOpen, IconPlayerPlay, IconRefresh, IconScale } from '@tabler/icons-react';
+import { IconCheck, IconChevronRight, IconCopy, IconDownload, IconFolderOpen, IconPlayerPlay, IconRefresh, IconScale } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { saveDownload } from '~/api/client';
@@ -297,7 +297,7 @@ function TriState({ label, description, value, onChange, yes, no }: { label: str
 /** The "Options" toggle above a disclosure. */
 function OptionsToggle({ open, onToggle, controls }: { open: boolean; onToggle(): void; controls: string }) {
   return (
-    <Button size="compact-xs" variant="subtle" color="gray" leftSection={open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />} onClick={onToggle} aria-expanded={open} aria-controls={controls} mt="xs">
+    <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconChevronRight size={14} className="lb-chevron" />} onClick={onToggle} aria-expanded={open} aria-controls={controls} mt="xs">
       Options
     </Button>
   );

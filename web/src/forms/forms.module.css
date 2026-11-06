@@ -55,6 +55,14 @@
   grid-column: 1 / -1;
 }
 
+/* A tinted box of fields that stack (an item's purchase and sale sides), styled like the header grid. */
+.panel {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
 /* Totals under a sales form's lines. */
 .totals {
   display: grid;
@@ -84,6 +92,22 @@
 /* A table row that selects on click (Pay Bills' detail panel). */
 .selectable {
   cursor: pointer;
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+/* A tappable card (Pay Bills on a phone). */
+.tapCard {
+  cursor: pointer;
+  transition: var(--lb-hover-transition);
+}
+
+.tapCard:active {
+  transform: scale(0.99);
+}
+
+.tapCard[data-selected] {
+  border-color: var(--mantine-primary-color-filled);
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
 }
 
 .selectable[data-selected] {

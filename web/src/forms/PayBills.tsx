@@ -121,7 +121,7 @@ export function PayBills() {
     const disc = suggestedDiscount(r.bill, vendorTerms(r.bill), date);
     if (mobile) {
       return (
-        <Card key={id} withBorder padding="sm" onClick={() => setSelected(id)} data-selected={selected === id || undefined}>
+        <Card key={id} withBorder padding="sm" className={classes.tapCard} onClick={() => setSelected(id)} data-selected={selected === id || undefined}>
           <Group justify="space-between" wrap="nowrap">
             <Checkbox label={`${vendor} · ${r.bill.number ?? ''}`} checked={r.selected} onChange={(e) => setRows(selectRow(rows, id, e.currentTarget.checked))} />
             <Text size="sm" className={classes.total}>

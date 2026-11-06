@@ -155,7 +155,7 @@ export function ReportCenter() {
           </Text>
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
             {reports.map((r) => (
-              <UnstyledButton key={r.id} onClick={() => open(paths.report(r.id))} aria-label={r.name}>
+              <UnstyledButton key={r.id} className={classes.cardLink} onClick={() => open(paths.report(r.id))} aria-label={r.name}>
                 <Card withBorder padding="sm" h="100%">
                   <Text fw={500}>{r.name}</Text>
                   <Text size="xs" c="dimmed" lineClamp={2}>

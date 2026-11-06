@@ -11,7 +11,7 @@
 // - Virtualized, so a 50,000-line general ledger renders instantly.
 
 import { Text, UnstyledButton } from '@mantine/core';
-import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
+import { IconChevronRight } from '@tabler/icons-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { Cell, Column, Drill, Report } from '~/api/types';
@@ -211,7 +211,7 @@ export function ReportViewer({ report, collapsed, onToggle, onDrill, mobile = fa
                                 onToggle(v.index);
                               }}
                             >
-                              {v.collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
+                              <IconChevronRight size={12} className="lb-chevron" />
                             </UnstyledButton>
                           ) : null}
                           <span className={classes.ellipsis}>{valueText(cell.value, { shortDate: mobile })}</span>

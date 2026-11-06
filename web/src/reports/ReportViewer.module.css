@@ -99,8 +99,24 @@
   cursor: zoom-in;
 }
 
+/* A row you can drill into tints under the pointer, so the zoom cursor has something to point at. */
+@media (hover: hover) {
+  .row[data-drill]:not([data-selected]):hover,
+  .row[data-drill]:not([data-selected]):hover .sticky {
+    background: var(--mantine-color-default-hover);
+  }
+}
+
+.cellDrill {
+  text-underline-offset: 2px;
+  text-decoration-color: transparent;
+  transition: text-decoration-color var(--lb-dur-fast) var(--lb-ease-standard), color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
 .cellDrill:hover {
   text-decoration: underline;
+  text-decoration-color: currentColor;
+  color: var(--mantine-primary-color-filled);
   cursor: zoom-in;
 }
 

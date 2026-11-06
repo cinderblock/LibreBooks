@@ -50,7 +50,7 @@ export function DrawnFromNote({ txn }: { txn: Txn | null }) {
   const order = first.data?.txn;
   const label = order ? `${TXN_LABEL[order.txn_type]}${order.number ? ` ${order.number}` : ''}` : 'an order';
   return (
-    <Badge variant="light" color="blue" data-testid="drawn-from" style={{ cursor: 'pointer', textTransform: 'none' }} onClick={() => open(paths.txn(ids[0]!))} title="Open the transaction this draws on">
+    <Badge component="button" type="button" variant="light" color="blue" className="lb-badge-link" data-testid="drawn-from" style={{ textTransform: 'none' }} onClick={() => open(paths.txn(ids[0]!))} title="Open the transaction this draws on">
       From {label}
       {ids.length > 1 ? ` and ${ids.length - 1} more` : ''}
     </Badge>

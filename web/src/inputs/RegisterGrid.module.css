@@ -82,6 +82,13 @@
   cursor: default;
   border-bottom: 1px solid var(--mantine-color-default-border);
   user-select: none;
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .row:not([data-selected]):hover {
+    background: var(--mantine-color-default-hover);
+  }
 }
 
 .row[data-odd] {
@@ -158,6 +165,14 @@
   flex-direction: column;
   gap: 2px;
   padding: 10px 0;
+}
+
+.card {
+  transition: background-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.card:has(.cardMain:active) {
+  background: var(--mantine-color-default-hover);
 }
 
 .mnum {

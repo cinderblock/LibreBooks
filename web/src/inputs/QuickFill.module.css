@@ -24,6 +24,12 @@
   user-select: none;
 }
 
+@media (hover: hover) {
+  .row:not([data-active]):hover {
+    background: var(--mantine-color-default-hover);
+  }
+}
+
 .row[data-active] {
   background: var(--mantine-primary-color-light);
 }

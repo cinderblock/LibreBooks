@@ -4,7 +4,7 @@
 // transactions on the right. On a phone: the list, then the detail as its own
 // screen with a back arrow.
 
-import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Menu, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Badge, Button, Card, Checkbox, Group, Menu, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { IconChevronDown, IconPaperclip, IconPencil, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { describeError } from '~/api/errors';
@@ -163,10 +163,10 @@ export function Center({ which }: { which: 'customers' | 'vendors' | 'employees'
           autoFocus={!mobile}
           rowAttrs={(e) => ({ 'data-inactive': !e.is_active || undefined })}
           columns={[
-            { key: 'name', header: 'Name', width: 'minmax(160px, 1fr)', render: (e) => <span style={{ paddingLeft: query ? 0 : e.sublevel * 16 }}>{query ? e.full_name : e.name}</span> },
+            { key: 'name', header: 'Name', width: 'minmax(120px, 1fr)', render: (e) => <span style={{ paddingLeft: query ? 0 : e.sublevel * 16 }}>{query ? e.full_name : e.name}</span> },
             ...(cfg.balance
               ? [
-                  { key: 'bal', header: 'Balance', width: '110px', align: 'right' as const, render: (e: Entity) => formatMoney(balances(e.id).own, { blankZero: true }) },
+                  { key: 'bal', header: 'Balance', width: '100px', align: 'right' as const, render: (e: Entity) => formatMoney(balances(e.id).own, { blankZero: true }) },
                   { key: 'total', header: 'Balance Total', width: '110px', align: 'right' as const, render: (e: Entity) => formatMoney(balances(e.id).total, { blankZero: true }) },
                 ]
               : []),
@@ -265,9 +265,9 @@ function NameDetail({ entity, balance, cfg, onEdit, onAddJob, phone }: { entity:
           <Text size="sm">{entity.contact ?? ([entity.first_name, entity.last_name].filter(Boolean).join(' ') || '—')}</Text>
           {entity.phone && <Text size="sm">{entity.phone}</Text>}
           {entity.email && (
-            <Text size="sm" component="a" href={`mailto:${entity.email}`}>
+            <Anchor size="sm" href={`mailto:${entity.email}`}>
               {entity.email}
-            </Text>
+            </Anchor>
           )}
         </Card>
         <Card withBorder padding="xs">
