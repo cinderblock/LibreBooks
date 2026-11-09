@@ -22,5 +22,21 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     target: 'es2023',
+    rolldownOptions: {
+      output: {
+        // Libraries in their own chunks: they change less often than the app,
+        // so an update re-downloads only what changed. Anything else a window
+        // uses is left to automatic splitting, so it loads with that window.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\/](react|react-dom|scheduler|react-router)[\/]/, priority: 30 },
+            { name: 'mantine', test: /node_modules[\/](@mantine[\/](core|hooks)|@floating-ui|react-remove-scroll|react-number-format|react-textarea-autosize|clsx|tabbable|use-sidecar|use-callback-ref|react-style-singleton|get-nonce|detect-node-es|tslib)[\/]/, priority: 20 },
+            { name: 'tanstack', test: /node_modules[\/]@tanstack[\/]/, priority: 20 },
+            // Icons are tiny: one chunk beats dozens of 300-byte requests.
+            { name: 'icons', test: /node_modules[\/]@tabler[\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
 });

@@ -5,29 +5,10 @@
 import { Alert } from '@mantine/core';
 import { AccountEditor } from '~/forms/records/AccountEditor';
 import { ItemEditor } from '~/forms/records/ItemEditor';
-import { ENTITY_KIND_LABEL, NameEditor } from '~/forms/records/NameEditor';
+import { NameEditor } from '~/forms/records/NameEditor';
 import { ClassEditor, PaymentMethodEditor, SalesTaxCodeEditor, TermsEditor } from '~/forms/records/SmallListEditors';
 import { RecordLoader } from '~/forms/useRecordForm';
-import type { EntityKind } from '~/api/types';
 import { useWindow } from '~/windows/WindowsProvider';
-
-const NOUN: Record<string, string> = {
-  accounts: 'Account',
-  entities: 'Name',
-  items: 'Item',
-  classes: 'Class',
-  terms: 'Terms',
-  'payment-methods': 'Payment Method',
-  'sales-tax-codes': 'Sales Tax Code',
-};
-
-/** The window's title until the editor sets a better one (the record's name). */
-export function recordWindowTitle(params: Record<string, string>): string {
-  const list = params.list ?? '';
-  let noun = NOUN[list] ?? 'Record';
-  if (list === 'entities' && params.kind && params.kind in ENTITY_KIND_LABEL) noun = ENTITY_KIND_LABEL[params.kind as EntityKind];
-  return `${params.recordId ? 'Edit' : 'New'} ${noun}`;
-}
 
 export function RecordWindow() {
   const win = useWindow();

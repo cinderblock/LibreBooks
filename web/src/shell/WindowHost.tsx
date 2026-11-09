@@ -1,16 +1,19 @@
 // Renders every open window, showing only the active one. Hidden windows stay
 // mounted, so switching back finds the half-written check exactly as it was.
 // Each window has its own error boundary: one broken screen doesn't take the
-// others (and their unsaved work) down with it.
+// others (and their unsaved work) down with it. Most windows' code loads
+// lazily (see ~/windows/catalog): until it arrives the window shows
+// `WindowLoading`, which stays blank for the first moment.
 //
 // The window coming forward animates by how it got there (`data-enter`): a new
 // one arrives, one revealed by closing another comes back, any other switch
 // just fades. The CSS (shell.module.css) gives each its phone and desktop look.
 
 import { Alert, Button, Stack, Text } from '@mantine/core';
-import { Component, memo, useEffect, useRef, type ReactNode } from 'react';
+import { Component, memo, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { NotFound } from '~/screens/Placeholder';
-import { WINDOW_KINDS } from '~/windows/catalog';
+import { prefetchWindows, WINDOW_KINDS } from '~/windows/catalog';
+import { WindowLoading } from '~/windows/lazyWindow';
 import type { WindowDesc } from '~/windows/model';
 import { WindowProvider, useWindowActions, useWindows } from '~/windows/WindowsProvider';
 import classes from './shell.module.css';
@@ -65,7 +68,9 @@ const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: Win
   return (
     <div className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
       <WindowProvider desc={desc} isActive={active}>
-        <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>{WINDOW_KINDS[desc.kind].render(desc)}</WindowErrorBoundary>
+        <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>
+          <Suspense fallback={<WindowLoading />}>{WINDOW_KINDS[desc.kind].render(desc)}</Suspense>
+        </WindowErrorBoundary>
       </WindowProvider>
     </div>
   );
@@ -74,6 +79,8 @@ const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: Win
 export function WindowHost() {
   const { state, notFound } = useWindows();
   const enter = useEnter(state.active, state.windows.map((w) => w.key));
+  // Once the first screen is up, fetch the other windows' code in idle moments.
+  useEffect(() => prefetchWindows(), []);
   return (
     <div className={classes.host}>
       {notFound && (
