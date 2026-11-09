@@ -30,8 +30,11 @@ export function putGridError(e: FormErrors, grid: string, row: number, col: stri
   g[row] = { ...(g[row] ?? {}), [col]: msg };
 }
 
+const NO_GRID_ERRORS: Record<number, Record<string, string>> = Object.freeze({});
+
+/** The same object while nothing changes, so a memoised grid can skip a render. */
 export function gridErrors(e: FormErrors, grid: string): Record<number, Record<string, string>> {
-  return e.grids[grid] ?? {};
+  return e.grids[grid] ?? NO_GRID_ERRORS;
 }
 
 export function gridHasErrors(e: FormErrors, grid: string): boolean {

@@ -12,6 +12,7 @@ import type { Interval, Memorized, Repeat, Txn } from '~/api/types';
 import { DateField } from '~/inputs/DateField';
 import { addMonths, todayIso } from '~/lib/dates';
 import { TXN_LABEL } from '~/lib/txnTypes';
+import { withStableHandlers } from '~/lib/stableHandlers';
 
 export const INTERVAL_LABEL: Record<Interval, string> = {
   Daily: 'Daily',
@@ -26,7 +27,7 @@ export const INTERVAL_LABEL: Record<Interval, string> = {
 
 export const REPEAT_LABEL: Record<Repeat, string> = { Never: 'Do not remind me', Remind: 'Remind me', Automatic: 'Automatically enter' };
 
-export function MemorizeModal({ txn, onClose, existing }: { txn: Txn | null; onClose(): void; existing?: { id: string; name: string; memorized: Memorized } | null }) {
+export const MemorizeModal = withStableHandlers(function MemorizeModal({ txn, onClose, existing }: { txn: Txn | null; onClose(): void; existing?: { id: string; name: string; memorized: Memorized } | null }) {
   const entities = useEntityIndex();
   const save = useSaveSaved('memorized_txn');
   const [name, setName] = useState('');
@@ -116,4 +117,4 @@ export function MemorizeModal({ txn, onClose, existing }: { txn: Txn | null; onC
       </form>
     </Modal>
   );
-}
+});

@@ -21,6 +21,7 @@ import { amountToPercent, documentFromOrder, drawAmounts, drawPercent, drawPerce
 import { createLabel, drawnLabel } from './OrderProgress';
 import { decimalTextError } from './purchaseLines';
 import classes from './forms.module.css';
+import { withStableHandlers } from '~/lib/stableHandlers';
 
 export interface CreateFromOrderProps {
   /** The order being drawn on (null closes the dialog). */
@@ -32,13 +33,13 @@ export interface CreateFromOrderProps {
   onCreate(doc: Txn): void;
 }
 
-export function CreateFromOrderModal({ order, progress, target, onClose, onCreate }: CreateFromOrderProps) {
+export const CreateFromOrderModal = withStableHandlers(function CreateFromOrderModal({ order, progress, target, onClose, onCreate }: CreateFromOrderProps) {
   return (
     <Modal opened={!!order && !!progress} onClose={onClose} title={order ? `${createLabel(target)} from ${TXN_LABEL[order.txn_type]}${order.number ? ` ${order.number}` : ''}` : ''} size="xl" centered>
       {order && progress && <Body key={order.id} order={order} progress={progress} target={target} onClose={onClose} onCreate={onCreate} />}
     </Modal>
   );
-}
+});
 
 function Body({ order, progress, target, onClose, onCreate }: { order: Txn; progress: OrderProgress; target: TxnType; onClose(): void; onCreate(doc: Txn): void }) {
   const items = useItemIndex();
