@@ -1209,6 +1209,7 @@ export class FixtureApiClient implements ApiClient {
         entities: this.lists.entities,
         items: this.lists.items,
         classes: this.lists.classes,
+        payrollItems: this.lists['payroll-items'],
         txns: [...this.txnStore.values()],
         audit: this.audit,
         today: this.today,

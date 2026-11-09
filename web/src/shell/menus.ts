@@ -210,6 +210,15 @@ export const MENUS: Menu[] = [
         ],
       },
       {
+        label: 'Employees & Payroll',
+        children: [
+          { label: 'Payroll Summary', path: paths.report('PayrollSummary'), keywords: ['payroll', 'wages'] },
+          { label: 'Payroll Detail', path: paths.report('PayrollDetail'), keywords: ['payroll', 'paychecks'] },
+          { label: 'Payroll Liability Balances', path: paths.report('PayrollLiabilityBalances'), keywords: ['payroll taxes', 'owed', 'withholding'] },
+          { label: 'Employee Earnings Summary', path: paths.report('EmployeeEarningsSummary'), keywords: ['payroll', 'w-2'] },
+        ],
+      },
+      {
         label: 'Banking',
         children: [
           { label: 'Deposit Detail', path: paths.report('DepositDetail') },
