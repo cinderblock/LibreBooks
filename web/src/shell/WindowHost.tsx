@@ -1,7 +1,8 @@
 // Renders every open window, showing only the active one. Hidden windows stay
 // mounted, so switching back finds the half-written check exactly as it was.
-// Each window has its own error boundary: one broken screen doesn't take the
-// others (and their unsaved work) down with it. Most windows' code loads
+// Each window has its own error boundary (WindowError.tsx): one broken screen
+// doesn't take the others (and their unsaved work) down with it, and a window
+// whose code didn't download says how to recover. Most windows' code loads
 // lazily (see ~/windows/catalog): until it arrives the window shows
 // `WindowLoading`, which stays blank for the first moment.
 //
@@ -9,36 +10,14 @@
 // one arrives, one revealed by closing another comes back, any other switch
 // just fades. The CSS (shell.module.css) gives each its phone and desktop look.
 
-import { Alert, Button, Stack, Text } from '@mantine/core';
-import { Component, memo, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react';
 import { NotFound } from '~/screens/Placeholder';
 import { prefetchWindows, WINDOW_KINDS } from '~/windows/catalog';
 import { WindowLoading } from '~/windows/lazyWindow';
 import type { WindowDesc } from '~/windows/model';
 import { WindowProvider, useNotFound, useWindowActions, useWindowsSelector } from '~/windows/WindowsProvider';
 import classes from './shell.module.css';
-
-class WindowErrorBoundary extends Component<{ children: ReactNode; onClose(): void }, { error: Error | null }> {
-  override state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-  override render() {
-    if (!this.state.error) return this.props.children;
-    return (
-      <Stack p="md">
-        <Alert color="red" title="This window hit a problem">
-          <Text size="sm" mb="sm">
-            {this.state.error.message}
-          </Text>
-          <Button size="xs" variant="light" color="red" onClick={this.props.onClose}>
-            Close window
-          </Button>
-        </Alert>
-      </Stack>
-    );
-  }
-}
+import { WindowErrorBoundary } from './WindowError';
 
 type Enter = 'open' | 'back' | 'switch';
 
@@ -70,7 +49,7 @@ const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: Win
   return (
     <div className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
       <WindowProvider desc={desc} isActive={active}>
-        <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>
+        <WindowErrorBoundary windowKey={desc.key} onClose={() => close(desc.key, { force: true })}>
           <Suspense fallback={<WindowLoading />}>{contents}</Suspense>
         </WindowErrorBoundary>
       </WindowProvider>

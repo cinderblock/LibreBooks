@@ -1260,6 +1260,67 @@ test('stress: a 100,000-line register and 5,000 more names stay responsive', asy
   await expect(page.getByRole('option', { name: /Juniper Freight/ }).first()).toBeVisible();
 });
 
+// A window's code that won't download: in development each window is its own
+// module, so failing Find's stands in for a missing hashed chunk.
+const FIND_MODULE = /\/src\/screens\/Find\.tsx/;
+const openFind = (page: Page) =>
+  page.evaluate(() => {
+    history.pushState(null, '', '/c/00000000-0000-4000-8000-00000000c0de/find');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+const findWindow = (page: Page) => page.locator('[data-window="find"]').getByRole('textbox', { name: 'Memo, number or name contains' });
+
+test("a window whose code doesn't download says so, and Try again loads it once the network is back", async ({ page }) => {
+  let fail = true;
+  await page.route(FIND_MODULE, (route) => (fail ? route.abort('failed') : route.continue()));
+  await start(page);
+  // Unsaved work elsewhere: the panel warns before anyone reloads.
+  await page.keyboard.press('Alt+Shift+W');
+  await page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true }).fill('half-written');
+  await openFind(page);
+  const panel = page.getByTestId('window-code-error');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('data-kind', 'network');
+  await expect(panel.getByRole('heading', { name: "This window couldn't load" })).toBeVisible();
+  await expect(panel).toContainText('Another window has unsaved changes');
+  const axe = await new AxeBuilder({ page }).include('[data-testid="window-code-error"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await expect(page.getByText(/dynamically imported module/)).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeFocused();
+  fail = false;
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(findWindow(page)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  // The other window kept its work.
+  await page.getByRole('tab', { name: /Write Checks/ }).click();
+  await expect(page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true })).toHaveValue('half-written');
+});
+
+test('a window whose code was replaced by an update offers a reload, which brings it back', async ({ page }) => {
+  await page.route(FIND_MODULE, (route) => route.fulfill({ status: 404, body: 'Not found' }));
+  // The server's page now starts from a different (hashed) script: a new version.
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.continue();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('/src/main.tsx', '/assets/index-NEWBUILD.js') });
+    },
+  );
+  await start(page);
+  await openFind(page);
+  const panel = page.getByTestId('window-code-error');
+  await expect(panel).toHaveAttribute('data-kind', 'updated');
+  await expect(panel.getByRole('heading', { name: 'LibreBooks was updated' })).toBeVisible();
+  await expect(panel).toContainText('Reload to continue');
+  await expect(panel).not.toContainText('unsaved');
+  await page.screenshot({ path: test.info().outputPath('window-updated.png') });
+  // "Deploy" done: the reload finds the files and reopens the window.
+  await page.unrouteAll({ behavior: 'wait' });
+  await Promise.all([page.waitForEvent('load'), panel.getByRole('button', { name: 'Reload' }).click()]);
+  await expect(findWindow(page)).toBeVisible();
+});
+
 test('a failure while the app starts says so instead of leaving a blank page', async ({ page }) => {
   // The bundle throws as it starts, as it did in the desktop app with
   // Object.prototype frozen (plans/desktop.md, Findings).
