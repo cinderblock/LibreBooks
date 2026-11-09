@@ -19,9 +19,10 @@ use ts_rs::TS;
 
 use crate::account::{AccountRole, AccountType};
 use crate::entity::EntityKind;
-use crate::ids::{AccountId, EntityId, ItemId, SalesTaxCodeId, TxnId};
+use crate::ids::{AccountId, EntityId, ItemId, PayrollItemId, SalesTaxCodeId, TxnId};
 use crate::item::{Item, ItemType};
 use crate::money::Money;
+use crate::payroll::{PayrollEffect, PayrollItem};
 use crate::txn::{HeaderEntity, LineKind, Posting, Txn, TxnLine, TxnType};
 
 /// What an account looks like to the posting rules.
@@ -56,6 +57,8 @@ pub trait PostingContext {
     /// Average cost per unit of an inventory item as of `date`, not counting
     /// `excluding` (the transaction being posted, when it is an edit).
     fn average_cost(&self, item: ItemId, date: jiff::civil::Date, excluding: TxnId) -> Decimal;
+    /// A payroll item, for paychecks' and liability checks' payroll lines.
+    fn payroll_item(&self, id: PayrollItemId) -> Option<PayrollItem>;
 }
 
 /// Why a transaction cannot be posted. Messages are for people.
@@ -116,6 +119,14 @@ pub enum PostingError {
     UnsupportedItem(String),
     #[error("an amount is too large")]
     Overflow,
+    #[error("a payroll line needs a payroll item")]
+    MissingPayrollItem,
+    #[error("the payroll item doesn't exist")]
+    UnknownPayrollItem(PayrollItemId),
+    #[error("{0} isn't a liability, so a liability check can't pay it")]
+    NotALiability(String),
+    #[error("net pay can't be less than zero (it comes to {0})")]
+    NegativeNetPay(Money),
 }
 
 impl std::fmt::Display for LineKind {
@@ -127,6 +138,7 @@ impl std::fmt::Display for LineKind {
             LineKind::DepositLine => "Deposit",
             LineKind::CashBack => "Cash back",
             LineKind::Text => "Text",
+            LineKind::Payroll => "Payroll item",
         };
         f.write_str(s)
     }
@@ -159,13 +171,15 @@ pub fn post(txn: &Txn, ctx: &dyn PostingContext) -> Result<Posted, PostingError>
     check_header_entity(txn, ctx)?;
     let mut b = Builder::new(txn, ctx);
     match txn.txn_type {
-        TxnType::Check | TxnType::Paycheck | TxnType::LiabilityCheck => {
+        TxnType::Check => {
             b.cash_out(&[
                 AccountType::Bank,
                 AccountType::OtherCurrentAsset,
                 AccountType::CreditCard,
             ])?;
         }
+        TxnType::Paycheck => b.paycheck()?,
+        TxnType::LiabilityCheck => b.liability_check()?,
         TxnType::CreditCardCharge => b.cash_out(&[AccountType::CreditCard])?,
         TxnType::CreditCardCredit => b.cash_in_refund(&[AccountType::CreditCard])?,
         TxnType::Deposit => b.deposit()?,
@@ -424,6 +438,143 @@ impl<'a> Builder<'a> {
         let acct = self.account_of_type(self.txn.account_id, types)?;
         let total = self.purchase_lines(Direction::Normal)?;
         self.header(acct, -total);
+        self.total = total;
+        Ok(())
+    }
+
+    fn payroll_item_of(&self, line: &TxnLine) -> Result<PayrollItem, PostingError> {
+        let id = line
+            .payroll_item_id
+            .ok_or(PostingError::MissingPayrollItem)?;
+        self.ctx
+            .payroll_item(id)
+            .ok_or(PostingError::UnknownPayrollItem(id))
+    }
+
+    /// An account a payroll line posts to: the line's own (an override), else
+    /// the item's, else the company's payroll role account.
+    fn payroll_account(
+        &self,
+        preferred: Option<AccountId>,
+        role: AccountRole,
+    ) -> Result<AccountId, PostingError> {
+        match preferred {
+            Some(id) => self.account_of_type(Some(id), &[]),
+            None => self.role(role),
+        }
+    }
+
+    /// One posting of a payroll line, named for the employee (or the line's name).
+    fn payroll_posting(&mut self, line: &TxnLine, account: AccountId, amount: Money) {
+        let entity = line.entity_id.or(self.txn.entity_id);
+        let p = self.line_posting(line, account, amount);
+        p.entity_id = entity;
+    }
+
+    /// Paycheck: each payroll line posts by its item's effect (earnings debit
+    /// expense, withholdings credit a liability, company items do both), and the
+    /// bank is credited with net pay. Expense and item lines count as earnings,
+    /// as on a check (what older files and imports may carry).
+    fn paycheck(&mut self) -> Result<(), PostingError> {
+        let bank = self.account_of_type(
+            self.txn.account_id,
+            &[
+                AccountType::Bank,
+                AccountType::OtherCurrentAsset,
+                AccountType::CreditCard,
+            ],
+        )?;
+        let mut net = Money::ZERO;
+        for line in &self.txn.lines {
+            match line.kind {
+                LineKind::Payroll => {
+                    let item = self.payroll_item_of(line)?;
+                    let amount = line.amount;
+                    match item.effect() {
+                        PayrollEffect::Earning => {
+                            let acct = self.payroll_account(
+                                line.account_id.or(item.expense_account_id),
+                                AccountRole::PayrollExpenses,
+                            )?;
+                            self.payroll_posting(line, acct, amount);
+                            net = net.checked_add(amount).ok_or(PostingError::Overflow)?;
+                        }
+                        PayrollEffect::Withholding => {
+                            let acct = self.payroll_account(
+                                line.account_id.or(item.liability_account_id),
+                                AccountRole::PayrollLiabilities,
+                            )?;
+                            self.payroll_posting(line, acct, -amount);
+                            net = net.checked_sub(amount).ok_or(PostingError::Overflow)?;
+                        }
+                        PayrollEffect::CompanyExpense => {
+                            let expense = self.payroll_account(
+                                line.account_id.or(item.expense_account_id),
+                                AccountRole::PayrollExpenses,
+                            )?;
+                            let liability = self.payroll_account(
+                                item.liability_account_id,
+                                AccountRole::PayrollLiabilities,
+                            )?;
+                            self.payroll_posting(line, expense, amount);
+                            self.payroll_posting(line, liability, -amount);
+                        }
+                    }
+                }
+                LineKind::Account | LineKind::Item => {
+                    let amt = self.purchase_line(line, Direction::Normal)?;
+                    net = net.checked_add(amt).ok_or(PostingError::Overflow)?;
+                }
+                LineKind::Text => {}
+                other => return Err(PostingError::LineKindNotAllowed(other)),
+            }
+        }
+        if net.is_negative() && !self.txn.is_void {
+            return Err(PostingError::NegativeNetPay(net));
+        }
+        self.header(bank, -net);
+        self.total = net;
+        Ok(())
+    }
+
+    /// Liability check: each payroll line debits its item's liability account
+    /// (paying it down); expense lines (penalties, interest) debit their
+    /// accounts; the bank is credited with the total.
+    fn liability_check(&mut self) -> Result<(), PostingError> {
+        let bank = self.account_of_type(
+            self.txn.account_id,
+            &[
+                AccountType::Bank,
+                AccountType::OtherCurrentAsset,
+                AccountType::CreditCard,
+            ],
+        )?;
+        let mut total = Money::ZERO;
+        for line in &self.txn.lines {
+            match line.kind {
+                LineKind::Payroll => {
+                    let item = self.payroll_item_of(line)?;
+                    if !item.is_liability() {
+                        return Err(PostingError::NotALiability(item.name));
+                    }
+                    let acct = self.payroll_account(
+                        line.account_id.or(item.liability_account_id),
+                        AccountRole::PayrollLiabilities,
+                    )?;
+                    self.payroll_posting(line, acct, line.amount);
+                    total = total
+                        .checked_add(line.amount)
+                        .ok_or(PostingError::Overflow)?;
+                }
+                LineKind::Account | LineKind::Item => {
+                    let amt = self.purchase_line(line, Direction::Normal)?;
+                    total = total.checked_add(amt).ok_or(PostingError::Overflow)?;
+                }
+                LineKind::Text => {}
+                other => return Err(PostingError::LineKindNotAllowed(other)),
+            }
+        }
+        self.header(bank, -total);
         self.total = total;
         Ok(())
     }

@@ -31,6 +31,7 @@ pub mod items;
 pub mod lists;
 pub mod merge;
 pub mod orders;
+pub mod payroll;
 pub mod reconcile;
 pub mod saved;
 pub mod schema;
@@ -39,6 +40,7 @@ pub mod txns;
 pub use balances::{AccountBalance, NameBalance, RegisterLine};
 pub use context::StoreContext;
 pub use orders::{Fulfilment, LineFulfilment};
+pub use payroll::{LiabilityBalance, PayrollLine};
 pub use txns::{SaveOutcome, TxnFilter, TxnSummary};
 
 /// What a change was, for live updates and caches.

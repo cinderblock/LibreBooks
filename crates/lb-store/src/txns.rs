@@ -318,6 +318,7 @@ fn save_inner(w: &mut Writer<'_>, mut txn: Txn, recost_after: bool) -> Result<Sa
         }
     }
     orders::write_links(&w.tx, &txn)?;
+    crate::payroll::write_lines(&w.tx, &txn)?;
 
     // Open balances: this transaction, and everything it pays or fulfils now or
     // did before.

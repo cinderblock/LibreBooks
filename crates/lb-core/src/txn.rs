@@ -14,8 +14,8 @@ use ts_rs::TS;
 
 use crate::entity::Address;
 use crate::ids::{
-    AccountId, ClassId, EntityId, ItemId, LineId, PaymentMethodId, SalesRepId, SalesTaxCodeId,
-    TermsId, TxnId, UserId,
+    AccountId, ClassId, EntityId, ItemId, LineId, PaymentMethodId, PayrollItemId, SalesRepId,
+    SalesTaxCodeId, TermsId, TxnId, UserId,
 };
 use crate::money::Money;
 
@@ -281,6 +281,10 @@ pub enum LineKind {
     CashBack,
     /// A non-posting descriptive line (text only, or a subtotal).
     Text,
+    /// A payroll item on a paycheck or liability check: `payroll_item_id`, with
+    /// hours in `quantity` and the rate in `rate`. The amount is positive in the
+    /// item's own sense (wages paid, a deduction withheld, a tax owed).
+    Payroll,
 }
 
 /// Whether an expense has been passed on to the customer.
@@ -355,6 +359,11 @@ pub struct TxnLine {
     /// Inventory adjustments: quantity change; builds: quantity built.
     #[ts(type = "string | null")]
     pub quantity_change: Option<Decimal>,
+    /// [`LineKind::Payroll`] lines: the payroll item. When `account_id` is also
+    /// set it overrides the item's primary account (see `plans/payroll.md`).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub payroll_item_id: Option<PayrollItemId>,
     /// Anything an import carried that has no field yet, kept verbatim.
     #[ts(type = "Record<string, unknown> | null")]
     pub extra: Option<serde_json::Value>,
@@ -387,7 +396,17 @@ impl TxnLine {
             other1: None,
             other2: None,
             quantity_change: None,
+            payroll_item_id: None,
             extra: None,
+        }
+    }
+
+    /// A payroll item line: an amount in the item's own sense.
+    pub fn payroll(item: PayrollItemId, amount: Money) -> TxnLine {
+        TxnLine {
+            payroll_item_id: Some(item),
+            amount,
+            ..TxnLine::new(LineKind::Payroll)
         }
     }
 
@@ -559,6 +578,13 @@ pub struct Txn {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub is_manually_closed: bool,
+    /// A paycheck's pay period, or the period a liability check pays for.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub period_start: Option<jiff::civil::Date>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub period_end: Option<jiff::civil::Date>,
     /// Home currency when `None`.
     pub currency: Option<String>,
     #[ts(type = "string | null")]
@@ -610,6 +636,8 @@ impl Txn {
             is_void: false,
             is_adjustment: false,
             is_manually_closed: false,
+            period_start: None,
+            period_end: None,
             currency: None,
             exchange_rate: None,
             lines: Vec::new(),

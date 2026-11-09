@@ -495,3 +495,268 @@ fn sales_tax_payment_names_the_agency() {
     let s = p.postings.iter().find(|p| p.account_id == stp).unwrap();
     assert_eq!(s.entity_id, Some(agency));
 }
+
+/// A small payroll setup: salary, federal withholding, Social Security
+/// (employee and company halves), a health deduction and a 401(k) match, with
+/// their accounts.
+struct Payroll {
+    f: Fixture,
+    taxes_expense: AccountId,
+    employee: EntityId,
+    irs: EntityId,
+    salary: PayrollItemId,
+    fit: PayrollItemId,
+    ss_employee: PayrollItemId,
+    ss_company: PayrollItemId,
+    health: PayrollItemId,
+    match_401k: PayrollItemId,
+}
+
+fn payroll() -> Payroll {
+    let mut f = fixture();
+    let wages = f.b.add_account("Gross Wages", AccountType::Expense);
+    let taxes_expense = f.b.add_account("Payroll Taxes", AccountType::Expense);
+    let liabilities =
+        f.b.add_account("Payroll Liabilities", AccountType::OtherCurrentLiability);
+    let employee = f.b.add_entity("Dana Lee", EntityKind::Employee);
+    let irs = f.b.add_entity("IRS", EntityKind::Vendor);
+    let mut item = |name: &str, kind: PayrollItemKind, paid_by: PaidBy| {
+        let mut i = PayrollItem::new(name, kind);
+        i.paid_by = paid_by;
+        i.expense_account_id = Some(if kind == PayrollItemKind::Wage {
+            wages
+        } else {
+            taxes_expense
+        });
+        i.liability_account_id = Some(liabilities);
+        i.agency_id = Some(irs);
+        f.b.add_payroll_item(i.normalised())
+    };
+    let salary = item("Salary", PayrollItemKind::Wage, PaidBy::Employee);
+    let fit = item(
+        "Federal Withholding",
+        PayrollItemKind::FederalTax,
+        PaidBy::Employee,
+    );
+    let ss_employee = item(
+        "Social Security Employee",
+        PayrollItemKind::FederalTax,
+        PaidBy::Employee,
+    );
+    let ss_company = item(
+        "Social Security Company",
+        PayrollItemKind::FederalTax,
+        PaidBy::Company,
+    );
+    let health = item(
+        "Health Insurance",
+        PayrollItemKind::Deduction,
+        PaidBy::Employee,
+    );
+    let match_401k = item(
+        "401(k) Match",
+        PayrollItemKind::CompanyContribution,
+        PaidBy::Company,
+    );
+    Payroll {
+        f,
+        taxes_expense,
+        employee,
+        irs,
+        salary,
+        fit,
+        ss_employee,
+        ss_company,
+        health,
+        match_401k,
+    }
+}
+
+fn paycheck(p: &Payroll) -> Txn {
+    let mut t = Txn::new(TxnType::Paycheck, d());
+    t.account_id = Some(p.f.bank);
+    t.entity_id = Some(p.employee);
+    t.lines.push(TxnLine::payroll(p.salary, Money(300_000)));
+    t.lines.push(TxnLine::payroll(p.fit, Money(30_000)));
+    t.lines.push(TxnLine::payroll(p.ss_employee, Money(18_600)));
+    t.lines.push(TxnLine::payroll(p.ss_company, Money(18_600)));
+    t.lines.push(TxnLine::payroll(p.health, Money(5_000)));
+    t.lines.push(TxnLine::payroll(p.match_401k, Money(9_000)));
+    t
+}
+
+#[test]
+fn paycheck_posts_wages_withholdings_and_company_taxes() {
+    let p = payroll();
+    let t = paycheck(&p);
+    let posted = post(&t, &p.f.b).unwrap();
+    // Net pay: 3,000.00 - 300.00 - 186.00 - 50.00 = 2,464.00.
+    assert_eq!(posted.total, Money(246_400));
+    assert_eq!(
+        shape(&p.f.b, &posted),
+        pairs(&[
+            ("Checking", -246_400),
+            ("Gross Wages", 300_000),
+            ("Payroll Liabilities", -30_000),
+            ("Payroll Liabilities", -18_600),
+            ("Payroll Liabilities", -18_600),
+            ("Payroll Liabilities", -5_000),
+            ("Payroll Liabilities", -9_000),
+            ("Payroll Taxes", 18_600),
+            ("Payroll Taxes", 9_000),
+        ])
+    );
+    // Every line names the employee, so "by name" reports find them.
+    assert!(
+        posted
+            .postings
+            .iter()
+            .all(|x| x.entity_id == Some(p.employee))
+    );
+}
+
+#[test]
+fn paycheck_without_item_accounts_uses_the_payroll_roles() {
+    let mut p = payroll();
+    let mut bare = PayrollItem::new("Bonus", PayrollItemKind::Wage);
+    bare.wage_type = Some(WageType::Bonus);
+    let bonus = p.f.b.add_payroll_item(bare);
+    let mut t = Txn::new(TxnType::Paycheck, d());
+    t.account_id = Some(p.f.bank);
+    t.entity_id = Some(p.employee);
+    t.lines.push(TxnLine::payroll(bonus, Money(50_000)));
+    assert_eq!(
+        post(&t, &p.f.b),
+        Err(PostingError::MissingRoleAccount(
+            AccountRole::PayrollExpenses
+        ))
+    );
+    p.f.b.add_role(AccountRole::PayrollExpenses);
+    let posted = post(&t, &p.f.b).unwrap();
+    assert_eq!(
+        shape(&p.f.b, &posted),
+        pairs(&[("Checking", -50_000), ("Payroll Expenses", 50_000)])
+    );
+}
+
+#[test]
+fn paycheck_line_account_overrides_the_items() {
+    let p = payroll();
+    let mut t = Txn::new(TxnType::Paycheck, d());
+    t.account_id = Some(p.f.bank);
+    t.entity_id = Some(p.employee);
+    let mut line = TxnLine::payroll(p.salary, Money(10_000));
+    line.account_id = Some(p.f.rent);
+    t.lines.push(line);
+    let posted = post(&t, &p.f.b).unwrap();
+    assert_eq!(
+        shape(&p.f.b, &posted),
+        pairs(&[("Checking", -10_000), ("Rent", 10_000)])
+    );
+}
+
+#[test]
+fn paycheck_refuses_negative_net_pay_a_vendor_and_a_missing_item() {
+    let p = payroll();
+    let mut t = Txn::new(TxnType::Paycheck, d());
+    t.account_id = Some(p.f.bank);
+    t.entity_id = Some(p.employee);
+    t.lines.push(TxnLine::payroll(p.salary, Money(10_000)));
+    t.lines.push(TxnLine::payroll(p.fit, Money(12_000)));
+    assert_eq!(
+        post(&t, &p.f.b),
+        Err(PostingError::NegativeNetPay(Money(-2_000)))
+    );
+
+    let mut v = paycheck(&p);
+    v.entity_id = Some(p.irs);
+    assert!(matches!(
+        post(&v, &p.f.b),
+        Err(PostingError::WrongEntityKind { .. })
+    ));
+
+    let mut m = paycheck(&p);
+    m.lines.push(TxnLine::new(LineKind::Payroll));
+    assert_eq!(post(&m, &p.f.b), Err(PostingError::MissingPayrollItem));
+    let mut u = paycheck(&p);
+    let ghost = PayrollItemId::new();
+    u.lines.push(TxnLine::payroll(ghost, Money(1)));
+    assert_eq!(
+        post(&u, &p.f.b),
+        Err(PostingError::UnknownPayrollItem(ghost))
+    );
+}
+
+#[test]
+fn voided_paycheck_keeps_its_shape_at_zero() {
+    let p = payroll();
+    let mut t = paycheck(&p);
+    t.is_void = true;
+    let posted = post(&t, &p.f.b).unwrap();
+    assert_eq!(posted.total, Money::ZERO);
+    assert!(posted.postings.iter().all(|x| x.amount.is_zero()));
+    assert_eq!(posted.postings.len(), 9, "the bank and every line's side");
+}
+
+#[test]
+fn liability_check_pays_down_each_items_liability() {
+    let p = payroll();
+    let mut t = Txn::new(TxnType::LiabilityCheck, d());
+    t.account_id = Some(p.f.bank);
+    t.entity_id = Some(p.irs);
+    t.lines.push(TxnLine::payroll(p.fit, Money(30_000)));
+    t.lines.push(TxnLine::payroll(p.ss_employee, Money(18_600)));
+    t.lines.push(TxnLine::payroll(p.ss_company, Money(18_600)));
+    // A late-payment penalty on the expenses tab.
+    t.lines
+        .push(TxnLine::account(p.taxes_expense, Money(2_500)));
+    let posted = post(&t, &p.f.b).unwrap();
+    assert_eq!(posted.total, Money(69_700));
+    assert_eq!(
+        shape(&p.f.b, &posted),
+        pairs(&[
+            ("Checking", -69_700),
+            ("Payroll Liabilities", 30_000),
+            ("Payroll Liabilities", 18_600),
+            ("Payroll Liabilities", 18_600),
+            ("Payroll Taxes", 2_500),
+        ])
+    );
+
+    // Wages aren't owed to anyone, so they can't be paid as a liability.
+    let mut w = Txn::new(TxnType::LiabilityCheck, d());
+    w.account_id = Some(p.f.bank);
+    w.entity_id = Some(p.irs);
+    w.lines.push(TxnLine::payroll(p.salary, Money(1)));
+    assert!(matches!(
+        post(&w, &p.f.b),
+        Err(PostingError::NotALiability(_))
+    ));
+    // And a liability check goes to a vendor, not an employee.
+    let mut e = t.clone();
+    e.entity_id = Some(p.employee);
+    assert!(matches!(
+        post(&e, &p.f.b),
+        Err(PostingError::WrongEntityKind { .. })
+    ));
+}
+
+#[test]
+fn payroll_fields_default_when_missing() {
+    let p = payroll();
+    let mut t = paycheck(&p);
+    t.period_start = Some(date(2026, 9, 16));
+    t.period_end = Some(date(2026, 9, 30));
+    let mut json = serde_json::to_value(&t).unwrap();
+    let back: Txn = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(back, t);
+    let o = json.as_object_mut().unwrap();
+    o.remove("period_start");
+    o.remove("period_end");
+    for l in o["lines"].as_array_mut().unwrap() {
+        l.as_object_mut().unwrap().remove("payroll_item_id");
+    }
+    let old: Txn = serde_json::from_value(json).unwrap();
+    assert_eq!(old.period_start, None);
+    assert!(old.lines.iter().all(|l| l.payroll_item_id.is_none()));
+}

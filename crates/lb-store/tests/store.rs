@@ -1543,7 +1543,8 @@ fn older_files_get_their_orders_open_balances_on_open() {
         // Make the file look like one written before order fulfilment.
         b.write(&Actor::system(), |w| {
             w.tx.execute_batch(
-                "DROP TABLE txn_link;
+                "DROP TABLE payroll_line;
+                 DROP TABLE txn_link;
                  UPDATE txn SET open_balance = NULL
                  WHERE txn_type IN ('PurchaseOrder', 'SalesOrder', 'Estimate');
                  PRAGMA user_version = 3;",

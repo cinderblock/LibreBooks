@@ -12,6 +12,7 @@ pub mod ids;
 pub mod item;
 pub mod lists;
 pub mod money;
+pub mod payroll;
 pub mod period;
 pub mod posting;
 pub mod testing;
@@ -23,6 +24,7 @@ pub use entity::{Address, Entity, EntityKind, JobStatus};
 pub use ids::*;
 pub use item::{Item, ItemComponent, ItemType};
 pub use money::{Money, MoneyParseError};
+pub use payroll::{PaidBy, PayrollEffect, PayrollItem, PayrollItemKind, TaxType, WageType};
 pub use period::{DateMacro, DateRange};
 pub use posting::{AccountInfo, OpenTxnInfo, Posted, PostingContext, PostingError, post};
 pub use txn::{

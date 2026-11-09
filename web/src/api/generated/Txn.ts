@@ -79,6 +79,10 @@ is_adjustment: boolean,
  */
 is_manually_closed?: boolean, 
 /**
+ * A paycheck's pay period, or the period a liability check pays for.
+ */
+period_start?: string | null, period_end?: string | null, 
+/**
  * Home currency when `None`.
  */
 currency: string | null, exchange_rate: string | null, lines: Array<TxnLine>, applications: Array<Application>, 

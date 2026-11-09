@@ -15,6 +15,7 @@ mod import;
 mod lists;
 mod merge;
 mod ops;
+mod payroll;
 mod reports;
 mod saved;
 mod system;
@@ -43,6 +44,7 @@ pub fn api() -> Router<AppState> {
             get(company::get_closing_date).put(company::put_closing_date),
         )
         .merge(lists::routes())
+        .merge(payroll::routes())
         .route("/txns", get(txns::query).post(txns::create))
         .route("/txns/preview", post(txns::preview))
         .route("/txns/next-number", get(txns::next_number))

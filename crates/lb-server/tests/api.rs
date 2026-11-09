@@ -665,3 +665,188 @@ async fn export_a_report_as_xlsx_and_pdf() {
     let (status, _, _) = export("format=pdf&paper=legal").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn payroll_items_pay_runs_and_liabilities_over_the_api() {
+    let api = Api::new(AuthMode::Open);
+    let c = company(&api).await;
+    let base = format!("/api/v1/c/{c}");
+    let (_, bank) = api
+        .call(
+            "POST",
+            &format!("{base}/accounts"),
+            Some(account("Checking", "Bank")),
+        )
+        .await;
+    let bank_id = bank["id"].as_str().unwrap().to_owned();
+    let mut employees = Vec::new();
+    for name in ["Dana Lee", "Lee Park"] {
+        let e = Entity::blank(EntityKind::Employee, name);
+        let (s, v) = api
+            .call("POST", &format!("{base}/entities"), Some(json!(e)))
+            .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        employees.push(v["id"].as_str().unwrap().to_owned());
+    }
+    let irs = Entity::blank(EntityKind::Vendor, "EFTPS");
+    let (_, irs) = api
+        .call("POST", &format!("{base}/entities"), Some(json!(irs)))
+        .await;
+
+    // The Payroll Item List is a list like the others.
+    let salary = lb_core::PayrollItem::new("Salary", lb_core::PayrollItemKind::Wage);
+    let (s, salary) = api
+        .call(
+            "POST",
+            &format!("{base}/payroll-items"),
+            Some(json!(salary)),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{salary}");
+    let mut fit =
+        lb_core::PayrollItem::new("Federal Withholding", lb_core::PayrollItemKind::FederalTax);
+    fit.agency_id = Some(irs["id"].as_str().unwrap().parse().unwrap());
+    let (s, fit) = api
+        .call("POST", &format!("{base}/payroll-items"), Some(json!(fit)))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{fit}");
+    let (_, list) = api
+        .call("GET", &format!("{base}/payroll-items"), None)
+        .await;
+    assert_eq!(list.as_array().unwrap().len(), 2);
+
+    let paycheck = |who: &str, gross: i64| {
+        let mut t = Txn::new(TxnType::Paycheck, date(2026, 10, 31));
+        t.account_id = Some(bank_id.parse().unwrap());
+        t.entity_id = Some(who.parse().unwrap());
+        t.period_start = Some(date(2026, 10, 18));
+        t.period_end = Some(date(2026, 10, 31));
+        t.lines.push(TxnLine::payroll(
+            salary["id"].as_str().unwrap().parse().unwrap(),
+            Money(gross),
+        ));
+        t.lines.push(TxnLine::payroll(
+            fit["id"].as_str().unwrap().parse().unwrap(),
+            Money(gross / 10),
+        ));
+        t
+    };
+    let (s, out) = api
+        .call(
+            "POST",
+            &format!("{base}/payroll/pay-run"),
+            Some(json!([
+                paycheck(&employees[0], 200_000),
+                paycheck(&employees[1], 100_000)
+            ])),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{out}");
+    assert_eq!(out[0]["total"], 180_000);
+    assert_eq!(out[1]["total"], 90_000);
+    // A saved paycheck isn't a new one.
+    let mut again = paycheck(&employees[0], 1);
+    again.edit_seq = 1;
+    let (s, _) = api
+        .call(
+            "POST",
+            &format!("{base}/payroll/pay-run"),
+            Some(json!([again])),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    let (_, last) = api
+        .call("GET", &format!("{base}/payroll/last-paychecks"), None)
+        .await;
+    assert_eq!(last.as_array().unwrap().len(), 2);
+
+    let (s, ytd) = api
+        .call(
+            "GET",
+            &format!(
+                "{base}/payroll/ytd?employee_id={}&as_of=2026-12-31",
+                employees[0]
+            ),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{ytd}");
+    assert!(
+        ytd.as_array()
+            .unwrap()
+            .iter()
+            .any(|y| y["payroll_item_id"] == salary["id"] && y["amount"] == 200_000)
+    );
+
+    let (s, owed) = api
+        .call(
+            "GET",
+            &format!("{base}/payroll/liabilities?from=2026-10-01&to=2026-10-31"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{owed}");
+    assert_eq!(owed.as_array().unwrap().len(), 1);
+    assert_eq!(owed[0]["payroll_item_id"], fit["id"]);
+    assert_eq!(owed[0]["balance"], 30_000);
+    assert_eq!(owed[0]["agency_id"], irs["id"]);
+    let (s, _) = api
+        .call(
+            "GET",
+            &format!("{base}/payroll/liabilities?from=2026-11-01&to=2026-10-31"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Paying it.
+    let mut chk = Txn::new(TxnType::LiabilityCheck, date(2026, 11, 14));
+    chk.account_id = Some(bank_id.parse().unwrap());
+    chk.entity_id = Some(irs["id"].as_str().unwrap().parse().unwrap());
+    chk.period_start = Some(date(2026, 10, 1));
+    chk.period_end = Some(date(2026, 10, 31));
+    chk.lines.push(TxnLine::payroll(
+        fit["id"].as_str().unwrap().parse().unwrap(),
+        Money(30_000),
+    ));
+    let (s, v) = api
+        .call("POST", &format!("{base}/txns"), Some(json!(chk)))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (_, owed) = api
+        .call(
+            "GET",
+            &format!("{base}/payroll/liabilities?from=2026-10-01&to=2026-10-31"),
+            None,
+        )
+        .await;
+    assert_eq!(owed[0]["balance"], 0);
+
+    // A used payroll item can't be deleted.
+    let (s, v) = api
+        .call(
+            "DELETE",
+            &format!(
+                "{base}/payroll-items/{}?edit_seq={}",
+                fit["id"].as_str().unwrap(),
+                fit["edit_seq"]
+            ),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["code"], "in_use");
+
+    // Net pay below zero is a posting error, with its code.
+    let mut neg = paycheck(&employees[0], 100);
+    neg.lines.push(TxnLine::payroll(
+        fit["id"].as_str().unwrap().parse().unwrap(),
+        Money(1_000),
+    ));
+    let (s, v) = api
+        .call("POST", &format!("{base}/txns"), Some(json!(neg)))
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"]["detail"]["code"], "NegativeNetPay");
+}

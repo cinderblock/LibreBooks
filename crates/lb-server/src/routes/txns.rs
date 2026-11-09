@@ -196,6 +196,9 @@ impl PostingContext for PreviewContext<'_> {
     fn average_cost(&self, item: ItemId, date: jiff::civil::Date, excluding: TxnId) -> Decimal {
         self.inner.average_cost(item, date, excluding)
     }
+    fn payroll_item(&self, id: lb_core::PayrollItemId) -> Option<lb_core::PayrollItem> {
+        self.inner.payroll_item(id)
+    }
 }
 
 const ROLES: [AccountRole; 15] = [
