@@ -479,3 +479,259 @@
   min-height: 0;
   overflow: auto;
 }
+
+/* ---- A report window: QuickBooks' button bar, the parameters band, then the report ---- */
+
+.reportWindow {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.reportWindow > :last-child {
+  margin: 0 16px;
+}
+
+.reportParams {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  padding: 8px 16px 10px;
+  background: var(--lb-inset);
+  border-bottom: 1px solid var(--lb-divider);
+}
+
+.printMore {
+  margin-left: -6px;
+  align-self: center;
+}
+
+/* ---- The Report Center: categories down the left, report cards on the right ---- */
+
+.reportCenter {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.rcNav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 16px 10px;
+  max-height: 100%;
+  overflow: auto;
+  border-right: 1px solid var(--lb-divider);
+  min-height: 100%;
+}
+
+.rcNavTitle {
+  padding: 4px 10px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rcNavItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lb-text-secondary);
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .rcNavItem:not([data-active]):hover {
+    background: var(--lb-row-hover);
+    color: var(--lb-text);
+  }
+}
+
+.rcNavItem[data-active] {
+  background: var(--lb-accent-soft);
+  color: var(--lb-accent-text);
+  font-weight: 650;
+}
+
+.rcCount {
+  font-size: 11.5px;
+  color: var(--lb-text-muted);
+  font-weight: 500;
+}
+
+.rcNavRule {
+  height: 1px;
+  margin: 8px 10px;
+  background: var(--lb-divider);
+}
+
+.rcMain {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px 24px 28px;
+  min-width: 0;
+}
+
+.rcHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rcTitle {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.rcSection {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lb-text-muted);
+}
+
+.rcGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.rcCardWrap {
+  position: relative;
+}
+
+.rcCard {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--lb-border);
+  border-radius: 10px;
+  background: var(--lb-raised);
+  box-shadow: var(--lb-shadow-card);
+  text-align: left;
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .rcCard:hover {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 40%, var(--lb-border));
+    box-shadow: var(--lb-shadow-card-hover);
+    transform: translateY(-1px);
+  }
+  .rcCard:hover .rcThumb {
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 45%, var(--lb-border));
+  }
+}
+
+.rcCard:active {
+  transform: scale(0.99);
+}
+
+.rcCard:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+/* A miniature of the printed report: a title bar and ruled lines, with a total. */
+.rcThumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 50px;
+  border: 1px solid var(--lb-border);
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--lb-accent) 0 0) 50% 7px / 18px 3px no-repeat,
+    repeating-linear-gradient(to bottom, var(--lb-divider) 0 1px, transparent 1px 6px) 6px 15px / 28px 24px no-repeat,
+    linear-gradient(var(--lb-border-strong) 0 0) 6px 42px / 28px 2px no-repeat,
+    var(--lb-sheet);
+  transition: border-color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+/* A columned report: amounts in two columns down the right. */
+.rcThumb[data-kind='columns'] {
+  background:
+    linear-gradient(var(--lb-accent) 0 0) 50% 7px / 18px 3px no-repeat,
+    repeating-linear-gradient(to bottom, var(--lb-divider) 0 1px, transparent 1px 6px) 6px 15px / 10px 24px no-repeat,
+    repeating-linear-gradient(to bottom, var(--lb-border-strong) 0 1px, transparent 1px 6px) 19px 15px / 6px 24px no-repeat,
+    repeating-linear-gradient(to bottom, var(--lb-border-strong) 0 1px, transparent 1px 6px) 28px 15px / 6px 24px no-repeat,
+    linear-gradient(var(--lb-border-strong) 0 0) 19px 42px / 15px 2px no-repeat,
+    var(--lb-sheet);
+}
+
+/* A balance (as of a date): a double rule under the total. */
+.rcThumb[data-kind='asof']::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 3px;
+  height: 1px;
+  background: var(--lb-border-strong);
+}
+
+.rcThumb[data-memorized] {
+  background:
+    linear-gradient(var(--mantine-color-orange-5) 0 0) 50% 7px / 18px 3px no-repeat,
+    repeating-linear-gradient(to bottom, var(--lb-divider) 0 1px, transparent 1px 6px) 6px 15px / 28px 24px no-repeat,
+    var(--lb-sheet);
+}
+
+.rcText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rcName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lb-text);
+}
+
+.rcDesc {
+  font-size: 12.5px;
+  color: var(--lb-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rcDates {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--lb-text-muted);
+}
+
+.rcDelete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.rcCardWrap:hover .rcDelete,
+.rcDelete:focus-visible {
+  opacity: 1;
+}

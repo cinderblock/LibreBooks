@@ -30,7 +30,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAdjustments, IconCheck, IconChevronDown, IconDeviceFloppy, IconDots, IconDownload, IconFileSpreadsheet, IconFileTypeCsv, IconFileTypePdf, IconFilter, IconPrinter, IconRefresh, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconAdjustments, IconArrowsMaximize, IconArrowsMinimize, IconCheck, IconChevronDown, IconDeviceFloppy, IconDots, IconDownload, IconFileSpreadsheet, IconFileTypeCsv, IconFileTypePdf, IconFilter, IconPrinter, IconRefresh, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { type ExportPaper, saveDownload } from '~/api/client';
@@ -52,7 +52,7 @@ import { COLUMN_LAYOUT_LABEL, EMPTY_FILTERS, filterCount, paramsToRequest, reque
 import { allSections, reportToCsv } from '~/reports/rows';
 import { useOpenWindow, useWindow, useWindows } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
-import { ShortcutButton } from '~/forms/common';
+import { FormToolbar, ToolButton, ToolDivider, ToolMenuButton } from '~/forms/common';
 import classes from './screens.module.css';
 import { confirmAction } from '~/components/confirm';
 
@@ -85,6 +85,9 @@ function memorizedPath(s: Saved): string {
   return paths.report(req.report, requestToParams({ ...req, title: s.name }));
 }
 
+/** The Report Center's pseudo-category for memorized reports. */
+const MEMORIZED = '\u0000memorized';
+
 export function ReportCenter() {
   const open = useOpenWindow();
   const mobile = useIsMobile();
@@ -92,6 +95,8 @@ export function ReportCenter() {
   const memorized = useSaved('memorized_report');
   const del = useDeleteSaved('memorized_report');
   const [query, setQuery] = useState('');
+  /** The category shown (null: all), or the memorized reports. */
+  const [cat, setCat] = useState<string | null>(null);
   const prepared = useMemo(() => prepare((catalog ?? []).map((r) => ({ fullName: r.name, keys: [r.description, r.category_label] }))), [catalog]);
   const groups = useMemo(() => {
     const shown = query.trim() ? search(prepared, query).map((i) => catalog![i]!) : (catalog ?? []);
@@ -101,6 +106,92 @@ export function ReportCenter() {
   }, [catalog, prepared, query]);
   if (isLoading) return <Skeleton m="md" h={300} />;
   if (error) return <Alert m="md" color="red">{describeError(error)}</Alert>;
+  if (!mobile) {
+    const cats = [...new Map((catalog ?? []).map((r) => [r.category_label, 0])).keys()];
+    const count = (c: string) => (catalog ?? []).filter((r) => r.category_label === c).length;
+    const memo = memorized.data ?? [];
+    const showMemorized = !query && (cat === null || cat === MEMORIZED) && memo.length > 0;
+    const shownGroups = query ? groups : groups.filter(([c]) => cat === null || c === cat);
+    return (
+      <div className={classes.reportCenter} data-testid="report-center">
+        <nav className={classes.rcNav} aria-label="Report categories">
+          <div className={classes.rcNavTitle}>Report Center</div>
+          <UnstyledButton className={classes.rcNavItem} data-active={cat === null || undefined} onClick={() => setCat(null)}>
+            <span>All reports</span>
+            <span className={classes.rcCount}>{catalog?.length ?? 0}</span>
+          </UnstyledButton>
+          {memo.length > 0 && (
+            <UnstyledButton className={classes.rcNavItem} data-active={cat === MEMORIZED || undefined} onClick={() => setCat(MEMORIZED)}>
+              <span>Memorized</span>
+              <span className={classes.rcCount}>{memo.length}</span>
+            </UnstyledButton>
+          )}
+          <div className={classes.rcNavRule} />
+          {cats.map((c) => (
+            <UnstyledButton key={c} className={classes.rcNavItem} data-active={cat === c || undefined} onClick={() => setCat(c)}>
+              <span>{c}</span>
+              <span className={classes.rcCount}>{count(c)}</span>
+            </UnstyledButton>
+          ))}
+        </nav>
+        <div className={classes.rcMain}>
+          <div className={classes.rcHead}>
+            <Title order={2} className={classes.rcTitle}>
+              {query ? 'Search results' : cat === null ? 'All reports' : cat === MEMORIZED ? 'Memorized reports' : cat}
+            </Title>
+            <TextInput placeholder="Find a report" leftSection={<IconSearch size={14} />} value={query} onChange={(e) => setQuery(e.currentTarget.value)} w={300} aria-label="Find a report" autoFocus />
+          </div>
+          {showMemorized && (
+            <section>
+              {cat === null && <h3 className={classes.rcSection}>Memorized</h3>}
+              <div className={classes.rcGrid}>
+                {memo.map((m) => (
+                  <div key={m.id} className={classes.rcCardWrap}>
+                    <UnstyledButton className={classes.rcCard} onClick={() => open(memorizedPath(m))} aria-label={m.name}>
+                      <span className={classes.rcThumb} data-memorized aria-hidden />
+                      <span className={classes.rcText}>
+                        <span className={classes.rcName}>{m.name}</span>
+                        <span className={classes.rcDesc}>{catalog?.find((c) => c.id === (m.doc as ReportRequest).report)?.name ?? (m.doc as ReportRequest).report}</span>
+                      </span>
+                    </UnstyledButton>
+                    <ActionIcon
+                      className={classes.rcDelete}
+                      variant="subtle"
+                      color="gray"
+                      size="sm"
+                      aria-label={`Delete memorized report ${m.name}`}
+                      onClick={() => void confirmAction({ title: 'Delete this memorized report?', message: `"${m.name}" will be deleted.`, confirmLabel: 'Delete', danger: true }).then((ok) => ok && del.mutate(m.id))}
+                    >
+                      <IconTrash size={14} />
+                    </ActionIcon>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {cat !== MEMORIZED &&
+            shownGroups.map(([category, reports]) => (
+              <section key={category}>
+                {(cat === null || query) && <h3 className={classes.rcSection}>{category}</h3>}
+                <div className={classes.rcGrid}>
+                  {reports.map((r) => (
+                    <UnstyledButton key={r.id} className={classes.rcCard} onClick={() => open(paths.report(r.id))} aria-label={r.name}>
+                      <span className={classes.rcThumb} data-kind={r.params.dates === 'AsOf' ? 'asof' : r.params.columns.length > 1 ? 'columns' : 'list'} aria-hidden />
+                      <span className={classes.rcText}>
+                        <span className={classes.rcName}>{r.name}</span>
+                        <span className={classes.rcDesc}>{r.description}</span>
+                        {r.params.default_dates && <span className={classes.rcDates}>{MACRO_LABELS.find(([m]) => m === r.params.default_dates)?.[1]}</span>}
+                      </span>
+                    </UnstyledButton>
+                  ))}
+                </div>
+              </section>
+            ))}
+          {shownGroups.length === 0 && !showMemorized && <Text c="dimmed">No report matches.</Text>}
+        </div>
+      </div>
+    );
+  }
   return (
     <Stack p={mobile ? 'sm' : 'md'} gap="lg" className={classes.page} data-testid="report-center">
       <Group justify="space-between" wrap="wrap">
@@ -261,149 +352,166 @@ export function ReportWindow() {
   const paperItems = <PaperItems paper={paper} onChange={setPaper} />;
   const exportItems = <ExportItems current={exportFormat} hint={mobile ? '' : exportHint} disabled={!report} onExport={(f) => void exportAs(f)} />;
 
-  const allCollapsed = collapsed.size > 0;
   const comparisons = p?.comparisons && (req.previous_period || req.previous_year);
+  const optionsBody = p && (
+    <Stack gap={6}>
+      {p.comparisons && (
+        <>
+          <Checkbox size="xs" label="Previous period" checked={req.previous_period} onChange={(e) => change({ previous_period: e.currentTarget.checked })} />
+          <Checkbox size="xs" label="Previous year" checked={req.previous_year} onChange={(e) => change({ previous_year: e.currentTarget.checked })} />
+          <Checkbox size="xs" label="$ change" checked={req.dollar_change} disabled={!comparisons} onChange={(e) => change({ dollar_change: e.currentTarget.checked })} />
+          <Checkbox size="xs" label="% change" checked={req.percent_change} disabled={!comparisons} onChange={(e) => change({ percent_change: e.currentTarget.checked })} />
+        </>
+      )}
+      {p.percent_of_income && <Checkbox size="xs" label="% of income" checked={req.percent_of_income} onChange={(e) => change({ percent_of_income: e.currentTarget.checked })} />}
+      {p.percent_of_column && <Checkbox size="xs" label="% of column" checked={req.percent_of_column} onChange={(e) => change({ percent_of_column: e.currentTarget.checked })} />}
+      {p.show_zero_rows && <Checkbox size="xs" label="Show rows with zero amounts" checked={req.show_zero_rows} onChange={(e) => change({ show_zero_rows: e.currentTarget.checked })} />}
+    </Stack>
+  );
+  const allCollapsed = collapsed.size > 0;
   const optionCount = [req.percent_of_income, req.percent_of_column, req.previous_period, req.previous_year, req.show_zero_rows].filter(Boolean).length;
   const nFilters = filterCount(req.filters);
 
   return (
     // aria-busy: the previous report stays on screen while a changed request loads (keepPreviousData); this says so.
-    <div className={mobile ? classes.mobileFill : classes.fill} data-testid="report-window" aria-busy={isFetching}>
-      <Group gap="xs" align="flex-end" wrap="wrap" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0}>
-        {p && p.dates !== 'None' && (
-          <>
-            <Select
-              label="Dates"
+    <div className={mobile ? classes.mobileFill : classes.reportWindow} data-testid="report-window" aria-busy={isFetching}>
+      {mobile ? (
+        <Group gap="xs" align="flex-end" wrap="wrap" px="sm" pt="xs">
+          {p && p.dates !== 'None' && (
+            <>
+              <Select
+                label="Dates"
+                size="xs"
+                data={[...MACRO_LABELS.map(([value, label]) => ({ value, label })), { value: 'Custom', label: 'Custom' }]}
+                value={req.date_macro ?? 'Custom'}
+                onChange={(v) => (v && v !== 'Custom' ? change({ date_macro: v as DateMacro, from: null, to: null }) : change({ date_macro: null, from: range.from, to: range.to }))}
+                allowDeselect={false}
+                w={mobile ? '100%' : 190}
+                aria-label="Dates"
+              />
+              {!asOf && <DateField size="xs" label="From" value={range.from} onChange={(from) => change({ date_macro: null, from, to: range.to })} aria-label="From" className={mobile ? classes.half : undefined} />}
+              <DateField size="xs" label={asOf ? 'As of' : 'To'} value={range.to} onChange={(to) => change({ date_macro: null, from: asOf ? null : range.from, to })} aria-label={asOf ? 'As of' : 'To'} className={mobile ? classes.half : undefined} />
+            </>
+          )}
+          {p?.basis && (
+            <SegmentedControl
               size="xs"
-              data={[...MACRO_LABELS.map(([value, label]) => ({ value, label })), { value: 'Custom', label: 'Custom' }]}
-              value={req.date_macro ?? 'Custom'}
-              onChange={(v) => (v && v !== 'Custom' ? change({ date_macro: v as DateMacro, from: null, to: null }) : change({ date_macro: null, from: range.from, to: range.to }))}
-              allowDeselect={false}
-              w={mobile ? '100%' : 190}
-              aria-label="Dates"
+              data={['Accrual', 'Cash']}
+              value={req.basis ?? report?.basis ?? (info?.preferences.reports_cash_basis ? 'Cash' : 'Accrual')}
+              onChange={(v) => change({ basis: v as Basis })}
+              aria-label="Basis"
             />
-            {!asOf && <DateField size="xs" label="From" value={range.from} onChange={(from) => change({ date_macro: null, from, to: range.to })} aria-label="From" className={mobile ? classes.half : undefined} />}
-            <DateField size="xs" label={asOf ? 'As of' : 'To'} value={range.to} onChange={(to) => change({ date_macro: null, from: asOf ? null : range.from, to })} aria-label={asOf ? 'As of' : 'To'} className={mobile ? classes.half : undefined} />
-          </>
-        )}
-        {p?.basis && (
-          <SegmentedControl
-            size="xs"
-            data={['Accrual', 'Cash']}
-            value={req.basis ?? report?.basis ?? (info?.preferences.reports_cash_basis ? 'Cash' : 'Accrual')}
-            onChange={(v) => change({ basis: v as Basis })}
-            aria-label="Basis"
-          />
-        )}
-        {p && p.columns.length > 1 && (
-          <Select
-            label="Columns"
-            size="xs"
-            data={p.columns.map((c) => ({ value: c, label: COLUMN_LAYOUT_LABEL[c] }))}
-            value={req.columns ?? p.default_columns}
-            onChange={(v) => v && change({ columns: v as ColumnLayout })}
-            allowDeselect={false}
-            w={150}
-            aria-label="Columns"
-          />
-        )}
-        {p && p.sorts.length > 1 && (
-          <Select
-            label="Sort by"
-            size="xs"
-            data={p.sorts.map((s) => ({ value: s, label: SORT_LABEL[s] }))}
-            value={req.sort_by}
-            onChange={(v) => v && change({ sort_by: v as SortBy })}
-            allowDeselect={false}
-            w={110}
-            aria-label="Sort by"
-          />
-        )}
-        {p && (p.comparisons || p.percent_of_income || p.percent_of_column || p.show_zero_rows) && (
-          <Popover opened={optionsOpen} onChange={setOptionsOpen} position="bottom-start" withinPortal shadow="md" closeOnEscape={false}>
-            <Popover.Target>
-              <Button size="xs" variant="default" leftSection={<IconAdjustments size={14} />} rightSection={optionCount ? <Badge size="xs" circle>{optionCount}</Badge> : null} onClick={() => setOptionsOpen((o) => !o)}>
-                Options
-              </Button>
-            </Popover.Target>
-            {/* Esc closes the popover only; without this the window's Esc (close window) would see it too. */}
-            <Popover.Dropdown
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setOptionsOpen(false);
-                }
-              }}
-            >
-              <Stack gap={6}>
-                {p.comparisons && (
-                  <>
-                    <Checkbox size="xs" label="Previous period" checked={req.previous_period} onChange={(e) => change({ previous_period: e.currentTarget.checked })} />
-                    <Checkbox size="xs" label="Previous year" checked={req.previous_year} onChange={(e) => change({ previous_year: e.currentTarget.checked })} />
-                    <Checkbox size="xs" label="$ change" checked={req.dollar_change} disabled={!comparisons} onChange={(e) => change({ dollar_change: e.currentTarget.checked })} />
-                    <Checkbox size="xs" label="% change" checked={req.percent_change} disabled={!comparisons} onChange={(e) => change({ percent_change: e.currentTarget.checked })} />
-                  </>
-                )}
-                {p.percent_of_income && <Checkbox size="xs" label="% of income" checked={req.percent_of_income} onChange={(e) => change({ percent_of_income: e.currentTarget.checked })} />}
-                {p.percent_of_column && <Checkbox size="xs" label="% of column" checked={req.percent_of_column} onChange={(e) => change({ percent_of_column: e.currentTarget.checked })} />}
-                {p.show_zero_rows && <Checkbox size="xs" label="Show rows with zero amounts" checked={req.show_zero_rows} onChange={(e) => change({ show_zero_rows: e.currentTarget.checked })} />}
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
-        )}
-        {p && p.filters.length > 0 && (
-          <Button size="xs" variant={nFilters ? 'light' : 'default'} leftSection={<IconFilter size={14} />} onClick={() => setFiltersOpen(true)} rightSection={nFilters ? <Badge size="xs" circle>{nFilters}</Badge> : null}>
-            Filters
-          </Button>
-        )}
-        {mobile ? (
-          // A phone has no room for the row of buttons: one overflow menu holds them, the export formats among them.
-          <Menu position="bottom-end" width={240}>
-            <Menu.Target>
-              <ActionIcon size="input-xs" variant="default" aria-label="More actions" loading={exporting}>
-                <IconDots size={16} />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={() => setCollapsed(allCollapsed ? new Set() : allSections(report?.rows ?? []))} disabled={!report}>
-                {allCollapsed ? 'Expand all' : 'Collapse all'}
-              </Menu.Item>
-              <Menu.Item leftSection={<IconRefresh size={14} />} onClick={() => void refetch()}>
-                Refresh
-              </Menu.Item>
-              <Menu.Item leftSection={<IconDeviceFloppy size={14} />} onClick={() => setMemorizeOpen(true)} disabled={!report}>
-                Memorize report
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Label>Export</Menu.Label>
-              {exportItems}
-              <Menu.Divider />
-              <Menu.Label>PDF paper</Menu.Label>
-              {paperItems}
-            </Menu.Dropdown>
-          </Menu>
-        ) : (
-          <Group gap="xs" ml="auto">
-            <Button size="xs" variant="default" onClick={() => setCollapsed(allCollapsed ? new Set() : allSections(report?.rows ?? []))} disabled={!report}>
-              {allCollapsed ? 'Expand' : 'Collapse'}
-            </Button>
-            <Tooltip label="Refresh">
-              <ActionIcon size="input-xs" variant="default" aria-label="Refresh" onClick={() => void refetch()} loading={isFetching}>
-                <IconRefresh size={14} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Memorize this report (Ctrl+M)">
-              <ActionIcon size="input-xs" variant="default" aria-label="Memorize report" onClick={() => setMemorizeOpen(true)} disabled={!report}>
-                <IconDeviceFloppy size={14} />
-              </ActionIcon>
-            </Tooltip>
-            <Menu position="bottom-end" width={240}>
-              {/* No Tooltip between Menu.Target and the button: it would keep Menu's aria-expanded from the button, and Esc would then close the window. */}
-              <Menu.Target>
-                <Button size="xs" variant="default" leftSection={<IconDownload size={14} />} rightSection={<IconChevronDown size={12} />} disabled={!report} loading={exporting}>
-                  Export
+          )}
+          {p && p.columns.length > 1 && (
+            <Select
+              label="Columns"
+              size="xs"
+              data={p.columns.map((c) => ({ value: c, label: COLUMN_LAYOUT_LABEL[c] }))}
+              value={req.columns ?? p.default_columns}
+              onChange={(v) => v && change({ columns: v as ColumnLayout })}
+              allowDeselect={false}
+              w={150}
+              aria-label="Columns"
+            />
+          )}
+          {p && p.sorts.length > 1 && (
+            <Select
+              label="Sort by"
+              size="xs"
+              data={p.sorts.map((s) => ({ value: s, label: SORT_LABEL[s] }))}
+              value={req.sort_by}
+              onChange={(v) => v && change({ sort_by: v as SortBy })}
+              allowDeselect={false}
+              w={110}
+              aria-label="Sort by"
+            />
+          )}
+          {p && (p.comparisons || p.percent_of_income || p.percent_of_column || p.show_zero_rows) && (
+            <Popover opened={optionsOpen} onChange={setOptionsOpen} position="bottom-start" withinPortal shadow="md" closeOnEscape={false}>
+              <Popover.Target>
+                <Button size="xs" variant="default" leftSection={<IconAdjustments size={14} />} rightSection={optionCount ? <Badge size="xs" circle>{optionCount}</Badge> : null} onClick={() => setOptionsOpen((o) => !o)}>
+                  Options
                 </Button>
+              </Popover.Target>
+              {/* Esc closes the popover only; without this the window's Esc (close window) would see it too. */}
+              <Popover.Dropdown
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setOptionsOpen(false);
+                  }
+                }}
+              >
+                {optionsBody}
+              </Popover.Dropdown>
+            </Popover>
+          )}
+          {p && p.filters.length > 0 && (
+            <Button size="xs" variant={nFilters ? 'light' : 'default'} leftSection={<IconFilter size={14} />} onClick={() => setFiltersOpen(true)} rightSection={nFilters ? <Badge size="xs" circle>{nFilters}</Badge> : null}>
+              Filters
+            </Button>
+          )}
+          // A phone has no room for the row of buttons: one overflow menu holds them, the export formats among them.
+              <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ActionIcon size="input-xs" variant="default" aria-label="More actions" loading={exporting}>
+                  <IconDots size={16} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={() => setCollapsed(allCollapsed ? new Set() : allSections(report?.rows ?? []))} disabled={!report}>
+                  {allCollapsed ? 'Expand all' : 'Collapse all'}
+                </Menu.Item>
+                <Menu.Item leftSection={<IconRefresh size={14} />} onClick={() => void refetch()}>
+                  Refresh
+                </Menu.Item>
+                <Menu.Item leftSection={<IconDeviceFloppy size={14} />} onClick={() => setMemorizeOpen(true)} disabled={!report}>
+                  Memorize report
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Label>Export</Menu.Label>
+                {exportItems}
+                <Menu.Divider />
+                <Menu.Label>PDF paper</Menu.Label>
+                {paperItems}
+              </Menu.Dropdown>
+            </Menu>
+        </Group>
+      ) : (
+        <>
+          <FormToolbar title={req.title ?? report?.title ?? entry?.name ?? 'Report'}>
+            {p && (p.comparisons || p.percent_of_income || p.percent_of_column || p.show_zero_rows) && (
+              <Popover opened={optionsOpen} onChange={setOptionsOpen} position="bottom-end" withinPortal shadow="md" closeOnEscape={false}>
+                <Popover.Target>
+                  <ToolMenuButton icon={<IconAdjustments size={16} />} label="Options" active={optionCount > 0} badge={optionCount || null} onClick={() => setOptionsOpen((o) => !o)} />
+                </Popover.Target>
+                <Popover.Dropdown
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setOptionsOpen(false);
+                    }
+                  }}
+                >
+                  {optionsBody}
+                </Popover.Dropdown>
+              </Popover>
+            )}
+            {p && p.filters.length > 0 && <ToolButton icon={<IconFilter size={16} />} label="Filters" active={nFilters > 0} badge={nFilters || null} onClick={() => setFiltersOpen(true)} />}
+            <ToolButton
+              icon={allCollapsed ? <IconArrowsMaximize size={16} /> : <IconArrowsMinimize size={16} />}
+              label={allCollapsed ? 'Expand' : 'Collapse'}
+              onClick={() => setCollapsed(allCollapsed ? new Set() : allSections(report?.rows ?? []))}
+              disabled={!report}
+            />
+            <ToolButton icon={<IconRefresh size={16} />} label="Refresh" onClick={() => void refetch()} />
+            <ToolDivider />
+            <ToolButton icon={<IconDeviceFloppy size={16} />} label="Memorize" ariaLabel="Memorize report" command="report.memorize" onClick={() => setMemorizeOpen(true)} disabled={!report} />
+            <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ToolMenuButton icon={<IconDownload size={16} />} label="Export" disabled={!report} loading={exporting} />
               </Menu.Target>
               <Menu.Dropdown>
                 {exportItems}
@@ -412,29 +520,76 @@ export function ReportWindow() {
                 {paperItems}
               </Menu.Dropdown>
             </Menu>
-            <Button.Group>
-              <ShortcutButton size="xs" variant="default" command="record.print" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>
-                Print
-              </ShortcutButton>
-              <Menu position="bottom-end" width={240}>
-                <Menu.Target>
-                  <ActionIcon size="input-xs" variant="default" aria-label="Print menu">
-                    <IconChevronDown size={12} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<IconFileTypePdf size={14} />} onClick={() => void exportAs('Pdf')} disabled={!report}>
-                    Save as PDF ({EXPORT_PAPER_LABEL[paper]})
-                  </Menu.Item>
-                  <Menu.Divider />
-                  <Menu.Label>Paper</Menu.Label>
-                  {paperItems}
-                </Menu.Dropdown>
-              </Menu>
-            </Button.Group>
-          </Group>
-        )}
-      </Group>
+            <ToolButton icon={<IconPrinter size={16} />} label="Print" command="record.print" onClick={() => window.print()} />
+            <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Print menu" className={classes.printMore}>
+                  <IconChevronDown size={12} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item leftSection={<IconFileTypePdf size={14} />} onClick={() => void exportAs('Pdf')} disabled={!report}>
+                  Save as PDF ({EXPORT_PAPER_LABEL[paper]})
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Label>Paper</Menu.Label>
+                {paperItems}
+              </Menu.Dropdown>
+            </Menu>
+          </FormToolbar>
+          <div className={classes.reportParams}>
+            {p && p.dates !== 'None' && (
+              <>
+                <Select
+                  label="Dates"
+                  size="xs"
+                  data={[...MACRO_LABELS.map(([value, label]) => ({ value, label })), { value: 'Custom', label: 'Custom' }]}
+                  value={req.date_macro ?? 'Custom'}
+                  onChange={(v) => (v && v !== 'Custom' ? change({ date_macro: v as DateMacro, from: null, to: null }) : change({ date_macro: null, from: range.from, to: range.to }))}
+                  allowDeselect={false}
+                  w={mobile ? '100%' : 190}
+                  aria-label="Dates"
+                />
+                {!asOf && <DateField size="xs" label="From" value={range.from} onChange={(from) => change({ date_macro: null, from, to: range.to })} aria-label="From" className={mobile ? classes.half : undefined} />}
+                <DateField size="xs" label={asOf ? 'As of' : 'To'} value={range.to} onChange={(to) => change({ date_macro: null, from: asOf ? null : range.from, to })} aria-label={asOf ? 'As of' : 'To'} className={mobile ? classes.half : undefined} />
+              </>
+            )}
+            {p?.basis && (
+              <SegmentedControl
+                size="xs"
+                data={['Accrual', 'Cash']}
+                value={req.basis ?? report?.basis ?? (info?.preferences.reports_cash_basis ? 'Cash' : 'Accrual')}
+                onChange={(v) => change({ basis: v as Basis })}
+                aria-label="Basis"
+              />
+            )}
+            {p && p.columns.length > 1 && (
+              <Select
+                label="Columns"
+                size="xs"
+                data={p.columns.map((c) => ({ value: c, label: COLUMN_LAYOUT_LABEL[c] }))}
+                value={req.columns ?? p.default_columns}
+                onChange={(v) => v && change({ columns: v as ColumnLayout })}
+                allowDeselect={false}
+                w={150}
+                aria-label="Columns"
+              />
+            )}
+            {p && p.sorts.length > 1 && (
+              <Select
+                label="Sort by"
+                size="xs"
+                data={p.sorts.map((s) => ({ value: s, label: SORT_LABEL[s] }))}
+                value={req.sort_by}
+                onChange={(v) => v && change({ sort_by: v as SortBy })}
+                allowDeselect={false}
+                w={110}
+                aria-label="Sort by"
+              />
+            )}
+          </div>
+        </>
+      )}
       {error && <Alert color="red">{describeError(error)}</Alert>}
       {!report && !error && <Loader m="md" />}
       {report && (

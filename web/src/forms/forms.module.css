@@ -87,6 +87,38 @@
   white-space: nowrap;
 }
 
+.toolIcon {
+  position: relative;
+  display: flex;
+}
+
+.toolBadge {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--mantine-primary-color-filled);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--lb-sheet);
+}
+
+.toolChevron {
+  font-size: 8px;
+  opacity: 0.6;
+}
+
+.tool[data-active] {
+  background: var(--lb-accent-soft);
+  color: var(--lb-accent-text);
+}
+
 @media (hover: hover) {
   .tool:not([data-disabled]):hover {
     background: var(--lb-row-hover);

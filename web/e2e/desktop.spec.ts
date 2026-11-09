@@ -348,7 +348,8 @@ test('the Report Center lists QBD categories; memorizing a report keeps it', asy
   await start(page, '/c/00000000-0000-4000-8000-00000000c0de/reports');
   const center = page.getByTestId('report-center');
   for (const c of ['Company & Financial', 'Customers & Receivables', 'Vendors & Payables', 'Banking', 'Accountant & Taxes', 'Lists']) {
-    await expect(center.getByText(c, { exact: true })).toBeVisible();
+    await expect(center.getByRole('navigation', { name: 'Report categories' }).getByText(c, { exact: true })).toBeVisible();
+    await expect(center.getByRole('heading', { name: c, exact: true })).toBeVisible();
   }
   await center.getByRole('button', { name: 'Balance Sheet', exact: true }).click();
   const report = page.getByTestId('report-window');
@@ -360,8 +361,8 @@ test('the Report Center lists QBD categories; memorizing a report keeps it', asy
   await dialog.getByRole('button', { name: 'Memorize' }).click();
   await expect(page.getByRole('tab', { name: 'Month-end balance sheet' })).toBeVisible();
   await page.getByRole('tab', { name: 'Report Center' }).click();
-  await expect(center.getByText('Memorized Reports')).toBeVisible();
-  await expect(center.getByText('Month-end balance sheet')).toBeVisible();
+  await expect(center.getByRole('heading', { name: 'Memorized', exact: true })).toBeVisible();
+  await expect(center.getByRole('button', { name: 'Month-end balance sheet', exact: true })).toBeVisible();
 });
 
 test('a report exports: the menu offers Excel, PDF and CSV; the PDF comes on the chosen paper and Ctrl+E repeats it', async ({ page }) => {

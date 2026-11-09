@@ -6,7 +6,7 @@ import { ActionIcon, Alert, Button, Group, Kbd, Loader, Modal, Stack, Table, Tex
 import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconRefresh } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError } from '~/api/errors';
 import { useAccountIndex } from '~/api/hooks';
@@ -115,6 +115,10 @@ export function ToolButton({
   onClick,
   disabled,
   danger,
+  ariaLabel,
+  tip,
+  active,
+  badge,
 }: {
   icon: ReactNode;
   label: string;
@@ -122,18 +126,70 @@ export function ToolButton({
   onClick?(): void;
   disabled?: boolean;
   danger?: boolean;
+  /** The accessible name when it should say more than the label ("Memorize report"). */
+  ariaLabel?: string;
+  /** The tooltip, when it should say more than the label. */
+  tip?: string;
+  /** Pressed in (a toggle that's on, a filter that's set). */
+  active?: boolean;
+  /** A small count over the icon (filters set). */
+  badge?: ReactNode;
 }) {
   const hint = useComboHint(command ?? 'palette.open');
   const shown = command ? hint : '';
+  const text = tip ?? label;
   return (
-    <Tooltip label={shown ? `${label} (${shown})` : label} openDelay={500}>
-      <UnstyledButton className={classes.tool} onClick={onClick} disabled={disabled} data-disabled={disabled || undefined} data-danger={danger || undefined} aria-label={label}>
-        {icon}
+    <Tooltip label={shown ? `${text} (${shown})` : text} openDelay={500}>
+      <UnstyledButton
+        className={classes.tool}
+        onClick={onClick}
+        disabled={disabled}
+        data-disabled={disabled || undefined}
+        data-danger={danger || undefined}
+        data-active={active || undefined}
+        aria-label={ariaLabel ?? label}
+        aria-pressed={active === undefined ? undefined : active}
+      >
+        <span className={classes.toolIcon}>
+          {icon}
+          {badge && <span className={classes.toolBadge}>{badge}</span>}
+        </span>
         <span className={classes.toolLabel}>{label}</span>
       </UnstyledButton>
     </Tooltip>
   );
 }
+
+/**
+ * A toolbar tool that opens a menu or popover: no tooltip of its own (one
+ * between a Menu.Target and its button would take the menu's aria-expanded
+ * off the button, and Esc would then close the window), and a small chevron.
+ */
+export const ToolMenuButton = forwardRef<
+  HTMLButtonElement,
+  { icon: ReactNode; label: string; ariaLabel?: string; disabled?: boolean; loading?: boolean; active?: boolean; badge?: ReactNode } & Omit<ComponentPropsWithoutRef<'button'>, 'children'>
+>(function ToolMenuButton({ icon, label, ariaLabel, disabled, loading, active, badge, className, ...rest }, ref) {
+  // Menu.Target and Popover.Target clone this with their own props (a className among them): merge, don't drop ours.
+  return (
+    <UnstyledButton
+      {...rest}
+      ref={ref}
+      className={className ? `${classes.tool} ${className}` : classes.tool}
+      disabled={disabled || loading}
+      data-disabled={disabled || undefined}
+      data-active={active || undefined}
+      aria-label={ariaLabel ?? label}
+    >
+      <span className={classes.toolIcon}>
+        {loading ? <Loader size={14} /> : icon}
+        {badge && <span className={classes.toolBadge}>{badge}</span>}
+      </span>
+      <span className={classes.toolLabel}>
+        {label} <span className={classes.toolChevron}>▾</span>
+      </span>
+    </UnstyledButton>
+  );
+});
 
 export function ToolDivider() {
   return <span className={classes.toolDivider} aria-hidden />;
