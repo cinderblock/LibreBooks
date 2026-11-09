@@ -4,6 +4,7 @@
 // matching. Routes: plans/api.md "Bank feeds".
 
 import { Badge, Button, Group, Stack, Table, Tabs, Text, Title } from '@mantine/core';
+import { FormToolbar } from '~/forms/common';
 import { IconFileImport, IconPlugConnected, IconRefresh } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useAccountIndex, useFeedsSummary } from '~/api/hooks';
@@ -26,7 +27,8 @@ export function BankFeeds() {
   const [importFor, setImportFor] = useState<string | null | false>(false);
   useEffect(() => win.setTitle('Bank Feeds'), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={mobile ? classes.mobileFill : classes.fill} data-testid="bank-feeds">
+    <div className={mobile ? classes.mobileFill : classes.registerWindow} data-testid="bank-feeds">
+      {!mobile && <FormToolbar title="Bank Feeds" />}
       <Tabs value={tab} onChange={(v) => setTab((v as Tab) ?? 'accounts')} keepMounted={false} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <Tabs.List px={mobile ? 'sm' : 0}>
           <Tabs.Tab value="accounts">Accounts</Tabs.Tab>

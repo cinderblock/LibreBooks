@@ -8,6 +8,7 @@
 // caret there. Pure model: `forms/statementCharge.ts`.
 
 import { Alert, Button, Group, Skeleton, Stack, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { FormToolbar } from '~/forms/common';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { describeError, isApiError } from '~/api/errors';
@@ -257,7 +258,8 @@ export function StatementCharges() {
   );
 
   return (
-    <div className={mobile ? classes.mobileFill : classes.fill} data-testid="statement-charges">
+    <div className={mobile ? classes.mobileFill : classes.registerWindow} data-testid="statement-charges">
+      {!mobile && <FormToolbar title="Statement Charges" />}
       {header}
       {list}
       {error?.field === 'form' && (
