@@ -4,7 +4,7 @@
 
 use jiff::civil::date;
 use lb_core::*;
-use lb_store::{Actor, Books, StoreError, accounts, entities, lists, payroll, txns};
+use lb_store::{Actor, Books, StoreError, accounts, entities, lists, merge, payroll, txns};
 use pretty_assertions::assert_eq;
 use rust_decimal::Decimal;
 
@@ -309,4 +309,22 @@ fn a_pay_run_saves_whole_or_not_at_all() {
     chk.account_id = Some(s.bank);
     let err = b.write(&me(), |w| payroll::save_pay_run(w, vec![chk]));
     assert!(matches!(err, Err(StoreError::Invalid(_))));
+}
+
+#[test]
+fn merging_employees_moves_their_payroll_lines() {
+    let b = books();
+    let s = setup(&b);
+    b.write(&me(), |w| {
+        txns::save(w, paycheck(&s, s.lee, date(2026, 10, 15), 100_000))?;
+        merge::merge_entities(w, s.lee, s.dana)
+    })
+    .unwrap();
+    let lines = b.read(|c| payroll::lines(c, None, None, &[])).unwrap();
+    assert!(lines.iter().all(|l| l.entity_id == Some(s.dana)));
+    assert_eq!(b.check_integrity().unwrap(), Vec::<String>::new());
+    let ytd = b
+        .read(|c| payroll::year_to_date(c, s.dana, date(2026, 12, 31), None))
+        .unwrap();
+    assert_eq!(ytd[&s.salary], Money(100_000));
 }
