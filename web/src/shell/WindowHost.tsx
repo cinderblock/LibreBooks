@@ -8,10 +8,11 @@
 // just fades. The CSS (shell.module.css) gives each its phone and desktop look.
 
 import { Alert, Button, Stack, Text } from '@mantine/core';
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Component, memo, useEffect, useRef, type ReactNode } from 'react';
 import { NotFound } from '~/screens/Placeholder';
 import { WINDOW_KINDS } from '~/windows/catalog';
-import { WindowProvider, useWindows } from '~/windows/WindowsProvider';
+import type { WindowDesc } from '~/windows/model';
+import { WindowProvider, useWindowActions, useWindows } from '~/windows/WindowsProvider';
 import classes from './shell.module.css';
 
 class WindowErrorBoundary extends Component<{ children: ReactNode; onClose(): void }, { error: Error | null }> {
@@ -54,8 +55,24 @@ function useEnter(active: string | null, keys: readonly string[]): Enter | undef
   return last.current.enter;
 }
 
+/**
+ * One window. Memoised: a window re-renders when it is shown, hidden or its
+ * description changes, not every time another window opens, retitles itself or
+ * turns dirty.
+ */
+const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: WindowDesc; active: boolean; enter: Enter | undefined }) {
+  const { close } = useWindowActions();
+  return (
+    <div className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
+      <WindowProvider desc={desc} isActive={active}>
+        <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>{WINDOW_KINDS[desc.kind].render(desc)}</WindowErrorBoundary>
+      </WindowProvider>
+    </div>
+  );
+});
+
 export function WindowHost() {
-  const { state, notFound, close } = useWindows();
+  const { state, notFound } = useWindows();
   const enter = useEnter(state.active, state.windows.map((w) => w.key));
   return (
     <div className={classes.host}>
@@ -66,13 +83,7 @@ export function WindowHost() {
       )}
       {state.windows.map((desc) => {
         const active = desc.key === state.active && !notFound;
-        return (
-          <div key={desc.key} className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
-            <WindowProvider desc={desc} isActive={active}>
-              <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>{WINDOW_KINDS[desc.kind].render(desc)}</WindowErrorBoundary>
-            </WindowProvider>
-          </div>
-        );
+        return <WindowSlot key={desc.key} desc={desc} active={active} enter={active ? enter : undefined} />;
       })}
     </div>
   );

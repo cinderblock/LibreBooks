@@ -22,7 +22,7 @@ import type { ListName, ListRecords, OpeningFor } from '~/api/types';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { useIsMobile } from '~/lib/useMobile';
 import { paths } from '~/windows/paths';
-import { useWindow, useWindows } from '~/windows/WindowsProvider';
+import { useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, RemoteChangeBanner, ShortcutButton } from './common';
 import { hasErrors, noErrors, type FormErrors } from './model';
 import { confirmAction } from '~/components/confirm';
@@ -101,7 +101,7 @@ export function useRecordForm<L extends ListName, D>({ spec, saved, params, onSa
   const co = useCompanyId();
   const qc = useQueryClient();
   const win = useWindow();
-  const windows = useWindows();
+  const windows = useWindowActions();
   const mobile = useIsMobile();
   const [draft, setDraft] = useState<D>(() => (saved ? spec.fromRecord(saved) : spec.newDraft(params)));
   const [baseline, setBaseline] = useState(() => spec.fingerprint(draft));
@@ -301,7 +301,7 @@ function capitalize(s: string): string {
  */
 export function RecordFormActions<L extends ListName, D>({ form, extra }: { form: RecordForm<L, D>; extra?: ReactNode }) {
   const { mobile, saved, dirty, saving } = form;
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   return (
     <FormActionBar mobile={mobile}>
       {!mobile && saved && (

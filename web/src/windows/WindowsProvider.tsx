@@ -31,17 +31,33 @@ export interface WindowsApi {
   setBackHandler(key: string, handler: (() => void) | null): void;
 }
 
-const WindowsContext = createContext<WindowsApi | null>(null);
+/** The window manager's functions, without its state: stable for the company's lifetime. */
+export type WindowActions = Omit<WindowsApi, 'state' | 'notFound'>;
 
+const WindowsContext = createContext<WindowsApi | null>(null);
+const WindowActionsContext = createContext<WindowActions | null>(null);
+
+/** The open windows and the functions on them. Re-renders on every window change (a title, a dirty flag…). */
 export function useWindows(): WindowsApi {
   const v = useContext(WindowsContext);
   if (!v) throw new Error('useWindows outside <WindowsProvider>');
   return v;
 }
 
+/**
+ * Just the functions (open, close…), which never change: for a component that
+ * opens windows but doesn't show the window list, so it doesn't re-render each
+ * time another window opens or changes.
+ */
+export function useWindowActions(): WindowActions {
+  const v = useContext(WindowActionsContext);
+  if (!v) throw new Error('useWindowActions outside <WindowsProvider>');
+  return v;
+}
+
 /** Shorthand: a function that opens a company-relative path as a window. */
 export function useOpenWindow(): (path: string) => void {
-  return useWindows().open;
+  return useWindowActions().open;
 }
 
 export function WindowsProvider({ base, children }: { base: string; children: ReactNode }) {
@@ -116,13 +132,15 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
     return () => window.removeEventListener('beforeunload', h);
   }, [anyDirty]);
 
-  const api = useMemo<WindowsApi>(
-    () => ({ state, base, open, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler }),
-    [state, base, open, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler],
+  const actions = useMemo<WindowActions>(
+    () => ({ base, open, activate, close, cycle, setDirty, setTitle, back, setBackHandler }),
+    [base, open, activate, close, cycle, setDirty, setTitle, back, setBackHandler],
   );
+  const api = useMemo<WindowsApi>(() => ({ ...actions, state, notFound }), [actions, state, notFound]);
 
   const confirmTitle = confirmKey ? (state.titles[confirmKey] ?? 'this window') : '';
   return (
+    <WindowActionsContext.Provider value={actions}>
     <WindowsContext.Provider value={api}>
       {children}
       <Modal opened={confirmKey !== null} onClose={() => setConfirmKey(null)} title="Unsaved changes" centered>
@@ -145,6 +163,7 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
         </Group>
       </Modal>
     </WindowsContext.Provider>
+    </WindowActionsContext.Provider>
   );
 }
 
@@ -165,7 +184,7 @@ export interface WindowApi {
 const WindowContext = createContext<WindowApi | null>(null);
 
 export function WindowProvider({ desc, isActive, children }: { desc: WindowDesc; isActive: boolean; children: ReactNode }) {
-  const w = useWindows();
+  const w = useWindowActions();
   const activeRef = useRef(isActive);
   activeRef.current = isActive;
   const { key } = desc;
@@ -179,8 +198,8 @@ export function WindowProvider({ desc, isActive, children }: { desc: WindowDesc;
       close: (opts) => w.close(key, opts),
       setBackHandler: (h) => w.setBackHandler(key, h),
     }),
-    // w's callbacks are stable; desc/isActive are what change.
-    [desc, isActive, key, w.setDirty, w.setTitle, w.close], // eslint-disable-line react-hooks/exhaustive-deps
+    // w is stable; desc/isActive are what change.
+    [desc, isActive, key, w],
   );
   useShortcut('window.close', () => w.close(key), { enabled: () => activeRef.current });
   return <WindowContext.Provider value={value}>{children}</WindowContext.Provider>;

@@ -22,7 +22,7 @@ import { useEnterBehavior } from '~/lib/prefs';
 import { useIsMobile } from '~/lib/useMobile';
 import { takeTxn } from '~/windows/handoff';
 import { paths } from '~/windows/paths';
-import { useWindow, useWindows } from '~/windows/WindowsProvider';
+import { useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton } from './common';
 import { MemorizeModal } from './MemorizeModal';
 import { hasErrors, noErrors, type FormErrors, type TxnFormSpec } from './model';
@@ -70,7 +70,7 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
   const co = useCompanyId();
   const qc = useQueryClient();
   const win = useWindow();
-  const windows = useWindows();
+  const windows = useWindowActions();
   const mobile = useIsMobile();
   const [enterBehavior] = useEnterBehavior();
   const [draft, setDraft] = useState<D>(() => (saved ? spec.fromTxn(saved) : initial ? spec.fromTxn(initial) : spec.newDraft()));
@@ -283,7 +283,7 @@ function capitalize(s: string): string {
  */
 export function TxnFormActions<D>({ form, extra, hideVoid }: { form: TxnForm<D>; extra?: ReactNode; hideVoid?: boolean }) {
   const { mobile, saved, dirty, saving } = form;
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   return (
     <FormActionBar mobile={mobile}>
       {!mobile && saved && (

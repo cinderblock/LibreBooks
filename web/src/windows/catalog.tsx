@@ -32,7 +32,7 @@ import { ReportCenter, ReportWindow } from '~/screens/Reports';
 import { StatementCharges } from '~/screens/StatementCharges';
 import { TxnWindow } from '~/screens/TxnWindow';
 import { FORM_LABELS } from '~/shell/menus';
-import { useWindow, useWindows } from './WindowsProvider';
+import { useWindow, useWindowActions } from './WindowsProvider';
 import type { WindowDesc, WindowKind } from './model';
 import { paths } from './paths';
 
@@ -59,7 +59,7 @@ function CheckWindow() {
 /** Banking → Reconcile: choose the account, then its reconcile window opens (and this closes). */
 function ReconcilePicker() {
   const win = useWindow();
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   const [id, setId] = useState<string | null>(null);
   useEffect(() => win.setTitle('Reconcile'), []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (accountId: string | null) => {
