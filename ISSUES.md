@@ -54,3 +54,12 @@ export format and paper) and the other `localStorage` keys are forgotten at
 every start. The
 alpha notice avoided this by keeping its answer on the server. Either a stable
 port/origin for the desktop webview, or prefs stored server-side, would fix it.
+
+## Esc in a date field's calendar also closes the window
+
+Seen 2026-11-09 (branch `t3/63c0d332`): in Enter Bills with unsaved changes,
+open the Date field's calendar (the calendar button, or Alt+↓), press Esc. The
+calendar closes *and* the "Unsaved changes — close it and discard them?"
+dialog opens, as if Esc had also gone to the window's close shortcut. Esc
+should only close the calendar. Probably the popover's Escape isn't stopped
+before the window-level `window.close` shortcut sees it (`web/src/inputs/DateField.tsx`).

@@ -310,6 +310,16 @@ test('windows stay open as tabs and Ctrl+F6 cycles them, keeping unsaved edits',
   await page.keyboard.press('Control+F6'); // Write Checks
   await expect(memo).toBeVisible();
   await expect(memo).toHaveValue('half-written');
+  // The tab, the browser's title and the Window menu follow the windows.
+  await expect(page.getByRole('tab', { name: /Write Checks/ }).locator('..').getByLabel('Unsaved changes')).toHaveCount(1);
+  await expect(page).toHaveTitle(/^Write Checks · /);
+  await page.getByRole('menubar').getByText('Window', { exact: true }).click();
+  const list = page.getByRole('menu');
+  await expect(list.getByRole('menuitem', { name: /Write Checks •/ })).toBeVisible();
+  await expect(list.getByRole('menuitem', { name: /Chart of Accounts/ })).toBeVisible();
+  await list.getByRole('menuitem', { name: /Chart of Accounts/ }).click();
+  await expect(page.getByTestId('chart-of-accounts')).toBeVisible();
+  await expect(page).toHaveTitle(/^Chart of Accounts · /);
 });
 
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {
@@ -891,7 +901,7 @@ test("a statement charge is entered in the customer's A/R register, and opens fr
   await expect(entry.getByRole('combobox', { name: 'Item' })).toHaveValue('');
   // QuickZoom: the row opens the charge in its form.
   await rows.filter({ hasText: 'Design consult' }).dblclick();
-  await expect(page.getByRole('tab', { name: /Statement Charge/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Statement Charge', exact: true })).toBeVisible();
   const form = page.getByTestId('form-statement-charge');
   await expect(form.getByRole('textbox', { name: 'Qty, line 1' })).toHaveValue('2');
   await expect(form.getByRole('textbox', { name: 'Due date' })).not.toHaveValue('');
@@ -1149,6 +1159,49 @@ test('a bill is entered for received items: Select receipt brings the receipt in
   await expect(page.getByRole('dialog', { name: 'Item Receipts to Bill' })).toContainText('Every item receipt for this vendor has been billed.');
 });
 
+test('purchase tabs: a tab is drawn when first shown and keeps its lines; a saved all-item check reopens on Items', async ({ page }) => {
+  await start(page, '/c/00000000-0000-4000-8000-00000000c0de/checks/new');
+  const form = page.getByTestId('write-checks');
+  const panel = (name: 'expenses' | 'items') => form.locator(`[role="tabpanel"][id$="-panel-${name}"]`);
+  // The Items grid isn't drawn until its tab is shown.
+  await expect(panel('expenses').getByRole('textbox', { name: 'Amount, line 1' })).toBeVisible();
+  await expect(panel('items').locator('input')).toHaveCount(0);
+  const payee = form.getByRole('combobox', { name: 'Payee' });
+  await payee.pressSequentially('Hardwood');
+  await expect(payee).toHaveValue('Hardwood Supply Co');
+  await page.keyboard.press('Tab');
+  // The vendor's last bill is recalled, all items: the label totals the undrawn tab.
+  await expect(form.getByRole('tab', { name: /Items/ })).not.toContainText('0.00');
+  await expect(panel('items').locator('input')).toHaveCount(0);
+  await form.getByRole('tab', { name: /Items/ }).click();
+  const item = form.getByRole('combobox', { name: 'Item, line 1' });
+  await expect(item).toHaveValue('Lumber:Walnut');
+  const qty = form.getByRole('textbox', { name: 'Qty, line 1' });
+  await qty.click();
+  await qty.fill('2');
+  await page.keyboard.press('Tab');
+  const cost = form.getByRole('textbox', { name: 'Cost, line 1' });
+  await cost.fill('10');
+  await page.keyboard.press('Tab');
+  await expect(form.getByRole('textbox', { name: 'Amount, line 1' })).toHaveValue('20.00');
+  const total = (await form.getByRole('tab', { name: /Items/ }).innerText()).replace(/^Items\s*/, '');
+  await expect(form.getByRole('textbox', { name: 'Check amount' })).toHaveValue(total);
+  // Away and back: the grid stayed, with its lines.
+  await form.getByRole('tab', { name: /Expenses/ }).click();
+  await expect(panel('items')).toBeHidden();
+  await form.getByRole('tab', { name: /Items/ }).click();
+  await expect(qty).toHaveValue('2');
+  await page.keyboard.press('Alt+A'); // Save & Close
+  await expect(page.getByText(`for $${total} saved`)).toBeVisible();
+  // Reopened, a check with only item lines shows Items, and its Expenses grid waits.
+  const hardwood = await page.evaluate(() => (window as unknown as { __librebooks: { find(k: string, n: string): string } }).__librebooks.find('entity', 'Hardwood Supply Co'));
+  await openTxn(page, await findTxn(page, { types: ['Check'], entity_id: hardwood, descending: true }));
+  const saved = page.getByTestId('write-checks');
+  await expect(saved.getByRole('tab', { name: /Items/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(saved.getByRole('combobox', { name: 'Item, line 1' })).toHaveValue('Lumber:Walnut');
+  await expect(saved.locator('[role="tabpanel"][id$="-panel-expenses"] input')).toHaveCount(0);
+});
+
 test('a sales order is created from an estimate: the lines are copied, unlinked, and the estimate keeps its progress', async ({ page }) => {
   await start(page);
   await openTxn(page, await findTxn(page, { types: ['Estimate'] }));
@@ -1205,6 +1258,67 @@ test('stress: a 100,000-line register and 5,000 more names stay responsive', asy
   await payee.click();
   await payee.pressSequentially('juniper fre');
   await expect(page.getByRole('option', { name: /Juniper Freight/ }).first()).toBeVisible();
+});
+
+// A window's code that won't download: in development each window is its own
+// module, so failing Find's stands in for a missing hashed chunk.
+const FIND_MODULE = /\/src\/screens\/Find\.tsx/;
+const openFind = (page: Page) =>
+  page.evaluate(() => {
+    history.pushState(null, '', '/c/00000000-0000-4000-8000-00000000c0de/find');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+const findWindow = (page: Page) => page.locator('[data-window="find"]').getByRole('textbox', { name: 'Memo, number or name contains' });
+
+test("a window whose code doesn't download says so, and Try again loads it once the network is back", async ({ page }) => {
+  let fail = true;
+  await page.route(FIND_MODULE, (route) => (fail ? route.abort('failed') : route.continue()));
+  await start(page);
+  // Unsaved work elsewhere: the panel warns before anyone reloads.
+  await page.keyboard.press('Alt+Shift+W');
+  await page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true }).fill('half-written');
+  await openFind(page);
+  const panel = page.getByTestId('window-code-error');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('data-kind', 'network');
+  await expect(panel.getByRole('heading', { name: "This window couldn't load" })).toBeVisible();
+  await expect(panel).toContainText('Another window has unsaved changes');
+  const axe = await new AxeBuilder({ page }).include('[data-testid="window-code-error"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await expect(page.getByText(/dynamically imported module/)).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeFocused();
+  fail = false;
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(findWindow(page)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  // The other window kept its work.
+  await page.getByRole('tab', { name: /Write Checks/ }).click();
+  await expect(page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true })).toHaveValue('half-written');
+});
+
+test('a window whose code was replaced by an update offers a reload, which brings it back', async ({ page }) => {
+  await page.route(FIND_MODULE, (route) => route.fulfill({ status: 404, body: 'Not found' }));
+  // The server's page now starts from a different (hashed) script: a new version.
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.continue();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('/src/main.tsx', '/assets/index-NEWBUILD.js') });
+    },
+  );
+  await start(page);
+  await openFind(page);
+  const panel = page.getByTestId('window-code-error');
+  await expect(panel).toHaveAttribute('data-kind', 'updated');
+  await expect(panel.getByRole('heading', { name: 'LibreBooks was updated' })).toBeVisible();
+  await expect(panel).toContainText('Reload to continue');
+  await expect(panel).not.toContainText('unsaved');
+  await page.screenshot({ path: test.info().outputPath('window-updated.png') });
+  // "Deploy" done: the reload finds the files and reopens the window.
+  await page.unrouteAll({ behavior: 'wait' });
+  await Promise.all([page.waitForEvent('load'), panel.getByRole('button', { name: 'Reload' }).click()]);
+  await expect(findWindow(page)).toBeVisible();
 });
 
 test('a failure while the app starts says so instead of leaving a blank page', async ({ page }) => {
@@ -1368,3 +1482,84 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(failures).toEqual([]);
   });
 }
+
+// Mantine's CSS is loaded per component (src/theme/mantineStyles.ts). The unit
+// test checks the imports statically; this checks the result: every Mantine
+// class (`m_xxxxxxxx`) on screen, in the main windows and in the popups they
+// open, has its rules on the page. A missing stylesheet would otherwise only
+// show as an unstyled control.
+const MANTINE_CLASSES_WITH_RULES = new Set(
+  ['core/styles.css', 'dates/styles.css', 'notifications/styles.css', 'spotlight/styles.css'].flatMap((f) =>
+    [...readFileSync(new URL(`../node_modules/@mantine/${f}`, import.meta.url), 'utf8').matchAll(/\.(m_[0-9a-f]{8})/g)].map((m) => m[1]!),
+  ),
+);
+
+/** Mantine classes in the DOM that no loaded stylesheet mentions, with the component each is on. */
+async function unstyledMantineClasses(page: Page): Promise<string[]> {
+  const { inDom, styled } = await page.evaluate(() => {
+    // class → the component's static class beside it (mantine-Tabs-root), to name it in a failure.
+    const inDom = new Map<string, string>();
+    for (const el of document.querySelectorAll('[class*="m_"]')) {
+      const name = [...el.classList].find((c) => c.startsWith('mantine-')) ?? '?';
+      for (const c of el.classList) if (/^m_[0-9a-f]{8}$/.test(c) && !inDom.has(c)) inDom.set(c, name);
+    }
+    const styled = new Set<string>();
+    const scan = (rules: CSSRuleList) => {
+      for (const r of rules) {
+        if (r instanceof CSSStyleRule) for (const m of r.selectorText.matchAll(/\.(m_[0-9a-f]{8})/g)) styled.add(m[1]!);
+        if ('cssRules' in r) scan((r as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) scan(sheet.cssRules);
+    return { inDom: [...inDom], styled: [...styled] };
+  });
+  const have = new Set(styled);
+  return inDom.filter(([c]) => MANTINE_CLASSES_WITH_RULES.has(c) && !have.has(c)).map(([c, name]) => `.${c} (${name})`);
+}
+
+test('every Mantine component on screen has its stylesheet', async ({ page }) => {
+  test.setTimeout(120_000);
+  const failures: string[] = [];
+  const check = async (where: string) => {
+    for (const c of await unstyledMantineClasses(page)) failures.push(`${where}: ${c}`);
+  };
+  for (const path of AXE_SCREENS) {
+    await start(page, `/c/00000000-0000-4000-8000-00000000c0de${path}`);
+    await page.waitForTimeout(300);
+    await check(path);
+  }
+  // Popups: a menu, the command palette, a combobox's list, QuickFill, the date picker, the bill's Items tab.
+  await start(page);
+  await page.getByRole('menubar').getByText('Vendors', { exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /Enter Bills/ })).toBeVisible();
+  await check('Vendors menu');
+  await page.getByRole('menuitem', { name: /Enter Bills/ }).click();
+  const form = page.getByTestId('form-bill');
+  await form.getByRole('combobox', { name: 'Terms' }).click();
+  await expect(page.getByRole('option', { name: 'Net 15' })).toBeVisible();
+  await check('Terms list');
+  await page.getByRole('option', { name: 'Net 15' }).click();
+  const vendor = form.getByRole('combobox', { name: 'Vendor' });
+  await vendor.click();
+  await vendor.pressSequentially('bo');
+  await expect(page.getByRole('dialog').getByRole('listbox')).toBeVisible();
+  await page.waitForTimeout(200);
+  await check('Vendor QuickFill');
+  await page.keyboard.press('Tab');
+  await form.getByRole('tab', { name: /Items/ }).click();
+  await check('Items tab');
+  await form.getByRole('button', { name: 'Open calendar' }).first().click();
+  const calendar = page.locator('.mantine-Popover-dropdown').filter({ has: page.locator('.mantine-DatePicker-month') });
+  await expect(calendar).toBeVisible();
+  await check('date picker');
+  await form.getByRole('heading', { name: 'Bill' }).click(); // outside: closes the calendar
+  await expect(calendar).toBeHidden();
+  await page.locator('[aria-label="Close Enter Bills"]').click(); // unsaved: it asks first
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
+  await check('unsaved-changes dialog');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByRole('button', { name: /^Search/ }).click();
+  await expect(page.getByPlaceholder(/Go to a form/)).toBeVisible();
+  await check('command palette');
+  expect(failures).toEqual([]);
+});

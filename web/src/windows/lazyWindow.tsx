@@ -6,9 +6,13 @@
 // away instead. Which of the two a window uses is decided once, when it mounts:
 // switching from the lazy wrapper to the loaded component later would be a
 // different component type to React and remount the window, losing its state.
+//
+// Code that fails to download rejects as a `CodeLoadError`, so the window's
+// error boundary can tell it from a bug and offer a reload (see codeLoad.ts).
 
 import { Center, Loader } from '@mantine/core';
 import { lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { CodeLoadError, loadGeneration, markShown } from './codeLoad';
 
 export interface LazyWindow<P> {
   Component: (props: P) => ReactNode;
@@ -25,15 +29,37 @@ export function lazyWindow<P extends object>(load: () => Promise<ComponentType<P
       (e: unknown) => {
         // A failed fetch (offline, a deploy replaced the files) may work next time.
         pending = null;
-        throw e;
+        throw new CodeLoadError(e);
       },
     );
     return pending;
   };
+  // One lazy wrapper shared by every mount, kept until someone asks to try
+  // again (a window's "Try again", or opening it anew after a failure was
+  // shown). Not one per mount: a first render React doesn't commit (the one
+  // that suspends) runs a state initializer again, so a per-mount wrapper that
+  // failed would be replaced by a fresh one that suspends again, forever, and
+  // the window would never get to show the error.
+  let current: { Use: ComponentType<P>; generation: number; failed: boolean } | null = null;
+  const lazyComponent = (): ComponentType<P> => {
+    if (!current || (current.failed && current.generation < loadGeneration())) {
+      const entry = { Use: null as unknown as ComponentType<P>, generation: loadGeneration(), failed: false };
+      entry.Use = lazy(async () => {
+        try {
+          return { default: await preload() };
+        } catch (e) {
+          entry.failed = true;
+          markShown(e); // this window's panel reports it
+          throw e;
+        }
+      }) as unknown as ComponentType<P>;
+      current = entry;
+    }
+    return current.Use;
+  };
   function Component(props: P) {
-    // A lazy wrapper per mount: one that failed to load stays failed, and
-    // closing the broken window and opening it again should try again.
-    const [Use] = useState<ComponentType<P>>(() => loaded ?? (lazy(async () => ({ default: await preload() })) as unknown as ComponentType<P>));
+    // Decided once per mount (see the top of the file).
+    const [Use] = useState<ComponentType<P>>(() => loaded ?? lazyComponent());
     return <Use {...props} />;
   }
   return { Component, preload };

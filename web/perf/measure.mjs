@@ -60,7 +60,7 @@ async function oneRun(browser) {
     // When Home's bank table first has a visible row, relative to navigation start.
     const check = () => {
       if (window.__homeAt != null) return true;
-      const el = document.querySelector('[data-window="home"] table tbody tr');
+      const el = document.querySelector('[data-window="home"] [data-testid="home-balances"] button');
       if (el && el.getClientRects().length > 0) {
         window.__homeAt = performance.now();
         return true;
@@ -83,7 +83,7 @@ async function oneRun(browser) {
 
   const out = {};
   await page.goto(`${base}/?${Q}`, { waitUntil: 'commit' });
-  await page.waitForSelector('[data-window="home"] table tbody tr', { state: 'visible', timeout: 60000 });
+  await page.waitForSelector('[data-window="home"] [data-testid="home-balances"] button', { state: 'visible', timeout: 60000 });
   Object.assign(
     out,
     await page.evaluate(() => {
@@ -123,7 +123,7 @@ async function warmRun(browser) {
   await page.goto(`${base}/favicon.ico`).catch(() => {});
   await page.evaluate(({ alpha, key }) => localStorage.setItem(key, JSON.stringify(alpha)), { alpha, key: FIXTURE_ALPHA_KEY });
   await page.goto(`${base}/?${Q}`);
-  await page.waitForSelector('[data-window="home"] table tbody tr', { state: 'visible', timeout: 60000 });
+  await page.waitForSelector('[data-window="home"] [data-testid="home-balances"] button', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(3000);
   const out = {};
   out.checksWarm = await timeUntil(page, '[data-testid="write-checks"]', navigate(`${CO}/checks/new`));

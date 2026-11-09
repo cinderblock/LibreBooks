@@ -11,11 +11,13 @@ import { prepare, search } from '~/lib/quickfill';
 import { ITEM_TYPE_LABEL } from '~/lib/txnTypes';
 import { useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 import { windowTitle } from '~/windows/catalog';
-import { useWindows } from '~/windows/WindowsProvider';
+import type { WindowDesc } from '~/windows/model';
+import { useWindowActions, useWindowsSelector } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import { allMenuItems } from './menus';
 import { useMenuPrefs } from './useMenuPrefs';
 import type { RunCommand } from './GlobalCommands';
+import { paletteStore, usePaletteOpen } from './palette';
 
 interface Entry {
   id: string;
@@ -27,10 +29,18 @@ interface Entry {
 }
 
 const KIND_GROUP = { Customer: 'Customers & jobs', Vendor: 'Vendors', Employee: 'Employees', OtherName: 'Other names' } as const;
+const NO_WINDOWS: WindowDesc[] = [];
+const NO_TITLES: Record<string, string> = {};
+
 const CENTER = { Customer: paths.customers, Vendor: paths.vendors, Employee: paths.employees, OtherName: () => paths.list('other-names') } as const;
 
 export function CommandPalette({ run }: { run: RunCommand }) {
-  const windows = useWindows();
+  const windows = useWindowActions();
+  // The open windows matter only while the palette is showing: closed, it
+  // doesn't redraw as windows open and close.
+  const opened = usePaletteOpen();
+  const openWindows = useWindowsSelector((s) => (opened ? s.windows : NO_WINDOWS));
+  const titles = useWindowsSelector((s) => (opened ? s.titles : NO_TITLES));
   const { format } = useShortcutCatalog();
   const { data: accounts = [] } = useAccounts();
   const { data: entities = [] } = useEntities();
@@ -40,11 +50,14 @@ export function CommandPalette({ run }: { run: RunCommand }) {
   const prefs = useMenuPrefs();
   const [query, setQuery] = useState('');
 
-  const entries = useMemo<Entry[]>(() => {
+  const windowEntries = useMemo<Entry[]>(
+    () => openWindows.map((w) => ({ id: `win:${w.key}`, label: windowTitle(w, titles), description: 'Open window', group: 'Open windows', run: () => windows.activate(w.key) })),
+    [openWindows, titles, windows],
+  );
+
+  // Everything else: thousands of names, prepared for matching once per change to the lists.
+  const staticEntries = useMemo<Entry[]>(() => {
     const out: Entry[] = [];
-    for (const w of windows.state.windows) {
-      out.push({ id: `win:${w.key}`, label: windowTitle(w, windows.state.titles), description: 'Open window', group: 'Open windows', run: () => windows.activate(w.key) });
-    }
     for (const m of allMenuItems(admin, prefs)) {
       const key = m.command ? format(m.command)[0] : undefined;
       out.push({
@@ -89,8 +102,10 @@ export function CommandPalette({ run }: { run: RunCommand }) {
     }
     return out;
   }, [windows, accounts, entities, items, reports, format, run, admin, prefs]);
-
-  const prepared = useMemo(() => prepare(entries.map((e) => ({ fullName: e.label, keys: e.keys }))), [entries]);
+  const preparedStatic = useMemo(() => prepare(staticEntries.map((e) => ({ fullName: e.label, keys: e.keys }))), [staticEntries]);
+  const preparedWindows = useMemo(() => prepare(windowEntries.map((e) => ({ fullName: e.label }))), [windowEntries]);
+  const entries = useMemo(() => [...windowEntries, ...staticEntries], [windowEntries, staticEntries]);
+  const prepared = useMemo(() => [...preparedWindows, ...preparedStatic], [preparedWindows, preparedStatic]);
 
   // Rank here rather than with Spotlight's substring filter; cap what's rendered.
   // Groups appear in the order of their best match.
@@ -108,6 +123,7 @@ export function CommandPalette({ run }: { run: RunCommand }) {
 
   return (
     <Spotlight
+      store={paletteStore}
       actions={actions}
       query={query}
       onQueryChange={setQuery}

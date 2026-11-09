@@ -81,6 +81,12 @@ export function windowsReducer(state: WindowsState, action: WindowsAction): Wind
   switch (action.type) {
     case 'open': {
       const i = state.windows.findIndex((w) => w.key === action.desc.key);
+      // Already open at this very path (the URL catching up with a tab switch):
+      // keep the window list as it is, so nothing that shows it redraws.
+      if (i >= 0 && state.windows[i]!.path === action.desc.path) {
+        if (state.active === action.desc.key && state.mru[0] === action.desc.key) return state;
+        return { ...state, active: action.desc.key, mru: touch(state.mru, action.desc.key) };
+      }
       const windows =
         i < 0
           ? [...state.windows, action.desc]

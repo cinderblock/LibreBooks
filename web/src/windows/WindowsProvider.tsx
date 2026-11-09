@@ -1,12 +1,18 @@
 // The open-window list, wired to the router: the URL names the active window,
 // visiting a URL opens (or brings forward) its window, and switching windows
 // navigates. Closing a window with unsaved changes asks first.
+//
+// The list lives in a small store rather than React state, so a component can
+// subscribe to just the part it shows (`useWindowsSelector`): the tab strip to
+// the tabs, the icon rail to the active window's kind, the menu bar to nothing.
+// Opening a window or typing into one (its dirty flag) then re-renders only
+// what changed, not the whole shell.
 
 import { Button, Group, Modal, Text } from '@mantine/core';
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
-import { activeWindow, EMPTY_WINDOWS, windowsReducer, type WindowDesc, type WindowsState } from './model';
+import { activeWindow, EMPTY_WINDOWS, windowsReducer, type WindowDesc, type WindowsAction, type WindowsState } from './model';
 import { parseWindowPath, paths } from './paths';
 
 export interface WindowsApi {
@@ -36,10 +42,77 @@ export interface WindowsApi {
 /** The window manager's functions, without its state: stable for the company's lifetime. */
 export type WindowActions = Omit<WindowsApi, 'state' | 'notFound'>;
 
+interface WindowsStore {
+  get(): WindowsState;
+  dispatch(action: WindowsAction): void;
+  subscribe(listener: () => void): () => void;
+}
+
+function createWindowsStore(): WindowsStore {
+  let state = EMPTY_WINDOWS;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    dispatch(action) {
+      const next = windowsReducer(state, action);
+      if (next === state) return;
+      state = next;
+      for (const l of [...listeners]) l();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
 const WindowsContext = createContext<WindowsApi | null>(null);
 const WindowActionsContext = createContext<WindowActions | null>(null);
+const WindowsStoreContext = createContext<WindowsStore | null>(null);
+const NotFoundContext = createContext<string | null>(null);
 
-/** The open windows and the functions on them. Re-renders on every window change (a title, a dirty flag…). */
+/** The path the URL had when it matched no window (for a "not found" view). */
+export function useNotFound(): string | null {
+  return useContext(NotFoundContext);
+}
+
+/** Same arrays / plain objects, compared one level down. */
+export function shallowEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/**
+ * The part of the window list a component shows: it re-renders only when
+ * `select`'s result changes (compared with `isEqual`, shallowly by default, so
+ * a selector may build a small object or array). `select` should be pure.
+ */
+export function useWindowsSelector<T>(select: (state: WindowsState) => T, isEqual: (a: T, b: T) => boolean = shallowEqual): T {
+  const store = useContext(WindowsStoreContext);
+  if (!store) throw new Error('useWindowsSelector outside <WindowsProvider>');
+  const last = useRef<{ state: WindowsState; select: (s: WindowsState) => T; value: T } | null>(null);
+  const getSnapshot = () => {
+    const state = store.get();
+    const l = last.current;
+    if (l && l.state === state && l.select === select) return l.value;
+    const value = select(state);
+    // Keep the previous result when it's equal, so React sees no change.
+    const kept = l && isEqual(l.value, value) ? l.value : value;
+    last.current = { state, select, value: kept };
+    return kept;
+  };
+  return useSyncExternalStore(store.subscribe, getSnapshot);
+}
+
+/**
+ * The open windows and the functions on them. Re-renders on every window
+ * change (a title, a dirty flag…): prefer `useWindowsSelector` for what you
+ * show and `useWindowActions` for what you do.
+ */
 export function useWindows(): WindowsApi {
   const v = useContext(WindowsContext);
   if (!v) throw new Error('useWindows outside <WindowsProvider>');
@@ -63,13 +136,13 @@ export function useOpenWindow(): (path: string) => void {
 }
 
 export function WindowsProvider({ base, children }: { base: string; children: ReactNode }) {
-  const [state, dispatch] = useReducer(windowsReducer, EMPTY_WINDOWS);
+  const [store] = useState(createWindowsStore);
+  const state = useSyncExternalStore(store.subscribe, store.get);
+  const dispatch = store.dispatch;
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const stateRef = useRef(state);
-  stateRef.current = state;
   const backHandlers = useRef(new Map<string, () => void>());
 
   const rel = location.pathname.startsWith(base) ? location.pathname.slice(base.length) + location.search : null;
@@ -107,16 +180,16 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
       if (desc) dispatch({ type: 'replace', key, desc });
       navigate(`${base}${path}`);
     },
-    [base, navigate],
+    [base, navigate, dispatch],
   );
-  const activate = useCallback((key: string) => dispatch({ type: 'activate', key }), []);
+  const activate = useCallback((key: string) => dispatch({ type: 'activate', key }), [dispatch]);
   const close = useCallback((key: string, opts: { force?: boolean } = {}) => {
-    if (!opts.force && stateRef.current.dirty[key]) setConfirmKey(key);
+    if (!opts.force && store.get().dirty[key]) setConfirmKey(key);
     else dispatch({ type: 'close', key });
-  }, []);
-  const cycle = useCallback((delta: 1 | -1) => dispatch({ type: 'cycle', delta }), []);
-  const setDirty = useCallback((key: string, dirty: boolean) => dispatch({ type: 'dirty', key, dirty }), []);
-  const setTitle = useCallback((key: string, title: string) => dispatch({ type: 'title', key, title }), []);
+  }, [store, dispatch]);
+  const cycle = useCallback((delta: 1 | -1) => dispatch({ type: 'cycle', delta }), [dispatch]);
+  const setDirty = useCallback((key: string, dirty: boolean) => dispatch({ type: 'dirty', key, dirty }), [dispatch]);
+  const setTitle = useCallback((key: string, title: string) => dispatch({ type: 'title', key, title }), [dispatch]);
   const setBackHandler = useCallback((key: string, handler: (() => void) | null) => {
     if (handler) backHandlers.current.set(key, handler);
     else backHandlers.current.delete(key);
@@ -150,6 +223,8 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
 
   const confirmTitle = confirmKey ? (state.titles[confirmKey] ?? 'this window') : '';
   return (
+    <WindowsStoreContext.Provider value={store}>
+    <NotFoundContext.Provider value={notFound}>
     <WindowActionsContext.Provider value={actions}>
     <WindowsContext.Provider value={api}>
       {children}
@@ -174,6 +249,8 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
       </Modal>
     </WindowsContext.Provider>
     </WindowActionsContext.Provider>
+    </NotFoundContext.Provider>
+    </WindowsStoreContext.Provider>
   );
 }
 

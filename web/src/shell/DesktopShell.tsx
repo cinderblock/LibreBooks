@@ -1,19 +1,24 @@
 // Desktop layout: QBD's menu bar across the top, the icon bar down the left,
 // and the open windows as tabs (QBD's Open Window List) over the active window.
+//
+// Only the parts that show the window list subscribe to it (the tab strip, the
+// rail's highlight, the Window menu's list while it's open), so opening a
+// window or typing into one doesn't redraw the menu bar's nine menus.
 
 import { CloseButton, Kbd, Menu, Menubar, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { spotlight } from '@mantine/spotlight';
 import { IconCheck, IconSearch } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { LiveStatus } from '~/api/context';
 import { useComboHint, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 import type { CommandId } from '~/keyboard/commands';
 import { windowTitle } from '~/windows/catalog';
-import { useWindowActions, useWindows } from '~/windows/WindowsProvider';
+import type { WindowsState } from '~/windows/model';
+import { useWindowActions, useWindowsSelector } from '~/windows/WindowsProvider';
 import { FixtureBadge, LiveIndicator, NAV_ICONS, ThemeToggle } from './chrome';
 import type { RunCommand } from './GlobalCommands';
 import { useIsAdmin } from '~/api/hooks';
 import { MENUS, NAV_ITEMS, visibleEntries, type MenuItem } from './menus';
+import { palette } from './palette';
 import { useMenuPrefs } from './useMenuPrefs';
 import { UserMenu } from './UserMenu';
 import { WindowHost } from './WindowHost';
@@ -43,9 +48,41 @@ function Item({ item, run }: { item: MenuItem; run: RunCommand }) {
   );
 }
 
+/** The tab strip's view of the window list (not the MRU order, which it doesn't show). */
+const selectTabs = (s: WindowsState) => ({ windows: s.windows, titles: s.titles, dirty: s.dirty, active: s.active });
+
+/** The Window menu's items: rendered only while the menu is open, so only then subscribed. */
+function WindowMenuItems() {
+  const windows = useWindowActions();
+  const state = useWindowsSelector(selectTabs);
+  return (
+    <>
+      <Menu.Item rightSection={<Hint command="window.close" />} disabled={!state.active} onClick={() => state.active && windows.close(state.active)}>
+        Close Window
+      </Menu.Item>
+      <Menu.Item disabled={state.windows.length === 0} onClick={() => state.windows.forEach((w) => windows.close(w.key))}>
+        Close All
+      </Menu.Item>
+      <Menu.Item rightSection={<Hint command="window.next" />} onClick={() => windows.cycle(1)}>
+        Next Window
+      </Menu.Item>
+      <Menu.Item rightSection={<Hint command="window.prev" />} onClick={() => windows.cycle(-1)}>
+        Previous Window
+      </Menu.Item>
+      <Menu.Divider />
+      <Menu.Label>Open Window List</Menu.Label>
+      {state.windows.map((w) => (
+        <Menu.Item key={w.key} leftSection={w.key === state.active ? <IconCheck size={14} /> : <span style={{ width: 14 }} />} onClick={() => windows.activate(w.key)}>
+          {windowTitle(w, state.titles)}
+          {state.dirty[w.key] ? ' •' : ''}
+        </Menu.Item>
+      ))}
+    </>
+  );
+}
+
 function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void }) {
-  const windows = useWindows();
-  const { state } = windows;
+  const { open } = useWindowActions();
   const { format } = useShortcutCatalog();
   const admin = useIsAdmin();
   const prefs = useMenuPrefs();
@@ -79,26 +116,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
       <Menubar.Menu transitionProps={dropdown}>
         <Menubar.Target>Window</Menubar.Target>
         <Menubar.Dropdown>
-          <Menu.Item rightSection={<Hint command="window.close" />} disabled={!state.active} onClick={() => state.active && windows.close(state.active)}>
-            Close Window
-          </Menu.Item>
-          <Menu.Item disabled={state.windows.length === 0} onClick={() => state.windows.forEach((w) => windows.close(w.key))}>
-            Close All
-          </Menu.Item>
-          <Menu.Item rightSection={<Hint command="window.next" />} onClick={() => windows.cycle(1)}>
-            Next Window
-          </Menu.Item>
-          <Menu.Item rightSection={<Hint command="window.prev" />} onClick={() => windows.cycle(-1)}>
-            Previous Window
-          </Menu.Item>
-          <Menu.Divider />
-          <Menu.Label>Open Window List</Menu.Label>
-          {state.windows.map((w) => (
-            <Menu.Item key={w.key} leftSection={w.key === state.active ? <IconCheck size={14} /> : <span style={{ width: 14 }} />} onClick={() => windows.activate(w.key)}>
-              {windowTitle(w, state.titles)}
-              {state.dirty[w.key] ? ' •' : ''}
-            </Menu.Item>
-          ))}
+          <WindowMenuItems />
         </Menubar.Dropdown>
       </Menubar.Menu>
       <Menubar.Menu transitionProps={dropdown}>
@@ -107,7 +125,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
           <Menu.Item rightSection={<Text size="xs" c="dimmed">{format('help.shortcuts').join(' / ')}</Text>} onClick={onShortcuts}>
             Keyboard Shortcuts
           </Menu.Item>
-          <Menu.Item onClick={() => windows.open('/company')}>Preferences (keymap, Enter key)</Menu.Item>
+          <Menu.Item onClick={() => open('/company')}>Preferences (keymap, Enter key)</Menu.Item>
           <Menu.Divider />
           <Menu.Label>LibreBooks · MIT licensed</Menu.Label>
         </Menubar.Dropdown>
@@ -117,15 +135,15 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
 }
 
 function NavRail() {
-  const { state, open } = useWindows();
-  const active = state.windows.find((w) => w.key === state.active);
+  const { open } = useWindowActions();
+  const activeKind = useWindowsSelector((s) => s.windows.find((w) => w.key === s.active)?.kind);
   return (
     <nav className={classes.rail} aria-label="Navigation">
       {NAV_ITEMS.map((n) => (
         <UnstyledButton
           key={n.label}
           className={classes.railItem}
-          data-active={(active && (n.kinds as readonly string[]).includes(active.kind)) || undefined}
+          data-active={(activeKind && (n.kinds as readonly string[]).includes(activeKind)) || undefined}
           onClick={() => open(n.path)}
         >
           {NAV_ICONS[n.icon]!(22)}
@@ -186,8 +204,8 @@ function useTabGhosts(windows: readonly { key: string }[], titles: (key: string)
 }
 
 function WindowTabs() {
-  const windows = useWindows();
-  const { state } = windows;
+  const windows = useWindowActions();
+  const state = useWindowsSelector(selectTabs);
   const { ghosts, ref, drop, isNew } = useTabGhosts(state.windows, (k) => {
     const w = state.windows.find((x) => x.key === k);
     return w ? windowTitle(w, state.titles) : '';
@@ -268,7 +286,7 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
         <TopMenu run={run} onShortcuts={onShortcuts} />
         <span className={classes.spacer} />
         <Tooltip label="Search and go to anything">
-          <UnstyledButton className={classes.searchButton} onClick={() => spotlight.open()}>
+          <UnstyledButton className={classes.searchButton} onClick={palette.open}>
             <IconSearch size={14} />
             <span style={{ flex: 1 }}>Search…</span>
             {paletteHint && <Kbd size="xs">{paletteHint}</Kbd>}

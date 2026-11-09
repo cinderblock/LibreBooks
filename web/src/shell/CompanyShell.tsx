@@ -2,13 +2,14 @@
 // stream, the window manager, global shortcuts, and the desktop or phone shell.
 
 import { useDocumentTitle } from '@mantine/hooks';
+import { memo, useCallback } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { CompanyProvider, useCompanyEvents, useCompanyId } from '~/api/context';
 import { useCompanyInfo } from '~/api/hooks';
 import { QuickCreateProvider } from '~/inputs/QuickCreate';
 import { useIsMobile } from '~/lib/useMobile';
 import { windowTitle } from '~/windows/catalog';
-import { WindowsProvider, useWindows } from '~/windows/WindowsProvider';
+import { WindowsProvider, useWindowsSelector } from '~/windows/WindowsProvider';
 import { CommandPalette } from './CommandPalette';
 import { DesktopShell } from './DesktopShell';
 import { GlobalDialogs, useGlobalCommands } from './GlobalCommands';
@@ -28,21 +29,35 @@ export function CompanyShell() {
   );
 }
 
-function ShellInner() {
+/**
+ * Memoised: CompanyShell reads the route, so it redraws on every URL change
+ * (each window opened or switched to); the shell below has no props and
+ * subscribes to what it shows itself.
+ */
+const ShellInner = memo(function ShellInner() {
   const co = useCompanyId();
   const live = useCompanyEvents(co);
   const cmds = useGlobalCommands();
   const mobile = useIsMobile();
-  const { state } = useWindows();
-  const { data: info } = useCompanyInfo();
-  const active = state.windows.find((w) => w.key === state.active);
-  useDocumentTitle([active ? windowTitle(active, state.titles) : null, info?.name, 'LibreBooks'].filter(Boolean).join(' · '));
-  const onShortcuts = () => cmds.setOverlay(true);
+  const { setOverlay } = cmds;
+  const onShortcuts = useCallback(() => setOverlay(true), [setOverlay]);
   return (
     <>
+      <DocumentTitle />
       {mobile ? <MobileShell live={live} onShortcuts={onShortcuts} /> : <DesktopShell live={live} run={cmds.run} onShortcuts={onShortcuts} />}
       <CommandPalette run={cmds.run} />
       <GlobalDialogs {...cmds} />
     </>
   );
+});
+
+/** The browser tab's title: the active window, then the company. Its own component, so the shell doesn't redraw with it. */
+function DocumentTitle() {
+  const { data: info } = useCompanyInfo();
+  const title = useWindowsSelector((s) => {
+    const active = s.windows.find((w) => w.key === s.active);
+    return active ? windowTitle(active, s.titles) : null;
+  });
+  useDocumentTitle([title, info?.name, 'LibreBooks'].filter(Boolean).join(' · '));
+  return null;
 }

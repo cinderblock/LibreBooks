@@ -128,7 +128,7 @@ export function DesktopHome() {
                 All accounts
               </Button>
             </div>
-            <div className={classes.rows}>
+            <div className={classes.rows} data-testid="home-balances">
               {isLoading && <Skeleton h={160} m="sm" />}
               {money.map((a) => {
                 const bal = naturalBalance(a.account_type, balances.get(a.id) ?? 0);
