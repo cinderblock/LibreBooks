@@ -20,7 +20,7 @@ import type { Txn } from '~/api/types';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { useEnterBehavior } from '~/lib/prefs';
 import { useIsMobile } from '~/lib/useMobile';
-import { takeTxn } from '~/windows/handoff';
+import { dropTxn, peekTxn } from '~/windows/handoff';
 import { paths } from '~/windows/paths';
 import { useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton } from './common';
@@ -351,8 +351,9 @@ export function FormBadges({ saved, nonPosting }: { saved: Txn | null; nonPostin
  */
 export function FormLoader({ txnId, draftToken, render }: { txnId?: string | null; draftToken?: string | null; render(saved: Txn | null, initial: Txn | null): ReactNode }) {
   const loaded = useTxn(txnId);
-  // Taken once; React StrictMode runs initializers twice, so keep what we took.
-  const [initial] = useState(() => takeTxn(draftToken));
+  // Read while rendering, used up once mounted (see ~/windows/handoff).
+  const [initial] = useState(() => peekTxn(draftToken));
+  useEffect(() => dropTxn(draftToken), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (txnId && loaded.isLoading) return <Loader m="xl" />;
   if (txnId && loaded.error) return <Alert color="red" m="md">{describeError(loaded.error)}</Alert>;
   return <>{render(loaded.data?.txn ?? null, initial)}</>;
