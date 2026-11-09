@@ -147,9 +147,21 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
 
   const rel = location.pathname.startsWith(base) ? location.pathname.slice(base.length) + location.search : null;
 
+  /**
+   * The URL this provider set itself to follow the active window. When that
+   * navigation lands it must not "open" the window again: by then a second
+   * Ctrl+F6 may already have moved on, and re-opening would pull focus back.
+   */
+  const followed = useRef<string | null>(null);
+
   // URL → window.
   useEffect(() => {
     if (rel === null) return;
+    if (followed.current !== null && rel === followed.current) {
+      followed.current = null;
+      return;
+    }
+    followed.current = null;
     const desc = parseWindowPath(rel);
     if (desc) {
       setNotFound(null);
@@ -169,7 +181,10 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
       return;
     }
     const target = `${base}${active.path}`;
-    if (target !== location.pathname + location.search) navigate(target);
+    if (target !== location.pathname + location.search) {
+      followed.current = active.path;
+      navigate(target);
+    }
     // Only react to the active window changing, not to every location change.
   }, [active?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
