@@ -1,29 +1,55 @@
 /* ---- Desktop ------------------------------------------------------------- */
 
+/*
+ * The desktop frame: chrome (menu bar, icon rail, window tabs) on the canvas,
+ * and the active window as a sheet on it. The active tab joins its sheet.
+ */
 .desktop {
   display: flex;
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
+  background: var(--lb-canvas);
 }
 
 .menubar {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
-  height: 36px;
-  padding: 0 var(--mantine-spacing-xs);
-  border-bottom: 1px solid var(--mantine-color-default-border);
-  background: var(--mantine-color-body);
+  gap: 6px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--lb-border);
+  background: var(--lb-chrome);
   flex: 0 0 auto;
 }
 
+.menubar :global(.mantine-Menubar-target) {
+  font-size: 13px;
+  font-weight: 500;
+  height: 28px;
+  padding-inline: 9px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--lb-text);
+}
+
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--mantine-primary-color-filled);
-  padding: 0 var(--mantine-spacing-xs);
+  font-size: 14.5px;
+  letter-spacing: -0.02em;
+  color: var(--lb-text);
+  padding-right: 4px;
   white-space: nowrap;
+}
+
+.brand img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.2);
 }
 
 .spacer {
@@ -34,21 +60,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 26px;
-  padding: 0 4px 0 8px;
-  min-width: 260px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
-  color: var(--mantine-color-dimmed);
+  height: 28px;
+  padding: 0 5px 0 10px;
+  min-width: 280px;
+  border: 1px solid var(--lb-border);
+  border-radius: 8px;
+  background: var(--lb-raised);
+  color: var(--lb-text-muted);
   font-size: var(--mantine-font-size-sm);
   transition: var(--lb-hover-transition);
 }
 
 @media (hover: hover) {
   .searchButton:hover {
-    background: var(--mantine-color-default-hover);
-    border-color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
-    color: var(--mantine-color-text);
+    border-color: var(--lb-border-strong);
+    color: var(--lb-text);
+    box-shadow: var(--mantine-shadow-xs);
   }
 }
 
@@ -62,14 +89,14 @@
   min-height: 0;
 }
 
+/* QuickBooks' icon bar, as a quiet rail on the canvas; the active section is a small sheet of its own. */
 .rail {
-  flex: 0 0 84px;
+  flex: 0 0 76px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 4px;
-  border-right: 1px solid var(--mantine-color-default-border);
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  padding: 8px 6px;
+  background: var(--lb-canvas);
   overflow-y: auto;
 }
 
@@ -78,13 +105,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 8px 2px;
-  border-radius: var(--mantine-radius-md);
+  gap: 4px;
+  padding: 8px 2px 7px;
+  border-radius: 10px;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 550;
   line-height: 1.2;
-  color: var(--mantine-color-dimmed);
+  color: var(--lb-text-secondary);
   transition: var(--lb-hover-transition);
 }
 
@@ -94,8 +121,8 @@
 
 @media (hover: hover) {
   .railItem:hover {
-    background: var(--mantine-color-default-hover);
-    color: var(--mantine-color-text);
+    background: light-dark(rgb(16 24 40 / 0.05), rgb(255 255 255 / 0.05));
+    color: var(--lb-text);
   }
 
   .railItem:hover svg {
@@ -107,17 +134,17 @@
   transform: scale(0.9);
 }
 
-/* The active section: a tinted pill, and an accent bar against the rail's edge. */
 .railItem[data-active] {
-  background: var(--mantine-primary-color-light);
-  color: var(--mantine-primary-color-light-color);
-  font-weight: 600;
+  background: var(--lb-sheet);
+  color: var(--lb-accent-text);
+  font-weight: 650;
+  box-shadow: var(--lb-shadow-sheet);
 }
 
 .railItem::before {
   content: '';
   position: absolute;
-  left: -4px;
+  left: -6px;
   top: 50%;
   width: 3px;
   height: 0;
@@ -136,19 +163,19 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  padding-right: 8px;
 }
 
 .tabs {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 32px;
-  padding: 0 6px;
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  height: 38px;
+  padding: 0 6px 0 8px;
   overflow-x: auto;
   overflow-y: hidden;
   flex: 0 0 auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .tab {
@@ -156,20 +183,20 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  max-width: 220px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--mantine-color-default-border);
+  height: 30px;
+  max-width: 230px;
+  padding: 0 5px 0 12px;
+  border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0;
-  font-size: var(--mantine-font-size-xs);
+  border-radius: 8px 8px 0 0;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--mantine-color-dimmed);
-  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  color: var(--lb-text-secondary);
+  background: transparent;
   cursor: pointer;
   white-space: nowrap;
   flex: 0 0 auto;
-  overflow: hidden;
+  overflow: visible;
   transition:
     var(--lb-hover-transition),
     height var(--lb-dur-fast) var(--lb-ease-standard);
@@ -177,25 +204,40 @@
 
 @media (hover: hover) {
   .tab:not([data-active], [data-ghost]):hover {
-    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
-    color: var(--mantine-color-text);
+    background: light-dark(rgb(16 24 40 / 0.05), rgb(255 255 255 / 0.05));
+    color: var(--lb-text);
   }
 }
 
+/* A hairline between two inactive tabs, as a browser draws it. */
+.tab:not([data-active]) + .tab:not([data-active])::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: var(--lb-border-strong);
+  opacity: 0.7;
+}
+
 .tab[data-active] {
-  background: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  background: var(--lb-sheet);
+  border-color: var(--lb-border);
+  color: var(--lb-text);
   font-weight: 600;
-  height: 30px;
+  height: 33px;
   margin-bottom: -1px;
+  z-index: 1;
 }
 
 /* The active tab's accent along its top edge, drawn out from the middle. */
 .tab::before {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
+  inset: -1px 10px auto;
   height: 2px;
+  border-radius: 0 0 2px 2px;
   background: var(--mantine-primary-color-filled);
   transform: scaleX(0);
   transition: transform var(--lb-dur-base) var(--lb-ease-out);
@@ -239,6 +281,7 @@
 .tab[data-ghost] {
   pointer-events: none;
   max-width: var(--lb-tab-w);
+  overflow: hidden;
   animation: lb-tab-out var(--lb-dur-base) var(--lb-ease-in) forwards;
 }
 
@@ -271,6 +314,15 @@
   min-height: 0;
   position: relative;
   overflow: clip;
+}
+
+/* On a desktop the window host is a sheet on the canvas. */
+.desktop .host {
+  background: var(--lb-sheet);
+  border: 1px solid var(--lb-border);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  box-shadow: var(--lb-shadow-sheet);
 }
 
 .window {

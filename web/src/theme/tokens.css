@@ -1,0 +1,217 @@
+/*
+ * Design tokens and the base look every screen shares (plans/ui-10.md).
+ *
+ * Surfaces: the app's chrome (menu bar, icon rail, tab strip) sits on a tinted
+ * canvas; each window is a sheet on it. Everything else picks from these names
+ * rather than raw colours, so light and dark stay in step.
+ */
+
+:root {
+  /* ---- Surfaces ---- */
+  --lb-canvas: light-dark(#eceff3, var(--mantine-color-dark-8));
+  --lb-chrome: light-dark(#f6f7f9, var(--mantine-color-dark-8));
+  --lb-sheet: light-dark(#ffffff, var(--mantine-color-dark-7));
+  /* A recessed band inside a sheet: table headers, header panels, footers. */
+  --lb-inset: light-dark(#f6f7f9, var(--mantine-color-dark-6));
+  --lb-raised: light-dark(#ffffff, var(--mantine-color-dark-6));
+  --lb-border: light-dark(#dde2e8, var(--mantine-color-dark-4));
+  --lb-border-strong: light-dark(#c6cdd6, #4a5260);
+  --lb-divider: light-dark(#e9ecf0, #2c313b);
+
+  /* ---- Text ---- */
+  --lb-text: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
+  --lb-text-secondary: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+  --lb-text-muted: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
+  --lb-label: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+
+  /* ---- Accent ---- */
+  --lb-accent: var(--mantine-primary-color-filled);
+  --lb-accent-text: light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-3));
+  --lb-accent-soft: light-dark(var(--mantine-color-brand-0), rgb(39 165 109 / 0.14));
+  --lb-accent-softer: light-dark(#f3fbf7, rgb(39 165 109 / 0.08));
+  --lb-negative: light-dark(#c92a2a, #ff8787);
+
+  /* ---- Rows (lists, registers, reports) ---- */
+  --lb-row-h: 30px;
+  --lb-row-hover: light-dark(#f3f5f8, rgb(255 255 255 / 0.04));
+  --lb-row-selected: light-dark(#e6f5ec, rgb(39 165 109 / 0.16));
+  --lb-row-selected-bar: var(--lb-accent);
+  --lb-row-stripe: light-dark(#fafbfc, rgb(255 255 255 / 0.018));
+
+  /* ---- Elevation ---- */
+  --lb-shadow-sheet: light-dark(0 1px 2px rgb(16 24 40 / 0.05), 0 0 0 1px rgb(0 0 0 / 0.4));
+  --lb-shadow-card: light-dark(0 1px 2px rgb(16 24 40 / 0.04), none);
+  --lb-shadow-card-hover: light-dark(0 2px 4px -1px rgb(16 24 40 / 0.06), 0 6px 14px -4px rgb(16 24 40 / 0.12));
+
+  /* ---- Mantine overrides ---- */
+  --mantine-color-default-border: var(--lb-border);
+  --mantine-color-body: var(--lb-sheet);
+  --mantine-color-dimmed: var(--lb-text-muted);
+  --mantine-color-text: var(--lb-text);
+  --mantine-color-anchor: var(--lb-accent-text);
+}
+
+/* Mantine puts its scheme variables on these two selectors; ours must win there. */
+:root[data-mantine-color-scheme='light'],
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-default-border: var(--lb-border);
+  --mantine-color-body: var(--lb-sheet);
+  --mantine-color-dimmed: var(--lb-text-muted);
+  --mantine-color-text: var(--lb-text);
+  --mantine-color-anchor: var(--lb-accent-text);
+  --mantine-color-placeholder: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+}
+
+/* ---- Type ---------------------------------------------------------------------- */
+
+body {
+  background: var(--lb-canvas);
+  color: var(--lb-text);
+  font-size: var(--mantine-font-size-md);
+  /*
+   * Tabular figures everywhere: amounts line up in every column and a total
+   * doesn't wobble as it changes. cv05 (l with a tail) and cv08 (serifed I)
+   * keep l, I and 1 apart in account numbers and memos.
+   */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'cv05' 1, 'cv08' 1;
+}
+
+/* ---- Density: QuickBooks-compact controls ---------------------------------------- */
+
+.mantine-Input-wrapper {
+  --input-height-xs: 26px;
+  --input-height-sm: 32px;
+  --input-height-md: 38px;
+}
+
+.mantine-Button-root {
+  --button-height-xs: 26px;
+  --button-height-sm: 32px;
+  --button-height-md: 38px;
+  --button-height-compact-xs: 20px;
+  --button-height-compact-sm: 24px;
+  --button-height-compact-md: 28px;
+  font-weight: 550;
+}
+
+.mantine-ActionIcon-root {
+  --ai-size-sm: 26px;
+  --ai-size-md: 30px;
+}
+
+/* Labels: small, medium weight, secondary colour; the value is what the eye should land on. */
+.mantine-InputWrapper-label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--lb-label);
+  margin-bottom: 3px;
+  letter-spacing: 0.005em;
+}
+
+.mantine-InputWrapper-description {
+  font-size: 11.5px;
+}
+
+.mantine-InputWrapper-required {
+  color: var(--lb-negative);
+}
+
+.mantine-Input-input[data-variant='default'] {
+  background-color: var(--lb-raised);
+  border-color: var(--lb-border-strong);
+}
+
+/* A cell's input (variant "unstyled"): the cell is the box, so the input has none until focused. */
+.mantine-Input-input[data-variant='unstyled'] {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.mantine-Input-input:disabled,
+.mantine-Input-input[data-disabled] {
+  background-color: var(--lb-inset);
+  opacity: 0.75;
+}
+
+/* ---- Tables ------------------------------------------------------------------------ */
+
+.mantine-Table-table {
+  --table-border-color: var(--lb-divider);
+}
+
+.mantine-Table-th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lb-text-secondary);
+  background: var(--lb-inset);
+  white-space: nowrap;
+}
+
+.mantine-Table-thead .mantine-Table-tr {
+  border-bottom: 1px solid var(--lb-border);
+}
+
+.mantine-Table-table[data-hover] .mantine-Table-tbody .mantine-Table-tr:hover {
+  background: var(--lb-row-hover);
+}
+
+/* ---- Cards, papers, badges --------------------------------------------------------- */
+
+.mantine-Paper-root[data-with-border],
+.mantine-Card-root[data-with-border] {
+  border-color: var(--lb-border);
+  box-shadow: var(--lb-shadow-card);
+}
+
+.mantine-Badge-root {
+  letter-spacing: 0.02em;
+  font-weight: 650;
+}
+
+.mantine-Tabs-tab {
+  font-weight: 500;
+}
+
+.mantine-Tabs-tab[data-active] {
+  font-weight: 600;
+}
+
+.mantine-Kbd-root {
+  font-size: 10.5px;
+  padding: 0 4px;
+  line-height: 16px;
+  border-bottom-width: 2px;
+}
+
+/* ---- Overlays ------------------------------------------------------------------------ */
+
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown,
+.mantine-Combobox-dropdown {
+  border-color: var(--lb-border);
+  box-shadow: var(--mantine-shadow-lg);
+  background: var(--lb-raised);
+}
+
+.mantine-Modal-content,
+.mantine-Drawer-content {
+  background: var(--lb-sheet);
+}
+
+.mantine-Modal-header {
+  background: var(--lb-sheet);
+}
+
+/* ---- Scrollbars: thin and quiet, as in a native app ------------------------------------ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(#c3cad4, #474e5b) transparent;
+}
+
+/* ---- Selection ------------------------------------------------------------------------ */
+
+::selection {
+  background: light-dark(#bfe8d2, rgb(39 165 109 / 0.45));
+}

@@ -5,6 +5,7 @@ import '@mantine/spotlight/styles.css';
 import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/inter/opsz-italic.css';
 import './theme/motion.css';
+import './theme/tokens.css';
 import './app.css';
 
 import { MantineProvider } from '@mantine/core';

@@ -256,7 +256,10 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
   return (
     <div className={classes.desktop}>
       <header className={classes.menubar}>
-        <span className={classes.brand}>LibreBooks</span>
+        <span className={classes.brand}>
+          <img src="/icon.svg" alt="" />
+          LibreBooks
+        </span>
         <AlphaBadge />
         <TopMenu run={run} onShortcuts={onShortcuts} />
         <span className={classes.spacer} />
