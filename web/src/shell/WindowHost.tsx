@@ -41,7 +41,7 @@ function useEnter(active: string | null, keys: readonly string[]): Enter | undef
  * One window. Memoised: a window re-renders when it is shown, hidden or its
  * description changes, not every time another window opens, retitles itself or
  * turns dirty. Showing or hiding it doesn't redraw its contents either (the
- * element is kept while `desc` is the same): only what reads `useWindow().isActive`.
+ * element is kept while `desc` is the same, and the window's context only changes with `desc`).
  */
 const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: WindowDesc; active: boolean; enter: Enter | undefined }) {
   const { close } = useWindowActions();

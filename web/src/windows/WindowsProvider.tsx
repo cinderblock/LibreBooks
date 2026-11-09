@@ -273,7 +273,8 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
 
 export interface WindowApi {
   desc: WindowDesc;
-  isActive: boolean;
+  /** Whether this window is the one showing, as of reading it. Changing it re-renders nothing. */
+  readonly isActive: boolean;
   /** For shortcut `enabled` checks that must be live, not render-time. */
   isActiveNow(): boolean;
   setDirty(dirty: boolean): void;
@@ -293,15 +294,18 @@ export function WindowProvider({ desc, isActive, children }: { desc: WindowDesc;
   const value = useMemo<WindowApi>(
     () => ({
       desc,
-      isActive,
+      // Read when asked, not a dependency: showing or hiding a window must not redraw everything inside it.
+      get isActive() {
+        return activeRef.current;
+      },
       isActiveNow: () => activeRef.current,
       setDirty: (d) => w.setDirty(key, d),
       setTitle: (t) => w.setTitle(key, t),
       close: (opts) => w.close(key, opts),
       setBackHandler: (h) => w.setBackHandler(key, h),
     }),
-    // w is stable; desc/isActive are what change.
-    [desc, isActive, key, w],
+    // w is stable; desc is what changes. Not isActive (see above).
+    [desc, key, w],
   );
   useShortcut('window.close', () => w.close(key), { enabled: () => activeRef.current });
   return <WindowContext.Provider value={value}>{children}</WindowContext.Provider>;
