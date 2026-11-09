@@ -18,6 +18,7 @@ pub enum ReportCategory {
     VendorsAndPayables,
     Purchases,
     Inventory,
+    EmployeesAndPayroll,
     Banking,
     AccountantAndTaxes,
     Lists,
@@ -33,6 +34,7 @@ impl ReportCategory {
             ReportCategory::VendorsAndPayables => "Vendors & Payables",
             ReportCategory::Purchases => "Purchases",
             ReportCategory::Inventory => "Inventory",
+            ReportCategory::EmployeesAndPayroll => "Employees & Payroll",
             ReportCategory::Banking => "Banking",
             ReportCategory::AccountantAndTaxes => "Accountant & Taxes",
             ReportCategory::Lists => "Lists",
@@ -167,6 +169,8 @@ enum Shape {
     AsOf,
     /// A summary by name or item with fixed columns.
     NameSummary,
+    /// The payroll reports: fixed columns, a range, filtered by name only.
+    Payroll,
     List,
 }
 
@@ -205,6 +209,10 @@ impl ReportId {
             ReportId::ExpensesByVendorSummary => "Expenses by Vendor Summary",
             ReportId::ExpensesByVendorDetail => "Expenses by Vendor Detail",
             ReportId::InventoryValuationSummary => "Inventory Valuation Summary",
+            ReportId::PayrollSummary => "Payroll Summary",
+            ReportId::PayrollDetail => "Payroll Detail",
+            ReportId::PayrollLiabilityBalances => "Payroll Liability Balances",
+            ReportId::EmployeeEarningsSummary => "Employee Earnings Summary",
             ReportId::DepositDetail => "Deposit Detail",
             ReportId::CheckDetail => "Check Detail",
             ReportId::MissingChecks => "Missing Checks",
@@ -258,6 +266,10 @@ impl ReportId {
                 ReportCategory::Purchases
             }
             ReportId::InventoryValuationSummary => ReportCategory::Inventory,
+            ReportId::PayrollSummary
+            | ReportId::PayrollDetail
+            | ReportId::PayrollLiabilityBalances
+            | ReportId::EmployeeEarningsSummary => ReportCategory::EmployeesAndPayroll,
             ReportId::DepositDetail | ReportId::CheckDetail | ReportId::MissingChecks => {
                 ReportCategory::Banking
             }
@@ -331,6 +343,16 @@ impl ReportId {
             ReportId::InventoryValuationSummary => {
                 "Quantity on hand, average cost and value of each inventory item."
             }
+            ReportId::PayrollSummary => {
+                "Each employee's gross pay, taxes and deductions withheld, net pay and employer costs."
+            }
+            ReportId::PayrollDetail => {
+                "Each paycheck and liability check line, by employee and payee."
+            }
+            ReportId::PayrollLiabilityBalances => {
+                "What each payroll tax and deduction accrued, less what was paid, by month."
+            }
+            ReportId::EmployeeEarningsSummary => "Each employee's amounts by payroll item.",
             ReportId::DepositDetail => "Each deposit and what went into it.",
             ReportId::CheckDetail => "Each check and payment, and what it paid for.",
             ReportId::MissingChecks => "Gaps and duplicates in check numbers.",
@@ -380,6 +402,10 @@ impl ReportId {
             | ReportId::CustomerContactList
             | ReportId::VendorContactList
             | ReportId::ItemListing => Shape::List,
+            ReportId::PayrollSummary
+            | ReportId::PayrollDetail
+            | ReportId::PayrollLiabilityBalances
+            | ReportId::EmployeeEarningsSummary => Shape::Payroll,
             _ => Shape::Detail,
         }
     }
@@ -411,6 +437,11 @@ impl ReportId {
             | ReportId::AccountQuickReport => Some(DateMacro::All),
             ReportId::TransactionListByDate => Some(DateMacro::ThisWeek),
             ReportId::Vendor1099Summary => Some(DateMacro::LastCalendarYear),
+            // Payroll runs on calendar years whatever the fiscal year.
+            ReportId::PayrollSummary
+            | ReportId::PayrollDetail
+            | ReportId::PayrollLiabilityBalances
+            | ReportId::EmployeeEarningsSummary => Some(DateMacro::ThisCalendarYearToDate),
             ReportId::SalesTaxLiability => Some(DateMacro::LastMonth),
             ReportId::AccountListing
             | ReportId::CustomerContactList
@@ -436,6 +467,10 @@ impl ReportId {
                 | ReportId::VendorBalanceDetail
                 | ReportId::Vendor1099Summary
                 | ReportId::InventoryValuationSummary
+                | ReportId::PayrollSummary
+                | ReportId::PayrollDetail
+                | ReportId::PayrollLiabilityBalances
+                | ReportId::EmployeeEarningsSummary
                 | ReportId::DepositDetail
                 | ReportId::CheckDetail
                 | ReportId::MissingChecks
@@ -508,8 +543,12 @@ impl ReportId {
                 | ReportId::ProfitAndLossYtdComparison
                 | ReportId::ProfitAndLossPrevYearComparison
         );
-        let filters = match shape {
-            Shape::List => Vec::new(),
+        let filters = match self {
+            // Liability balances must agree with Pay Payroll Liabilities: no filters.
+            ReportId::PayrollLiabilityBalances => Vec::new(),
+            ReportId::PayrollDetail => vec![FilterKind::Names, FilterKind::TxnTypes],
+            _ if matches!(shape, Shape::Payroll) => vec![FilterKind::Names],
+            _ if matches!(shape, Shape::List) => Vec::new(),
             _ => ALL_FILTERS.to_vec(),
         };
         let sorts = match shape {
@@ -529,7 +568,11 @@ impl ReportId {
             sorts,
             show_zero_rows: matches!(
                 shape,
-                Shape::Summary | Shape::PeriodSummary | Shape::AsOf | Shape::NameSummary
+                Shape::Summary
+                    | Shape::PeriodSummary
+                    | Shape::AsOf
+                    | Shape::NameSummary
+                    | Shape::Payroll
             ),
         }
     }
@@ -557,5 +600,19 @@ mod tests {
             .filter(|e| e.category == ReportCategory::Lists)
             .count();
         assert_eq!(lists, 4);
+        let payroll: Vec<&CatalogEntry> = c
+            .iter()
+            .filter(|e| e.category == ReportCategory::EmployeesAndPayroll)
+            .collect();
+        assert_eq!(payroll.len(), 4);
+        for e in payroll {
+            assert_eq!(e.category_label, "Employees & Payroll");
+            assert!(!e.params.basis, "{:?}", e.id);
+            assert_eq!(e.params.dates, DatesKind::Range);
+            assert_eq!(
+                e.params.default_dates,
+                Some(DateMacro::ThisCalendarYearToDate)
+            );
+        }
     }
 }

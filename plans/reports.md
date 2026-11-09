@@ -162,7 +162,7 @@ items (inventory bought on a bill, fixed assets, sales tax owed on the accrual
 basis). Their A/R / A/P residue shows on the cash-basis balance sheet, which is
 QBD's documented behaviour.
 
-## Reports implemented (46)
+## Reports implemented (50)
 
 Company & Financial: Profit & Loss (by period/job/class via `columns`), P&L
 Detail, P&L YTD Comparison, P&L Prev Year Comparison, P&L by Job, P&L by
@@ -173,7 +173,8 @@ Invoices. Sales: Sales by Customer Summary/Detail, Sales by Item
 Summary/Detail. Jobs: Job Profitability Summary/Detail. Vendors: A/P Aging
 Summary/Detail, Vendor Balance Summary/Detail, Unpaid Bills Detail, 1099
 Summary. Purchases: Expenses by Vendor Summary/Detail. Inventory: Inventory
-Valuation Summary. Banking: Deposit Detail, Check Detail, Missing Checks.
+Valuation Summary. Employees & Payroll: Payroll Summary, Payroll Detail,
+Payroll Liability Balances, Employee Earnings Summary. Banking: Deposit Detail, Check Detail, Missing Checks.
 Accountant & Taxes: Trial Balance, General Ledger, Journal, Transaction Detail
 by Account, Transaction List by Date, Account QuickReport, Audit Trail, Sales
 Tax Liability. Lists: Account Listing, Customer/Vendor Contact List, Item
@@ -193,6 +194,23 @@ Key semantics:
   customer's payment of a job's invoice sits with the customer), aging by the
   open item's name; totals agree, the split between a customer and its jobs
   can differ.
+- Payroll reports (`reports/payroll.rs`) read `payroll_line`
+  (`lb_store::payroll::lines`; void paychecks have none), have no basis, and
+  default to this calendar year to date whatever the fiscal year. Payroll
+  Summary: a column per employee paid (Hours and Amount under each when any
+  wage line has hours) and TOTAL; gross pay by wage then addition item, taxes
+  withheld and deductions as negatives, Net Pay, then employer taxes and
+  contributions. Payroll Detail: every payroll line of paychecks and liability
+  checks dated in the range, grouped by employee then payee, paycheck amounts
+  in their effect on the paycheck (withholdings negative); no grand total
+  (it would mix paychecks with payments). Payroll Liability Balances: liability
+  items by kind (federal, state, other taxes, deductions, company
+  contributions), a column per month and BALANCE; paychecks count on their
+  date, liability checks on their period's end, else their date, so the
+  balance column equals `lb_store::payroll::liabilities` (Pay Payroll
+  Liabilities); no filters, for that reason. Employee Earnings Summary: a row
+  per employee, a column per item (earnings, Gross Pay, withholdings, Net Pay,
+  employer items). Filters: names (and transaction type on the detail).
 - Statement of Cash Flows (indirect): net income + change in every
   balance-sheet account by `cash_flow_class` (default by type); accounts
   classed NotApplicable (banks by default) are the cash.
@@ -235,7 +253,10 @@ Key semantics:
   values not formulas in the XLSX).
 - Memorized reports are saved requests in the store's `saved` table (kind
   `memorized_report`), via `/saved/...`; Ctrl+M in the web UI. Not yet: budgets,
-  multi-currency, payroll, estimates/orders and time reports.
+  multi-currency, estimates/orders and time reports, and payroll's Payroll Item
+  Listing, Employee Contact List and tax-form reports (940/941/W-2).
+- Payroll Summary's QBD Rate sub-column is left out (Hours and Amount only);
+  Payroll Detail has no sort options (date order within each name).
 
 ## Progress log
 
@@ -249,6 +270,11 @@ Key semantics:
 - [x] XLSX and PDF export on a shared `render` layout; `?format=xlsx|pdf`,
       `?paper=letter|a4`; layout grid snapshots, XLSX round trip (calamine),
       PDF parse-back (lopdf), route tests.
+- [x] Payroll reports: Payroll Summary, Payroll Detail, Payroll Liability
+      Balances, Employee Earnings Summary, an "Employees & Payroll" category,
+      tests (`tests/payroll.rs`) tying them to the ledger and to Pay Payroll
+      Liabilities; fixture-mode mirrors in `web/src/api/fixtures/reports.ts`
+      (2026-11-09).
 - [x] Web UI: XLSX and PDF in the report window's Export menu, with Letter /
       A4 for the PDF and Ctrl+E repeating the last pick (web follow-up,
       2026-10-20; `plans/web-ui.md`).

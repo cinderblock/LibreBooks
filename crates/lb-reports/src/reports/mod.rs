@@ -7,6 +7,7 @@ mod banking;
 mod cashflow;
 mod detail;
 mod lists;
+mod payroll;
 mod pnl;
 mod sales;
 mod tax;
@@ -57,6 +58,10 @@ pub(crate) fn run(r: &Run<'_>) -> Result<Report> {
         ReportId::JobProfitabilitySummary => sales::job_profitability_summary(r),
         ReportId::JobProfitabilityDetail => sales::job_profitability_detail(r),
         ReportId::InventoryValuationSummary => sales::inventory_valuation(r),
+        ReportId::PayrollSummary => payroll::payroll_summary(r),
+        ReportId::PayrollDetail => payroll::payroll_detail(r),
+        ReportId::PayrollLiabilityBalances => payroll::liability_balances(r),
+        ReportId::EmployeeEarningsSummary => payroll::employee_earnings(r),
         ReportId::DepositDetail => banking::deposit_detail(r),
         ReportId::CheckDetail => banking::check_detail(r),
         ReportId::MissingChecks => banking::missing_checks(r),
