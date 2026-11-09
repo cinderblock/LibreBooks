@@ -326,13 +326,13 @@ export function buildSeed(today: string): SeedBooks {
 
   // Opening balances.
   txn('JournalEntry', day(0, 1), { number: 'OB-1', memo: 'Opening balances' }, [
-    journal('Checking', 2_450_000),
+    journal('Checking', 7_450_000),
     journal('Savings', 4_000_000),
     journal('Petty Cash', 25_000),
     journal('Shop Equipment:Original Cost', 1_850_000),
     journal('Vehicles', 2_200_000),
     journal('Equipment Loan', -1_200_000),
-    journal('Opening Balance Equity', -9_325_000),
+    journal('Opening Balance Equity', -14_325_000),
   ]);
 
   for (let m = 0; m <= 4; m++) {
