@@ -8,14 +8,14 @@ import { Alert, Button, Checkbox, Group, Skeleton, Text } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { IconChecklist, IconPlus, IconReportAnalytics } from '@tabler/icons-react';
+import { IconChecklist, IconLayoutRows, IconPlus, IconPrinter, IconReportAnalytics } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError, isApiError } from '~/api/errors';
 import { useAccountIndex, useBalanceMap, useRegister, useSaveTxn, useSetCleared } from '~/api/hooks';
 import { qk } from '~/api/keys';
 import type { RegisterLine, Txn } from '~/api/types';
-import { ConflictModal } from '~/forms/common';
+import { ConflictModal, FormToolbar, ToolButton, ToolDivider } from '~/forms/common';
 import { applyEntryToTxn, registerEntryFromTxn, registerEntryToTxn, type RegisterEntry } from '~/forms/registerEntry';
 import { RegisterGrid, type EditState } from '~/inputs/RegisterGrid';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
@@ -123,43 +123,69 @@ export function Register() {
   const canEnter = !['AccountsReceivable', 'AccountsPayable'].includes(account.account_type) && !mobile;
 
   return (
-    <div className={mobile ? classes.mobileFill : classes.fill} data-testid="register">
-      <Group justify="space-between" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0} wrap="wrap">
-        <Group gap="sm">
-          <Text size="sm" c="dimmed">
-            {reg.data.lines.length.toLocaleString()} transactions
-          </Text>
-          {!mobile && <Checkbox size="xs" label="1-Line" checked={oneLine} onChange={(e) => setOneLine(e.currentTarget.checked)} />}
-          {!mobile && (
-            <Button size="compact-xs" variant="subtle" leftSection={<IconReportAnalytics size={14} />} onClick={() => open(paths.report('AccountQuickReport', { acct: account.id, dates: 'ThisFiscalYearToDate' }))}>
-              QuickReport
-            </Button>
-          )}
-          {['Bank', 'CreditCard'].includes(account.account_type) && (
-            <Button size="compact-xs" variant="subtle" leftSection={<IconChecklist size={14} />} onClick={() => open(paths.reconcile(account.id))}>
-              Reconcile
-            </Button>
-          )}
+    <div className={mobile ? classes.mobileFill : classes.registerWindow} data-testid="register">
+      {mobile ? (
+        <Group justify="space-between" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0} wrap="wrap">
+          <Group gap="sm">
+            <Text size="sm" c="dimmed">
+              {reg.data.lines.length.toLocaleString()} transactions
+            </Text>
+            {!mobile && <Checkbox size="xs" label="1-Line" checked={oneLine} onChange={(e) => setOneLine(e.currentTarget.checked)} />}
+            {!mobile && (
+              <Button size="compact-xs" variant="subtle" leftSection={<IconReportAnalytics size={14} />} onClick={() => open(paths.report('AccountQuickReport', { acct: account.id, dates: 'ThisFiscalYearToDate' }))}>
+                QuickReport
+              </Button>
+            )}
+            {['Bank', 'CreditCard'].includes(account.account_type) && (
+              <Button size="compact-xs" variant="subtle" leftSection={<IconChecklist size={14} />} onClick={() => open(paths.reconcile(account.id))}>
+                Reconcile
+              </Button>
+            )}
+            {editing && (
+              <Text size="xs" c="blue">
+                Editing a line: Enter saves, Esc cancels.
+              </Text>
+            )}
+          </Group>
+          <Group gap="xs">
+            {mobile && account.account_type === 'Bank' && (
+              <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => open(paths.newCheck())}>
+                Check
+              </Button>
+            )}
+            <Text size="sm">
+              Ending balance{' '}
+              <Text span fw={700} className={classes.num}>
+                {formatMoney(balance)}
+              </Text>
+            </Text>
+          </Group>
+        </Group>
+      ) : (
+        <FormToolbar
+          title={account.full_name}
+          status={
+            <Text size="sm" c="dimmed" ml={4}>
+              {reg.data.lines.length.toLocaleString()} transactions
+            </Text>
+          }
+        >
           {editing && (
-            <Text size="xs" c="blue">
+            <Text size="xs" c="blue" mr="sm">
               Editing a line: Enter saves, Esc cancels.
             </Text>
           )}
-        </Group>
-        <Group gap="xs">
-          {mobile && account.account_type === 'Bank' && (
-            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => open(paths.newCheck())}>
-              Check
-            </Button>
-          )}
-          <Text size="sm">
-            Ending balance{' '}
-            <Text span fw={700} className={classes.num}>
-              {formatMoney(balance)}
-            </Text>
-          </Text>
-        </Group>
-      </Group>
+          <ToolButton icon={<IconLayoutRows size={16} />} label="1-Line" tip="Show each transaction on one line" active={oneLine} onClick={() => setOneLine(!oneLine)} />
+          <ToolButton icon={<IconReportAnalytics size={16} />} label="QuickReport" command="report.quick" onClick={() => open(paths.report('AccountQuickReport', { acct: account.id, dates: 'ThisFiscalYearToDate' }))} />
+          {['Bank', 'CreditCard'].includes(account.account_type) && <ToolButton icon={<IconChecklist size={16} />} label="Reconcile" onClick={() => open(paths.reconcile(account.id))} />}
+          <ToolDivider />
+          <ToolButton icon={<IconPrinter size={16} />} label="Print" command="record.print" onClick={() => window.print()} />
+          <div className={classes.registerBalance}>
+            <span>Ending balance</span>
+            <strong className={balance < 0 ? classes.negativeText : undefined}>{formatMoney(balance)}</strong>
+          </div>
+        </FormToolbar>
+      )}
       <RegisterGrid
         account={account}
         lines={reg.data.lines}

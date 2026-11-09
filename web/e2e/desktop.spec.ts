@@ -208,7 +208,7 @@ test('a register line edits in place with Ctrl+E; 1-Line mode; Ctrl+Q QuickZooms
   await expect(editor).toBeHidden();
   await expect(grid.getByText('edited in the register')).toBeVisible();
   // 1-Line mode shows the memo on the same row as the date.
-  await page.getByRole('checkbox', { name: '1-Line' }).check();
+  await page.getByRole('button', { name: '1-Line' }).click();
   await expect(grid.locator('[data-selected] [class*="one"]')).toHaveCount(1);
   // Ctrl+Q opens the selected transaction's form.
   await grid.focus();
