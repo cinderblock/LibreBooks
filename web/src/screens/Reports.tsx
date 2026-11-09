@@ -457,7 +457,7 @@ export function ReportWindow() {
               Filters
             </Button>
           )}
-          // A phone has no room for the row of buttons: one overflow menu holds them, the export formats among them.
+          {/* A phone has no room for the row of buttons: one overflow menu holds them, the export formats among them. */}
               <Menu position="bottom-end" width={240}>
               <Menu.Target>
                 <ActionIcon size="input-xs" variant="default" aria-label="More actions" loading={exporting}>

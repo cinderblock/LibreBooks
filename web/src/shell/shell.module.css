@@ -638,3 +638,8 @@
     transform: scale(0.6);
   }
 }
+
+/* On a phone the window is the sheet (sticky headers and report columns paint with it). */
+.mobile .host {
+  background: var(--lb-sheet);
+}
