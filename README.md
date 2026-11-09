@@ -61,7 +61,8 @@ keyboard-first data entry, with no subscription. MIT licensed.
   SimpleFIN, OFX Direct Connect and others, with matching rules; Amazon orders.
 - **Built-in backups**: scheduled, verified, compressed, optionally encrypted,
   to a folder or any S3-compatible bucket.
-- **Updates itself** from signed releases; automatic installs are opt-in.
+- **Updates itself** from signed releases; automatic installs are opt-in. A
+  browser tab left open across an update says so and offers a reload.
 - **One switch to publish** through a Cloudflare tunnel: paste the tunnel token.
 
 ## Repository layout

@@ -155,7 +155,7 @@ for (const [label, opts] of [
     const ms = (r.shell?.ms ?? 0) + (r.palette?.ms ?? 0);
     console.log(`| ${name} | ${n('shell')} | ${n('palette')} | ${n('windows')} | ${n('other')} | ${ms.toFixed(1)} |`);
   }
-  if (process.env.DETAIL) for (const [name, r] of steps) console.log(name, JSON.stringify({ shell: r.shell?.by, palette: r.palette?.by }));
+  if (process.env.DETAIL) for (const [name, r] of steps) console.log(name, JSON.stringify(Object.fromEntries(process.env.DETAIL.split(',').map((k) => [k, r[k]?.by]))));
   await ctx.close();
 }
 await browser.close();
