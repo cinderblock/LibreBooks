@@ -17,6 +17,7 @@ use crate::client::{Active, ListQuery, QbdError, QbdSource, ReportQuery};
 use crate::entity::QbdEntity;
 
 pub mod fake;
+pub mod payroll;
 
 pub use fake::{FakeQuickBooks, item_ret_element, record_xml};
 

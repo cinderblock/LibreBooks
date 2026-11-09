@@ -492,7 +492,7 @@ async fn what_the_bridge_cannot_reach_imports_over_qbxml() {
 
     let fixtures = larkspur();
     beyond_the_bridge(&fixtures);
-    fixtures.count_also("Paycheck", 3);
+    fixtures.count_also("BuildAssembly", 3);
     let src = QbxmlSource::new(FakeQuickBooks::new(fixtures)).with_page_size(2);
     let b = books();
     let report = run_clean(&b, &src, &SyncOptions::default()).await;
@@ -528,14 +528,14 @@ async fn what_the_bridge_cannot_reach_imports_over_qbxml() {
 
     // The census found what no query can, and nothing else is missing.
     assert_eq!(report.census["CreditCardCharge"], 1);
-    assert_eq!(report.census["Paycheck"], 3);
+    assert_eq!(report.census["BuildAssembly"], 3);
     let gaps: Vec<_> = report
         .gaps
         .iter()
         .filter(|g| g.count.is_some())
         .map(|g| (g.qbd_type.as_str(), g.count))
         .collect();
-    assert_eq!(gaps, vec![("Paycheck", Some(3))]);
+    assert_eq!(gaps, vec![("BuildAssembly", Some(3))]);
     assert!(!report.issues.iter().any(|i| i.message.contains("counted")));
     assert_eq!(src.transport().open_iterators(), 0);
 
@@ -567,10 +567,19 @@ async fn the_bridge_never_asks_for_what_it_lacks() {
     let report = run_clean(&books(), &bridge, &SyncOptions::default()).await;
     assert!(report.entity(QbdEntity::Transfer).is_none());
     assert!(report.census.is_empty());
-    for t in ["CreditCardCharge", "Transfer", "Paycheck"] {
+    for t in [
+        "CreditCardCharge",
+        "Transfer",
+        "Paycheck",
+        "PayrollLiabilityCheck",
+        "PayrollItemNonWage",
+    ] {
         let gap = report.gaps.iter().find(|g| g.qbd_type == t);
         assert_eq!(gap.map(|g| g.count), Some(None), "{t}");
     }
+    // The bridge does list wage items.
+    assert!(!report.gaps.iter().any(|g| g.qbd_type == "PayrollItemWage"));
+    assert!(report.entity(QbdEntity::PayrollItemWage).is_some());
 }
 
 #[tokio::test]

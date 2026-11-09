@@ -244,7 +244,7 @@ function RunningLine({ job }: { job: RunningJob }) {
 }
 
 /** Every kind of QBD record the import reads (`QbdEntity`), for the "only these" option. */
-const QBD_ENTITIES: readonly QbdEntity[] = ['Account', 'Class', 'Terms', 'PaymentMethod', 'Vendor', 'Employee', 'OtherName', 'SalesRep', 'Customer', 'Item', 'ItemService', 'ItemNonInventory', 'ItemInventory', 'PayrollItemWage', 'JournalEntry', 'Invoice', 'CreditMemo', 'SalesReceipt', 'Estimate', 'SalesOrder', 'PurchaseOrder', 'Bill', 'VendorCredit', 'ItemReceipt', 'Check', 'CreditCardCharge', 'CreditCardCredit', 'Transfer', 'Charge', 'TimeTracking', 'ReceivePayment', 'BillPaymentCheck', 'BillPaymentCreditCard', 'SalesTaxPaymentCheck', 'InventoryAdjustment', 'Deposit'];
+const QBD_ENTITIES: readonly QbdEntity[] = ['Account', 'Class', 'Terms', 'PaymentMethod', 'Vendor', 'Employee', 'OtherName', 'SalesRep', 'Customer', 'Item', 'ItemService', 'ItemNonInventory', 'ItemInventory', 'PayrollItemWage', 'PayrollItemNonWage', 'JournalEntry', 'Invoice', 'CreditMemo', 'SalesReceipt', 'Estimate', 'SalesOrder', 'PurchaseOrder', 'Bill', 'VendorCredit', 'ItemReceipt', 'Check', 'CreditCardCharge', 'CreditCardCredit', 'Transfer', 'Paycheck', 'PayrollLiabilityCheck', 'Charge', 'TimeTracking', 'ReceivePayment', 'BillPaymentCheck', 'BillPaymentCreditCard', 'SalesTaxPaymentCheck', 'InventoryAdjustment', 'Deposit'];
 
 /** The rest of `SyncBody`, as the Options disclosure holds it. */
 interface SyncOptions {

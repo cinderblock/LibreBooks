@@ -45,6 +45,7 @@ pub const fn query_name(entity: QbdEntity) -> &'static str {
         QbdEntity::ItemNonInventory => "ItemNonInventoryQueryRq",
         QbdEntity::ItemInventory => "ItemInventoryQueryRq",
         QbdEntity::PayrollItemWage => "PayrollItemWageQueryRq",
+        QbdEntity::PayrollItemNonWage => "PayrollItemNonWageQueryRq",
         QbdEntity::JournalEntry => "JournalEntryQueryRq",
         QbdEntity::Invoice => "InvoiceQueryRq",
         QbdEntity::CreditMemo => "CreditMemoQueryRq",
@@ -67,13 +68,17 @@ pub const fn query_name(entity: QbdEntity) -> &'static str {
         QbdEntity::SalesTaxPaymentCheck => "SalesTaxPaymentCheckQueryRq",
         QbdEntity::InventoryAdjustment => "InventoryAdjustmentQueryRq",
         QbdEntity::Charge => "ChargeQueryRq",
+        // No query of their own: the Journal report (see [`journal`]).
+        QbdEntity::Paycheck | QbdEntity::PayrollLiabilityCheck => "GeneralDetailReportQueryRq",
     }
 }
 
-/// The entity a `…QueryRs` element answers for.
+/// The entity a `…QueryRs` element answers for (a report answers for none).
 pub fn entity_for_response(rs_name: &str) -> Option<QbdEntity> {
     let rq = rs_name.strip_suffix("Rs").map(|s| format!("{s}Rq"))?;
-    QbdEntity::ALL.into_iter().find(|e| query_name(*e) == rq)
+    QbdEntity::ALL
+        .into_iter()
+        .find(|e| !e.from_journal_report() && query_name(*e) == rq)
 }
 
 /// What a query may carry, per the qbXML 13.0 schema. Sending an element the
@@ -96,6 +101,7 @@ pub const fn capabilities(entity: QbdEntity) -> Capabilities {
     Capabilities {
         iterator: entity.supports_iterator(),
         include_line_items: entity.is_transaction()
+            && !entity.from_journal_report()
             && !matches!(entity, E::TimeTracking | E::Transfer | E::Charge),
         include_linked_txns: matches!(
             entity,
@@ -121,6 +127,7 @@ pub const fn capabilities(entity: QbdEntity) -> Capabilities {
                 | E::ItemNonInventory
                 | E::ItemInventory
         ) || (entity.is_transaction()
+            && !entity.from_journal_report()
             && !matches!(entity, E::TimeTracking | E::Transfer)),
     }
 }
@@ -173,6 +180,10 @@ fn document(name: &str, request_id: u64, attrs: &str, body: &str) -> String {
 
 /// A list page: the same filters the bridge client sends, in schema order.
 pub fn list(entity: QbdEntity, query: &ListQuery, paging: &Paging, request_id: u64) -> Request {
+    if entity.from_journal_report() {
+        // A report has no iterator: it always comes back whole.
+        return journal(entity, query, request_id);
+    }
     let name = query_name(entity);
     let caps = capabilities(entity);
     let mut body = String::new();
@@ -297,6 +308,62 @@ pub fn census(paging: &Paging, request_id: u64) -> Request {
         name: NAME,
         request_id,
         xml: document(NAME, request_id, &attrs, &body),
+    }
+}
+
+/// The Journal report's columns a paycheck or liability check is rebuilt from,
+/// as qbXML's `IncludeColumn` values (in the order asked for; QuickBooks numbers
+/// the columns in its own order, and each `ColDesc` names its `ColType`).
+pub const JOURNAL_COLUMNS: [&str; 12] = [
+    "TxnID",
+    "TxnType",
+    "Date",
+    "RefNumber",
+    "Name",
+    "Memo",
+    "Account",
+    "PayrollItem",
+    "Quantity",
+    "Class",
+    "Debit",
+    "Credit",
+];
+
+/// The general detail **Journal** report of one kind of transaction that has no
+/// query of its own (paychecks, payroll liability checks), over the run's dates
+/// (all of them when it has none), one row per posting with the payroll item.
+/// Element order follows the `GeneralDetailReportQueryRq` sequence:
+/// report type, period or date macro, transaction type filter, columns, basis.
+/// The rows are grouped back into transactions by [`super::journal`].
+pub fn journal(entity: QbdEntity, query: &ListQuery, request_id: u64) -> Request {
+    const NAME: &str = "GeneralDetailReportQueryRq";
+    let mut body = String::new();
+    text(&mut body, "GeneralDetailReportType", "Journal");
+    if query.from_date.is_some() || query.to_date.is_some() {
+        body.push_str("<ReportPeriod>");
+        if let Some(d) = query.from_date {
+            text(&mut body, "FromReportDate", &date(d));
+        }
+        if let Some(d) = query.to_date {
+            text(&mut body, "ToReportDate", &date(d));
+        }
+        body.push_str("</ReportPeriod>");
+    } else {
+        // Without a period QuickBooks uses the report's default dates (this
+        // month); an import wants everything.
+        text(&mut body, "ReportDateMacro", "All");
+    }
+    body.push_str("<ReportTxnTypeFilter>");
+    text(&mut body, "TxnTypeFilter", entity.name());
+    body.push_str("</ReportTxnTypeFilter>");
+    for c in JOURNAL_COLUMNS {
+        text(&mut body, "IncludeColumn", c);
+    }
+    text(&mut body, "ReportBasis", "Accrual");
+    Request {
+        name: NAME,
+        request_id,
+        xml: document(NAME, request_id, "", &body),
     }
 }
 
@@ -651,6 +718,51 @@ mod tests {
              <IncludeRetElement>TxnType</IncludeRetElement><IncludeRetElement>TxnID</IncludeRetElement></TransactionQueryRq>"
         ), "{}", r.xml);
         check_read_only(&r.xml).unwrap();
+    }
+
+    #[test]
+    fn paychecks_are_asked_of_the_journal_report() {
+        let r = journal(QbdEntity::Paycheck, &ListQuery::default(), 5);
+        assert_eq!(r.name, "GeneralDetailReportQueryRq");
+        assert!(r.xml.contains(
+            "<GeneralDetailReportQueryRq requestID=\"5\"><GeneralDetailReportType>Journal</GeneralDetailReportType>\
+             <ReportDateMacro>All</ReportDateMacro>\
+             <ReportTxnTypeFilter><TxnTypeFilter>Paycheck</TxnTypeFilter></ReportTxnTypeFilter>\
+             <IncludeColumn>TxnID</IncludeColumn><IncludeColumn>TxnType</IncludeColumn>"
+        ), "{}", r.xml);
+        assert!(r.xml.contains(
+            "<IncludeColumn>Debit</IncludeColumn><IncludeColumn>Credit</IncludeColumn><ReportBasis>Accrual</ReportBasis></GeneralDetailReportQueryRq>"
+        ), "{}", r.xml);
+        let q = ListQuery {
+            from_date: Some(jiff::civil::date(2026, 1, 1)),
+            to_date: Some(jiff::civil::date(2026, 3, 31)),
+            ..ListQuery::default()
+        };
+        let r = journal(QbdEntity::PayrollLiabilityCheck, &q, 6);
+        assert!(r.xml.contains(
+            "<ReportPeriod><FromReportDate>2026-01-01</FromReportDate><ToReportDate>2026-03-31</ToReportDate></ReportPeriod>\
+             <ReportTxnTypeFilter><TxnTypeFilter>PayrollLiabilityCheck</TxnTypeFilter></ReportTxnTypeFilter>"
+        ), "{}", r.xml);
+        check_read_only(&r.xml).unwrap();
+        // Payroll item lists are plain list queries with no custom fields.
+        let l = list(
+            QbdEntity::PayrollItemNonWage,
+            &ListQuery::default(),
+            &Paging::Whole { limit: None },
+            1,
+        );
+        assert!(
+            l.xml.contains(
+                "<PayrollItemNonWageQueryRq requestID=\"1\"><ActiveStatus>All</ActiveStatus></PayrollItemNonWageQueryRq>"
+            ),
+            "{}",
+            l.xml
+        );
+        assert_eq!(entity_for_response("GeneralDetailReportQueryRs"), None);
+        assert_eq!(
+            entity_for_response("PayrollItemNonWageQueryRs"),
+            Some(QbdEntity::PayrollItemNonWage)
+        );
     }
 
     #[test]

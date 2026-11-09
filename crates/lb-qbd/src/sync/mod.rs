@@ -217,6 +217,8 @@ struct Run<'a, S: QbdSource> {
     /// Ids QBD listed in full (unfiltered) this run, for the sweep.
     listed_all: HashMap<QbdEntity, HashSet<String>>,
     gap_links: BTreeMap<String, u32>,
+    /// Direct deposit payroll items QuickBooks has, which LibreBooks can't hold.
+    direct_deposit_items: u32,
     consecutive_bridge_failures: u32,
 }
 
@@ -286,6 +288,7 @@ pub async fn sync<S: QbdSource>(
         open_checks: Vec::new(),
         listed_all: HashMap::new(),
         gap_links: BTreeMap::new(),
+        direct_deposit_items: 0,
         consecutive_bridge_failures: 0,
     };
     // Files written before checks and deposits in A/R or A/P counted as open
@@ -649,7 +652,15 @@ impl<S: QbdSource> Run<'_, S> {
                     }
                     self.report.created_lists.extend(done.created_lists);
                 }
-                Err(e) => self.record_failure(entity, &meta, record, &e, hold),
+                Err(e) => {
+                    if e.is_skip()
+                        && entity == QbdEntity::PayrollItemNonWage
+                        && row.get("NonWageType").and_then(Value::as_str) == Some("DirectDeposit")
+                    {
+                        self.direct_deposit_items += 1;
+                    }
+                    self.record_failure(entity, &meta, record, &e, hold);
+                }
             }
         }
         self.drain_resolver_notes(entity);
@@ -1080,12 +1091,24 @@ impl<S: QbdSource> Run<'_, S> {
                 });
             }
         }
-        self.report.gaps.push(Gap {
-            qbd_type: "PayrollItemWage".into(),
-            links: 0,
-            count: None,
-            note: "LibreBooks has no payroll item list yet; time entries keep the payroll item in their extra fields".into(),
-        });
+        for list in [QbdEntity::PayrollItemWage, QbdEntity::PayrollItemNonWage] {
+            if !self.source.serves(list) {
+                self.report.gaps.push(Gap {
+                    qbd_type: list.name().into(),
+                    links: 0,
+                    count: None,
+                    note: "this transport can't list these payroll items, so paychecks can't be imported through it".into(),
+                });
+            }
+        }
+        if self.direct_deposit_items > 0 {
+            self.report.gaps.push(Gap {
+                qbd_type: "PayrollItemNonWage (DirectDeposit)".into(),
+                links: 0,
+                count: Some(self.direct_deposit_items),
+                note: "LibreBooks has no direct deposit payroll item yet; these items weren't imported, and paychecks that use them won't import".into(),
+            });
+        }
         self.report.census = census;
     }
 
@@ -1131,6 +1154,7 @@ fn delete_small_list(
     kind: &str,
     id: &str,
 ) -> Result<bool, StoreError> {
+    use lb_core::PayrollItem;
     use lb_core::lists::{Class, PaymentMethod, SalesRep, Terms};
     fn go<T: lists::ListRecord>(
         w: &mut lb_store::Writer<'_>,
@@ -1156,6 +1180,9 @@ fn delete_small_list(
         "Terms" => go::<Terms>(w, id, |t| t.is_active = false),
         "PaymentMethod" => go::<PaymentMethod>(w, id, |p| p.is_active = false),
         "SalesRep" => go::<SalesRep>(w, id, |s| s.is_active = false),
+        "PayrollItemWage" | "PayrollItemNonWage" => {
+            go::<PayrollItem>(w, id, |p| p.is_active = false)
+        }
         _ => Ok(true),
     }
 }

@@ -16,7 +16,9 @@
 //! - What can't be represented is an error or a note that says which record and
 //!   why, never a guess.
 
+pub mod journal;
 pub mod lists;
+pub mod payroll;
 pub mod record;
 pub mod report;
 pub mod request;
@@ -25,8 +27,8 @@ pub mod xml;
 
 use lb_core::lists::TypeListKind;
 use lb_core::{
-    AccountId, ClassId, EntityId, ItemId, PaymentMethodId, SalesRepId, SalesTaxCodeId, TermsId,
-    TxnId, TypeId,
+    AccountId, AccountType, ClassId, EntityId, ItemId, PaymentMethodId, PayrollItem, SalesRepId,
+    SalesTaxCodeId, TermsId, TxnId, TypeId,
 };
 use rust_decimal::Decimal;
 
@@ -86,6 +88,30 @@ pub trait Resolver {
     /// link to one may simply be waiting for it.
     fn imports(&self, txn_type: &str) -> bool {
         crate::entity::QbdEntity::for_qbxml_txn_type(txn_type).is_some()
+    }
+    /// A payroll item (wage or non-wage) by `ListID`, or by name when that's
+    /// all a record gives (the Journal report's rows), with what decides how
+    /// it posts.
+    fn payroll_item(&mut self, _r: &QbRef) -> Result<Option<PayrollItem>, NormaliseError> {
+        Ok(None)
+    }
+    /// An account by its full name, and its type. Report rows name accounts
+    /// (`Payroll Expenses:Wages`, or `6560 · Payroll Expenses` with account
+    /// numbers on) rather than giving their `ListID`.
+    fn account_named(
+        &mut self,
+        _full_name: &str,
+    ) -> Result<Option<(AccountId, AccountType)>, NormaliseError> {
+        Ok(None)
+    }
+    /// A customer, vendor, employee or other name by its full name (names are
+    /// unique across the four lists in QuickBooks).
+    fn entity_named(&mut self, _full_name: &str) -> Result<Option<EntityId>, NormaliseError> {
+        Ok(None)
+    }
+    /// A class by its full name.
+    fn class_named(&mut self, _full_name: &str) -> Result<Option<ClassId>, NormaliseError> {
+        Ok(None)
     }
 }
 
