@@ -124,7 +124,7 @@ bypass policy if the hostname is behind Access.
 
 Each list has the same five routes. `:list` is one of `accounts`, `entities`,
 `items`, `classes`, `terms`, `payment-methods`, `sales-tax-codes`,
-`sales-reps`, `types`.
+`sales-reps`, `types`, `payroll-items`.
 
 | | |
 | --- | --- |
@@ -177,6 +177,23 @@ against is 400; voiding a receipt or invoice reopens what it fulfilled.
 | `GET /balances/names` | → `NameBalance[]`: every name with an open A/R or A/P item (`receivable`, `payable`, both positive = owed; credits and unapplied payments count against), with `*_total` rolling jobs up to their parent (the Customer/Vendor Centers' Balance and Balance Total) |
 | `GET /open?entity_id=&kind=receivable\|payable\|purchase_orders\|sales_orders\|estimates` | → `TxnSummary[]`: a name's (and its jobs') open invoices/credits or bills/credits (Receive Payments / Pay Bills), or its open orders with `open_balance` = what remains (Receive Items against a PO, Create Invoice from a sales order or estimate) |
 | `GET /undeposited` | payments waiting in Undeposited Funds (Make Deposits) |
+
+### Payroll (`plans/payroll.md`)
+
+Payroll items are a list (`/payroll-items`, the five routes above; `PayrollItem`).
+Paychecks (`Paycheck`) and liability checks (`LiabilityCheck`) are ordinary
+transactions (`/txns`) whose `Payroll` lines name a `payroll_item_id`; amounts
+are positive in the item's own sense. `Txn.period_start` / `period_end` hold a
+paycheck's pay period or the period a liability check pays for. Posting errors
+of their own: `MissingPayrollItem`, `UnknownPayrollItem`, `NotALiability`,
+`NegativeNetPay`.
+
+| | |
+| --- | --- |
+| `GET /payroll/last-paychecks` | → `Txn[]`: each employee's most recent non-void paycheck (a new one starts from it) |
+| `GET /payroll/liabilities?from=&to=` | → `LiabilityBalance[] { payroll_item_id, agency_id, liability_account_id, accrued, paid, balance }`, by item name: what paychecks dated in the range accrued per liability item, less what liability checks paid for it whose period end (else date) is in the range. Either end may be open; 400 when `from` is after `to` |
+| `GET /payroll/ytd?employee_id=&as_of=&exclude=` | → `YtdAmount[] { payroll_item_id, amount }`: the employee's paychecks in `as_of`'s calendar year through `as_of`, leaving out `exclude` |
+| `POST /payroll/pay-run` | `Txn[]` (new paychecks, `edit_seq` 0, at most 1000) → 201 `SaveOutcome[]`: saved in one write, all or none; a paycheck that won't post is 400 `invalid` naming it ("paycheck 2: …") |
 
 ### Reports
 

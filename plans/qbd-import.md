@@ -158,7 +158,9 @@ partial run that leaves watermarks alone. The UI types (`SyncReport`,
   `IncludeLinkedTxns`). A credit memo applied straight to an invoice, without a
   payment, is invisible; the open-balance comparison flags it.
 - Voided transactions have no flag: amounts are zero and the memo starts `VOID:`.
-- Payroll: `PayrollItemWage` has no LibreBooks list yet (not imported). Employee
+- Payroll: payroll items, paychecks and liability checks are imported over
+  qbXML since 2026-11-09 (see "Payroll over qbXML"); the bridge lists wage items
+  only. Employee
   personal fields (birth date, gender, ethnicity, SSN) are deliberately not
   imported; `IsPersonalDataAccessAllowed` is false anyway.
 - Volumes (2026-10-19): 160 accounts, 95 customers/jobs, ~370 vendors, 2
@@ -174,7 +176,7 @@ partial run that leaves watermarks alone. The UI types (`SyncReport`,
 Not exposed: CreditCardCharge, CreditCardCredit, Transfer, VendorCredit,
 ItemReceipt, BillPaymentCreditCard, SalesTaxPaymentCheck, InventoryAdjustment,
 Charge (statement charges), SalesOrder, Paycheck, LiabilityCheck, BuildAssembly,
-ItemSalesTax/ItemSalesTaxGroup lists, SalesTaxCode list, customer/vendor/job type
+ItemSalesTax/ItemSalesTaxGroup lists, SalesTaxCode list, PayrollItemNonWage list, customer/vendor/job type
 lists, price levels, TxnDeleted. This company has two credit card accounts, so
 their balances will be off by exactly the missing charges/credits/payments.
 
@@ -192,7 +194,8 @@ Checked against Intuit's own schema, `qbxml130.xsd` and `qbxmlops130.xsd`, in
 | `Transfer` | same | no lines, no `EntityFilter`, no `OwnerID` |
 | `Charge` | `StatementCharge` | `IncludeLinkedTxns`, `OwnerID` only |
 | `BuildAssembly` | same | `IncludeComponentLineItems`, `OwnerID` |
-| `Paycheck`, `PayrollLiabilityCheck` | no query exists | only `TransactionQueryRq` rows |
+| `PayrollItemWage`, `PayrollItemNonWage` | `PayrollItem` (list `payroll_item`) | `ActiveStatus`, `FromModifiedDate` only (no `OwnerID`); the bridge has the wage list only |
+| `Paycheck`, `PayrollLiabilityCheck` | `Paycheck`, `LiabilityCheck` | no query exists: the general detail **Journal** report (`GeneralDetailReportQueryRq`), see "Payroll over qbXML". **Not seen live.** |
 | `ARRefundCreditCard` | no LibreBooks type yet | |
 
 `ModifiedDateRangeFilter` and `TxnDateRangeFilter` are a **choice** in the schema:
@@ -200,8 +203,73 @@ sending both is a parse error, so a dated run sends only the date range.
 
 **Census.** `TransactionQueryRq` (`SummaryOnly`, returning `TxnType` and `TxnID`)
 counts every transaction by type in one paged query. Gaps then report what this
-company really has, not a blanket list. Paychecks wait for those counts: their
-rows are account/amount pairs whose signs must be seen on real data first.
+company really has, not a blanket list. Paychecks and liability checks count as
+imported where the transport serves them (qbXML), so a census match is the check
+that the Journal report listed every one of them.
+
+## Payroll over qbXML (2026-11-09, branch `worktree-agent-a50c8622bb9181303`)
+
+**Not seen live**: the user's company has no paychecks (census, 2026-10-31). Built
+against Intuit's schema as remembered (the xsd on cad-3 wasn't reachable from
+here) and the fake QuickBooks, which mirrors it. Payroll design: `plans/payroll.md`.
+
+- **Payroll items.** `PayrollItemWageQueryRq` / `PayrollItemNonWageQueryRq`
+  (`ActiveStatus All`, `FromModifiedDate`; no iterator, no `OwnerID`). Synced
+  after items, before transactions; external refs per list (`PayrollItemWage`,
+  `PayrollItemNonWage`: the two lists' `ListID`s can coincide, as Terms' and
+  Payment Methods' do; the resolver decides by name then). `WageType`
+  `SalaryRegular`/`HourlyRegular` → `Salary`/`Hourly`, the rest by name.
+  `NonWageType` `Addition`, `CompanyContribution`, `Deduction` map directly;
+  `Tax` has no "paid by", agency or tax: an `ExpenseAccountRef` means
+  company-paid, none means withheld; Federal/State/Other and `TaxType` come
+  from QuickBooks' standard names (`qbxml::payroll::tax_from_name`: "Federal
+  Withholding", "Social Security …", "Medicare …" (+ "Addl"), "Federal
+  Unemployment", "Advance Earned Income Credit"; a two-letter state code and a
+  dash: Withholding/Income Tax, Unemployment, Disability, else Other); anything
+  else is Other Tax / Other, with an Info note. `DirectDeposit` is skipped
+  (Warning per item) and listed as the gap `PayrollItemNonWage (DirectDeposit)`.
+  A re-import keeps what qbXML doesn't send (agency, its account number, rate,
+  limit, tax tracking). Sweep deletes, or deactivates if used.
+- **Paychecks and liability checks** are each one `GeneralDetailReportQueryRq`
+  per sync: `GeneralDetailReportType Journal`, `ReportDateMacro All` (or
+  `ReportPeriod` with the run's `txn_from`/`txn_to`), `ReportTxnTypeFilter/
+  TxnTypeFilter` `Paycheck` or `PayrollLiabilityCheck`, `IncludeColumn` TxnID,
+  TxnType, Date, RefNumber, Name, Memo, Account, PayrollItem, Quantity, Class,
+  Debit, Credit, `ReportBasis Accrual`. Columns are found by each `ColDesc`'s
+  `ColType` (now kept as `col_type` in the bridge-shaped report), else by
+  QuickBooks' titles. `qbxml::journal::group` regroups `DataRow`s by TxnID
+  (carrying the id, type, date and number down from a transaction's first row),
+  and gives each transaction an edit sequence that is a digest of its rows
+  (`journal:<fnv64>`): report rows have no `EditSequence`/`TimeModified`, so no
+  watermark; every sync lists them all (one request) and skips the unchanged.
+- **Rebuilding** (`qbxml::txns`): the bank row (no payroll item; a bank or credit
+  card account, else other current asset; the credited one if several) is the
+  header account, its name the header name, its credit the net pay (compared as
+  `Total`). Paycheck rows with an item become `LineKind::Payroll` lines in the
+  item's own sense (earnings: debit; withholdings: credit; a company item's
+  expense debit and liability credit pair into one line, amount = the debit).
+  Liability check rows with an item are `Payroll` lines (amount = debit); rows
+  without one (penalties) are `Account` lines. Where the row's account isn't
+  the item's (expense for earnings and company items, liability for
+  withholdings and liability checks), `line.account_id` keeps it (the
+  override). Quantity (hours) and class are kept; a row's memo becomes the
+  line's description when it differs from the header's. Names, accounts (also
+  `1000 · Checking` with account numbers on), classes and payroll items are
+  resolved **by name** (`Resolver::account_named`, `entity_named`,
+  `class_named`, `payroll_item`).
+- **Tie check.** After saving, the postings LibreBooks made are compared, per
+  account, with the Journal rows; any difference rolls the record back and is
+  an Error issue naming each account ("QuickBooks -276.00, LibreBooks -90.00").
+  Known cause: a company item whose liability row isn't the item's liability
+  account (the second side can't be overridden).
+- **Voids**: zero-amount rows with a `VOID:` memo, as elsewhere.
+- **Not done / assumptions to check live**: that QuickBooks returns
+  `ColType` and the `TxnID` column in this report; that `PayrollLiabilityCheck`
+  is the report filter's spelling (the `TxnType` enum's); that voided paychecks
+  appear with zero rows (else the census says "counted N but listed N-1");
+  direct-deposit paychecks (net pay to a clearing liability) may not tie; the
+  pay period (`period_start/end`) isn't in the report; lines have no
+  `TxnLineID`, so their LibreBooks ids change when a paycheck is re-imported.
 
 ## Asks for the bridge (or the user)
 
@@ -538,7 +606,8 @@ describes the protocol:
   in two of those lists is linked only in the first (reported).
 - A deliberately skipped record (QBD's member-less reimbursable group) is listed
   and skipped again on each sync at the watermark boundary (no extra request).
-- `PayrollItemWage` isn't imported (no LibreBooks payroll item list).
+- Payroll over the bridge: wage items only (no non-wage list, no paychecks);
+  over qbXML see "Payroll over qbXML" for what's assumed and not yet seen live.
 - Web Connector and SDK transports are untested against a real QuickBooks
   (this machine has none): the fake QuickBooks mirrors the OSR, not QBD's
   quirks. First live run: a light `txn_limit` sync, then compare the report
@@ -641,9 +710,14 @@ describes the protocol:
       `target/release/librebooks.exe` isn't overwritten) and deployed
       2026-11-03 12:56 AM PST (08:56Z), hash 9EDC70BE…; the previous exe is
       `LibreBooks.prev.exe`. Not yet opened by anyone.
-- [ ] For other companies: paychecks and liability checks (`TransactionQueryRq`
-      rows), `BuildAssembly` (its record has no amounts; waits for inventory
-      reposting), `ARRefundCreditCard` (needs a LibreBooks type).
+- [x] Payroll over qbXML (2026-11-09 2:27 PM PST, 22:27Z): payroll items
+      (wage, non-wage), paychecks and liability checks from the Journal report,
+      the tie check, the fake QuickBooks' Journal, a month of payroll fixtures
+      (`lb_qbd::testing::payroll`). lb-qbd 79 unit + 54 integration tests;
+      clippy pedantic clean. **Not seen live.**
+- [ ] For other companies: `BuildAssembly` (its record has no amounts; waits
+      for inventory reposting), `ARRefundCreditCard` (needs a LibreBooks type);
+      a first live run of the payroll route on a company that has paychecks.
 
 ## Open questions for the user
 

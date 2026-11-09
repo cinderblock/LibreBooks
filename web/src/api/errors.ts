@@ -135,6 +135,14 @@ export function postingErrorMessage(e: PostingError, names?: (id: string) => str
       return `${e.detail} items aren't supported on this form yet.`;
     case 'Overflow':
       return 'An amount is too large.';
+    case 'MissingPayrollItem':
+      return 'A payroll line needs a payroll item.';
+    case 'UnknownPayrollItem':
+      return "The payroll item doesn't exist.";
+    case 'NotALiability':
+      return `${e.detail} isn't a liability, so a liability check can't pay it.`;
+    case 'NegativeNetPay':
+      return `Net pay can't be less than zero (it comes to ${formatMoney(e.detail)}).`;
   }
 }
 

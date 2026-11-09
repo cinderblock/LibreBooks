@@ -57,6 +57,13 @@ keyboard-first data entry, with no subscription. MIT licensed.
   and the SDK only connects while that QuickBooks is running alone, so an older
   company file is never opened (and upgraded) by a newer QuickBooks.
   (`librebooks import quickbooks` lists what's installed.)
+- **Payroll, recorded.** Paychecks and liability checks made of payroll items
+  (wages, additions, deductions, company contributions, federal, state and
+  other taxes), as QuickBooks keeps them: Pay Employees writes a whole pay run
+  filled in from each employee's last paycheck, Pay Liabilities pays what the
+  paychecks accrued, one check per agency, and a payroll provider's CSV (Gusto,
+  ADP and the like) imports through a column-mapping step. Taxes are entered,
+  not calculated, for now; a calculation engine comes later.
 - **Feeds.** Bank and card transactions from OFX/QFX/QBO/CSV downloads,
   SimpleFIN, OFX Direct Connect and others, with matching rules; Amazon orders.
 - **Built-in backups**: scheduled, verified, compressed, optionally encrypted,

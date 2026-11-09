@@ -19,6 +19,7 @@ import type {
   Item,
   ItemType,
   PaymentMethod,
+  PayrollItem,
   SalesRep,
   SalesTaxCode,
   Terms,
@@ -42,6 +43,7 @@ export interface SeedBooks {
   salesTaxCodes: SalesTaxCode[];
   salesReps: SalesRep[];
   types: TypeEntry[];
+  payrollItems: PayrollItem[];
   /** Unposted: the fixture client posts them in order. */
   txns: Txn[];
 }
@@ -469,6 +471,115 @@ export function buildSeed(today: string): SeedBooks {
     itemLine('Refinishing', '2', 'sell', { sales_tax_code_id: null }),
   ]);
 
+
+  // ---- Payroll (plans/payroll.md) ------------------------------------------
+  // Added after everything else so the ids above never move. Two employees
+  // paid every other Friday (Jordan salaried, Sam hourly with some overtime),
+  // federal and Oregon taxes both halves, a health deduction; each month's
+  // withholding deposited by the 15th of the next, so the current month's is
+  // still owed (Pay Liabilities has something to show).
+  addAccount('6951', 'Payroll Expenses:Wages', 'Expense');
+  addAccount('6952', 'Payroll Expenses:Payroll Taxes', 'Expense');
+  addAccount('6953', 'Payroll Expenses:Employee Benefits', 'Expense');
+  addEntity('Vendor', 'EFTPS (US Treasury)', { company_name: 'United States Treasury' });
+  addEntity('Vendor', 'Oregon Department of Revenue');
+  addEntity('Vendor', 'Cascade Health Plan', { company_name: 'Cascade Health Plan' });
+  const payrollItems: PayrollItem[] = [];
+  const pay = (name: string, kind: PayrollItem['kind'], extra: Partial<PayrollItem> = {}): PayrollItem => {
+    const tax = kind === 'FederalTax' || kind === 'StateTax' || kind === 'OtherTax';
+    const p: PayrollItem = {
+      id: id(),
+      name,
+      kind,
+      wage_type: kind === 'Wage' ? 'Salary' : null,
+      tax_type: tax ? 'Other' : null,
+      paid_by: kind === 'CompanyContribution' ? 'Company' : 'Employee',
+      expense_account_id: null,
+      liability_account_id: null,
+      agency_id: null,
+      agency_account_number: null,
+      default_rate: null,
+      rate_is_percent: false,
+      annual_limit: null,
+      tax_tracking: null,
+      is_active: true,
+      edit_seq: 1,
+      ...extra,
+    };
+    payrollItems.push(p);
+    return p;
+  };
+  const wages = A('Payroll Expenses:Wages');
+  const taxesExp = A('Payroll Expenses:Payroll Taxes');
+  const benefits = A('Payroll Expenses:Employee Benefits');
+  const owed = A('Payroll Liabilities');
+  const irs = E('EFTPS (US Treasury)');
+  const oregon = E('Oregon Department of Revenue');
+  const salary = pay('Salary', 'Wage', { wage_type: 'Salary', expense_account_id: wages, tax_tracking: 'W-2 box 1' });
+  const hourly = pay('Hourly Rate', 'Wage', { wage_type: 'Hourly', default_rate: '28.00', expense_account_id: wages, tax_tracking: 'W-2 box 1' });
+  const overtime = pay('Overtime Rate', 'Wage', { wage_type: 'HourlyOvertime', default_rate: '42.00', expense_account_id: wages, tax_tracking: 'W-2 box 1' });
+  pay('Bonus', 'Wage', { wage_type: 'Bonus', expense_account_id: wages, tax_tracking: 'W-2 box 1' });
+  const fed = (name: string, tax_type: PayrollItem['tax_type'], paid_by: PayrollItem['paid_by'], rate: string | null) =>
+    pay(name, 'FederalTax', { tax_type, paid_by, default_rate: rate, rate_is_percent: !!rate, liability_account_id: owed, expense_account_id: paid_by === 'Company' ? taxesExp : null, agency_id: irs, agency_account_number: '00-0000000' });
+  const fit = fed('Federal Withholding', 'FederalWithholding', 'Employee', null);
+  const ssEe = fed('Social Security Employee', 'SocialSecurity', 'Employee', '6.2');
+  const ssEr = fed('Social Security Company', 'SocialSecurity', 'Company', '6.2');
+  const medEe = fed('Medicare Employee', 'Medicare', 'Employee', '1.45');
+  const medEr = fed('Medicare Company', 'Medicare', 'Company', '1.45');
+  const futa = fed('Federal Unemployment', 'FederalUnemployment', 'Company', '0.6');
+  const orWh = pay('OR - Withholding', 'StateTax', { tax_type: 'StateWithholding', liability_account_id: owed, agency_id: oregon });
+  const orUi = pay('OR - Unemployment Company', 'StateTax', { tax_type: 'StateUnemployment', paid_by: 'Company', default_rate: '2.1', rate_is_percent: true, liability_account_id: owed, expense_account_id: taxesExp, agency_id: oregon });
+  const health = pay('Health Insurance', 'Deduction', { default_rate: '85.00', liability_account_id: owed, agency_id: E('Cascade Health Plan') });
+  const healthCo = pay('Health Insurance Company', 'CompanyContribution', { default_rate: '240.00', expense_account_id: benefits, liability_account_id: owed, agency_id: E('Cascade Health Plan') });
+
+  const pct = (cents: number, percent: number) => Math.round((cents * percent) / 100);
+  const payLine = (item: PayrollItem, amount: number, extra: Partial<TxnLine> = {}): TxnLine => ({ ...blankLine('Payroll'), payroll_item_id: item.id, amount, ...extra });
+  const taxLines = (gross: number, fitAmt: number, orAmt: number): TxnLine[] => [
+    payLine(fit, fitAmt),
+    payLine(ssEe, pct(gross, 6.2), { rate: '6.2', rate_is_percent: true }),
+    payLine(medEe, pct(gross, 1.45), { rate: '1.45', rate_is_percent: true }),
+    payLine(orWh, orAmt),
+    payLine(ssEr, pct(gross, 6.2), { rate: '6.2', rate_is_percent: true }),
+    payLine(medEr, pct(gross, 1.45), { rate: '1.45', rate_is_percent: true }),
+    payLine(futa, pct(gross, 0.6), { rate: '0.6', rate_is_percent: true }),
+    payLine(orUi, pct(gross, 2.1), { rate: '2.1', rate_is_percent: true }),
+  ];
+  // Every other Friday from the first Friday on or after the seed's start, through today.
+  let payday = start;
+  while (new Date(`${payday}T00:00:00Z`).getUTCDay() !== 5) payday = addDays(payday, 1);
+  let payrollCheck = 5001;
+  for (; payday <= today; payday = addDays(payday, 14)) {
+    const period = { period_start: addDays(payday, -13), period_end: addDays(payday, -0) };
+    const jordanGross = 240_000;
+    txn('Paycheck', payday, { number: String(payrollCheck++), entity_id: E('Lee, Jordan'), account_id: A('Checking'), ...period }, [
+      payLine(salary, jordanGross),
+      ...taxLines(jordanGross, 21_000, 15_400),
+      payLine(health, 8_500, { rate: '85.00' }),
+      payLine(healthCo, 24_000, { rate: '240.00' }),
+    ]);
+    const ot = between(0, 6);
+    const samGross = 80 * 2_800 + ot * 4_200;
+    txn('Paycheck', payday, { number: String(payrollCheck++), entity_id: E('Rivera, Sam'), account_id: A('Checking'), ...period }, [
+      payLine(hourly, 224_000, { quantity: '80', rate: '28.00' }),
+      ...(ot ? [payLine(overtime, ot * 4_200, { quantity: String(ot), rate: '42.00' })] : []),
+      ...taxLines(samGross, 17_500 + ot * 600, 12_800 + ot * 350),
+    ]);
+  }
+  // Monthly deposits for each finished month, by the 15th of the next.
+  const paidThrough = firstOfMonth(today);
+  for (let m = 0; addMonths(start, m) < paidThrough; m++) {
+    const from = addMonths(start, m);
+    const to = addDays(addMonths(from, 1), -1);
+    const due = addDays(addMonths(from, 1), 14);
+    if (due > today) break;
+    const checks = txns.filter((t) => t.txn_type === 'Paycheck' && t.date >= from && t.date <= to);
+    const sum = (item: PayrollItem) => checks.reduce((s, t) => s + t.lines.filter((l) => l.payroll_item_id === item.id).reduce((a, l) => a + l.amount, 0), 0);
+    const federal = [fit, ssEe, ssEr, medEe, medEr].map((i) => payLine(i, sum(i))).filter((l) => l.amount);
+    if (federal.length) txn('LiabilityCheck', due, { entity_id: irs, account_id: A('Checking'), period_start: from, period_end: to, memo: 'Form 941 deposit', number: 'EFTPS' }, federal);
+    const state = [orWh].map((i) => payLine(i, sum(i))).filter((l) => l.amount);
+    if (state.length) txn('LiabilityCheck', due, { entity_id: oregon, account_id: A('Checking'), period_start: from, period_end: to, memo: 'OR withholding', number: String(payrollCheck++) }, state);
+  }
+
   const info: CompanyInfo = {
     name: 'Juniper Hill Woodworks',
     legal_name: 'Juniper Hill Woodworks LLC',
@@ -506,7 +617,7 @@ export function buildSeed(today: string): SeedBooks {
     },
   };
 
-  return { info, accounts, entities, items, classes, terms, paymentMethods, salesTaxCodes, salesReps, types, txns };
+  return { info, accounts, entities, items, classes, terms, paymentMethods, salesTaxCodes, salesReps, types, payrollItems, txns };
 }
 
 /**

@@ -15,6 +15,9 @@
 //! - `ItemQueryRq` names each item's type (`ItemOtherChargeRet`…), which the
 //!   bridge's generic list drops. Each item row gets that element name under
 //!   [`RET_ELEMENT_KEY`], and the sync engine uses it instead of guessing.
+//! - Paychecks and liability checks have no query: their "list" is the
+//!   general detail Journal report of that type, grouped back into one complete
+//!   record per transaction ([`crate::qbxml::journal`]).
 //!
 //! **Read-only.** Every document passes [`request::check_read_only`] in
 //! [`QbxmlSource::send`], the one function that hands documents to a transport.
@@ -30,7 +33,7 @@ use crate::client::{Census, ListQuery, QbdError, QbdSource, ReportQuery};
 use crate::entity::QbdEntity;
 use crate::qbxml::request::{self, Paging, Request, capabilities};
 use crate::qbxml::xml::{self, QueryResponse};
-use crate::qbxml::{record::Meta, report};
+use crate::qbxml::{journal, record::Meta, report};
 
 /// The key a list row keeps its qbXML element name under (`ItemServiceRet`),
 /// when the transport knows it. Stripped before the record is normalised.
@@ -137,6 +140,33 @@ impl<T: QbxmlTransport> QbxmlSource<T> {
         })
     }
 
+    /// Every transaction of a type that only the Journal report holds (within
+    /// the query's dates), one record each, rows and all.
+    async fn list_from_journal(
+        &self,
+        entity: QbdEntity,
+        query: &ListQuery,
+    ) -> Result<Vec<Value>, QbdError> {
+        let req = request::journal(entity, query, self.request_id());
+        let name = req.name;
+        let rs = self.query(req).await?;
+        let Some(ret) = rs.records.into_iter().find(|(n, _)| n == "ReportRet") else {
+            // Status 1, "no match": none of them.
+            return Ok(Vec::new());
+        };
+        let mut records =
+            journal::group(&report::to_bridge_report(&ret.1), entity).map_err(|message| {
+                QbdError::Garbled {
+                    path: name.to_owned(),
+                    message,
+                }
+            })?;
+        if let Some(l) = query.limit {
+            records.truncate(l);
+        }
+        Ok(records)
+    }
+
     /// Keep the records of a list page: full transactions for `get`, and the
     /// element name on items.
     fn absorb(
@@ -169,6 +199,9 @@ impl<T: QbxmlTransport> QbxmlSource<T> {
 
 impl<T: QbxmlTransport> QbdSource for QbxmlSource<T> {
     async fn list(&self, entity: QbdEntity, query: &ListQuery) -> Result<Vec<Value>, QbdError> {
+        if entity.from_journal_report() {
+            return self.list_from_journal(entity, query).await;
+        }
         let caps = capabilities(entity);
         let limit = query.limit;
         // Lists that can't iterate come back whole (no MaxReturned means
@@ -228,6 +261,12 @@ impl<T: QbxmlTransport> QbdSource for QbxmlSource<T> {
     async fn get(&self, entity: QbdEntity, id: &str) -> Result<Value, QbdError> {
         if let Some(v) = self.cache().remove(&(entity, id.to_owned())) {
             return Ok(v);
+        }
+        if entity.from_journal_report() {
+            return Err(QbdError::Unsupported(format!(
+                "QuickBooks has no query for one {}: they come whole from the Journal report",
+                entity.name()
+            )));
         }
         let rs = self
             .query(request::get(entity, id, self.request_id()))

@@ -8,6 +8,7 @@ import type { LineId } from "./LineId";
 import type { LineKind } from "./LineKind";
 import type { Money } from "./Money";
 import type { PaymentMethodId } from "./PaymentMethodId";
+import type { PayrollItemId } from "./PayrollItemId";
 import type { SalesTaxCodeId } from "./SalesTaxCodeId";
 import type { TxnId } from "./TxnId";
 
@@ -69,6 +70,11 @@ is_closed?: boolean, service_date: string | null, other1: string | null, other2:
  * Inventory adjustments: quantity change; builds: quantity built.
  */
 quantity_change: string | null, 
+/**
+ * [`LineKind::Payroll`] lines: the payroll item. When `account_id` is also
+ * set it overrides the item's primary account (see `plans/payroll.md`).
+ */
+payroll_item_id?: PayrollItemId | null, 
 /**
  * Anything an import carried that has no field yet, kept verbatim.
  */

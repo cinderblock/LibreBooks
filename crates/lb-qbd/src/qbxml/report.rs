@@ -9,7 +9,10 @@
 //!
 //! The bridge is itself a thin layer over qbXML, so the mapping is direct:
 //! `ColDesc` → `columns`, each `ReportData` row → `rows` with its `RowData` value
-//! as `"0"` and the label, and each `ColData` as `values[colID]`.
+//! as `"0"` and the label, and each `ColData` as `values[colID]`. A column's
+//! `ColType` (what it holds: `TxnID`, `Account`, `Debit`…), which the bridge's
+//! shape doesn't have, is kept as `col_type` where QuickBooks gives it: the
+//! Journal report's columns are found by it.
 
 use serde_json::{Map, Value, json};
 
@@ -44,11 +47,15 @@ pub fn to_bridge_report(ret: &Value) -> Value {
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
                 .join(" ");
-            json!({
+            let mut col = json!({
                 "id": id,
                 "type": attr(c, "dataType").unwrap_or(""),
                 "title": title,
-            })
+            });
+            if let Some(t) = c.get("ColType").and_then(Value::as_str) {
+                col["col_type"] = Value::String(t.to_owned());
+            }
+            col
         })
         .collect();
     let rows: Vec<Value> = one_or_many(ret.get("ReportData"))
@@ -95,11 +102,15 @@ pub fn from_bridge_report(report: &Value) -> Value {
     let columns: Vec<Value> = one_or_many(report.get("columns"))
         .into_iter()
         .map(|c| {
-            json!({
+            let mut col = json!({
                 "@colID": c.get("id").map(ToString::to_string).unwrap_or_default(),
                 "@dataType": c.get("type").and_then(Value::as_str).unwrap_or(""),
                 "ColTitle": { "@titleRow": "1", "@value": c.get("title").and_then(Value::as_str).unwrap_or("") },
-            })
+            });
+            if let Some(t) = c.get("col_type").and_then(Value::as_str) {
+                col["ColType"] = Value::String(t.to_owned());
+            }
+            col
         })
         .collect();
     let rows: Vec<Value> = one_or_many(report.get("rows"))

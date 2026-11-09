@@ -2,7 +2,7 @@
 
 use lb_core::{
     AccountId, AccountInfo, AccountRole, AccountType, EntityId, EntityKind, Item, ItemId,
-    OpenTxnInfo, PostingContext, SalesTaxCodeId, TxnId, TxnType,
+    OpenTxnInfo, PayrollItem, PayrollItemId, PostingContext, SalesTaxCodeId, TxnId, TxnType,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use rust_decimal::Decimal;
@@ -112,6 +112,12 @@ impl PostingContext for StoreContext<'_> {
 
     fn average_cost(&self, item: ItemId, date: jiff::civil::Date, excluding: TxnId) -> Decimal {
         average_cost(self.conn, item, date, Some(excluding)).unwrap_or(Decimal::ZERO)
+    }
+
+    fn payroll_item(&self, id: PayrollItemId) -> Option<PayrollItem> {
+        crate::lists::find(self.conn, &id.to_string())
+            .ok()
+            .flatten()
     }
 }
 

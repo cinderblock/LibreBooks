@@ -90,6 +90,7 @@ pub fn merge_entities(w: &mut Writer<'_>, from: EntityId, into: EntityId) -> Res
         &[
             "UPDATE posting SET entity_id = ?2 WHERE entity_id = ?1",
             "UPDATE txn SET entity_id = ?2 WHERE entity_id = ?1",
+            "UPDATE payroll_line SET entity_id = ?2 WHERE entity_id = ?1",
             "UPDATE entity SET parent_id = ?2, doc = json_set(doc, '$.parent_id', ?2) WHERE parent_id = ?1",
             "UPDATE external_ref SET local_id = ?2 WHERE local_kind = 'entity' AND local_id = ?1",
             "UPDATE attachment SET record_id = ?2 WHERE record_kind = 'entity' AND record_id = ?1",

@@ -1,6 +1,7 @@
 //! The small lists (classes, terms, payment methods, sales tax codes, sales reps,
 //! customer/vendor/job types), stored together in `list_entry`.
 
+use lb_core::PayrollItem;
 use lb_core::lists::{Class, PaymentMethod, SalesRep, SalesTaxCode, Terms, TypeEntry};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -27,6 +28,12 @@ pub trait ListRecord: Serialize + DeserializeOwned + Clone {
     /// Rules of the record beyond name uniqueness (QBD's field limits).
     fn validate(&self) -> Result<()> {
         Ok(())
+    }
+    /// Tidy the record before it is saved (clear fields its kind doesn't use).
+    fn normalise(&mut self) {}
+    /// Whether something beyond the lists refers to it (for delete).
+    fn used_elsewhere(_c: &Connection, _id: &str) -> Result<bool> {
+        Ok(false)
     }
 }
 
@@ -87,6 +94,55 @@ impl ListRecord for SalesTaxCode {
     }
 }
 simple_list!(SalesRep, "sales_rep", "sales rep", initials);
+
+impl ListRecord for PayrollItem {
+    const LIST: &'static str = "payroll_item";
+    const NOUN: &'static str = "payroll item";
+    fn id_string(&self) -> String {
+        self.id.to_string()
+    }
+    fn display_name(&self) -> String {
+        self.name.clone()
+    }
+    fn is_active(&self) -> bool {
+        self.is_active
+    }
+    fn edit_seq(&self) -> i64 {
+        self.edit_seq
+    }
+    fn set_edit_seq(&mut self, v: i64) {
+        self.edit_seq = v;
+    }
+    /// QBD's payroll item names are at most 31 characters.
+    fn validate(&self) -> Result<()> {
+        let n = self.name.trim().chars().count();
+        if n == 0 {
+            return Err(StoreError::Invalid("a payroll item needs a name".into()));
+        }
+        if n > 31 {
+            return Err(StoreError::Invalid(
+                "a payroll item's name is at most 31 characters".into(),
+            ));
+        }
+        if self.default_rate.is_some_and(|r| r.is_sign_negative()) {
+            return Err(StoreError::Invalid(
+                "a default rate can't be negative".into(),
+            ));
+        }
+        Ok(())
+    }
+    fn normalise(&mut self) {
+        *self = self.clone().normalised();
+    }
+    fn used_elsewhere(c: &Connection, id: &str) -> Result<bool> {
+        Ok(c.query_row(
+            "SELECT EXISTS (SELECT 1 FROM payroll_line WHERE payroll_item_id = ?1)
+                 OR EXISTS (SELECT 1 FROM txn WHERE txn_type IN ('Paycheck', 'LiabilityCheck') AND doc LIKE ?2)",
+            params![id, format!("%{id}%")],
+            |r| r.get(0),
+        )?)
+    }
+}
 
 impl ListRecord for Class {
     const LIST: &'static str = "class";
@@ -189,6 +245,7 @@ pub fn save<T: ListRecord>(w: &mut Writer<'_>, mut rec: T) -> Result<T> {
     } else if rec.edit_seq() != 0 {
         return Err(StoreError::NotFound { kind: T::NOUN, id });
     }
+    rec.normalise();
     rec.validate()?;
     let parent = rec.parent();
     hier::check_no_cycle(&w.tx, "list_entry", &id, parent.as_deref())?;
@@ -237,7 +294,7 @@ pub fn delete<T: ListRecord>(w: &mut Writer<'_>, id: &str, edit_seq: i64) -> Res
         params![format!("%{id}%"), id],
         |r| r.get(0),
     )?;
-    if in_lists || hier::is_referenced(&w.tx, posting_col, id)? {
+    if in_lists || hier::is_referenced(&w.tx, posting_col, id)? || T::used_elsewhere(&w.tx, id)? {
         return Err(StoreError::InUse { kind: T::NOUN });
     }
     w.tx.execute("DELETE FROM list_entry WHERE id = ?1", [id])?;

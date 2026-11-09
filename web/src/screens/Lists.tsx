@@ -1,5 +1,5 @@
 // The smaller list windows (Lists menu): items, classes, terms, payment methods,
-// sales tax codes, other names. Each is QBD's list: Enter or Ctrl+E edits the
+// sales tax codes, other names, payroll items. Each is QBD's list: Enter or Ctrl+E edits the
 // selected record in its editor window, Ctrl+N starts a new one, Ctrl+D deletes
 // (the server refuses what is in use), Ctrl+Q runs the QuickReport where there
 // is one.
@@ -9,11 +9,12 @@ import { notifications } from '@mantine/notifications';
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { describeError } from '~/api/errors';
-import { useAccountIndex, useDeleteRecord, useList } from '~/api/hooks';
+import { useAccountIndex, useDeleteRecord, useEntityIndex, useList } from '~/api/hooks';
 import type { ListName, Terms } from '~/api/types';
 import { KeyList, type KeyListColumn } from '~/components/KeyList';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { ITEM_TYPE_LABEL } from '~/lib/txnTypes';
+import { PAYROLL_KIND_LABEL, payrollTypeLabel } from '~/lib/payroll';
 import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
@@ -47,6 +48,8 @@ export function ListWindow() {
       return <SimpleList list="sales-tax-codes" />;
     case 'other-names':
       return <OtherNames />;
+    case 'payroll-items':
+      return <PayrollItems />;
     default:
       return <Alert m="md">There's no list called "{list}".</Alert>;
   }
@@ -212,6 +215,48 @@ function ItemsList() {
       loading={isLoading}
       error={error}
       columns={[col(0, 'Type', '160px'), col(1, 'Description', 'minmax(200px, 2fr)'), col(2, 'Account', 'minmax(160px, 1.5fr)'), col(3, 'Price', '90px', 'right'), col(4, 'Cost', '90px', 'right')]}
+    />
+  );
+}
+
+/** QBD's Payroll Item List: name, type, amount (rate), annual limit, payee (agency). */
+function PayrollItems() {
+  const { data = [], isLoading, error } = useList('payroll-items', { include_inactive: true });
+  const accounts = useAccountIndex();
+  const names = useEntityIndex();
+  const rows = useMemo<Row[]>(
+    () =>
+      // QBD sorts the list by type (wages first), then name.
+      [...data]
+        .sort((a, b) => Object.keys(PAYROLL_KIND_LABEL).indexOf(a.kind) - Object.keys(PAYROLL_KIND_LABEL).indexOf(b.kind) || a.name.localeCompare(b.name))
+        .map((i) => ({
+          id: i.id,
+          name: i.name,
+          depth: 0,
+          active: i.is_active,
+          edit_seq: i.edit_seq,
+          cols: [
+            payrollTypeLabel(i),
+            i.default_rate ? `${i.default_rate}${i.rate_is_percent ? '%' : ''}` : '',
+            i.annual_limit ? (i.annual_limit / 100).toFixed(2) : '',
+            i.agency_id ? (names.get(i.agency_id)?.full_name ?? '') : '',
+            [i.expense_account_id, i.liability_account_id]
+              .filter((x): x is string => !!x)
+              .map((x) => accounts.get(x)?.full_name ?? '')
+              .join(' / '),
+          ],
+        })),
+    [data, accounts, names],
+  );
+  return (
+    <Frame
+      list="payroll-items"
+      noun="payroll item"
+      testId="payroll-items-list"
+      rows={rows}
+      loading={isLoading}
+      error={error}
+      columns={[col(0, 'Type', 'minmax(160px, 1.2fr)'), col(1, 'Amount', '90px', 'right'), col(2, 'Annual Limit', '110px', 'right'), col(3, 'Payee', 'minmax(140px, 1fr)'), col(4, 'Accounts', 'minmax(160px, 1.5fr)')]}
     />
   );
 }

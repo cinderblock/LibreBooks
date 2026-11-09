@@ -114,3 +114,7 @@ id_type!(
     /// A bank reconciliation.
     ReconciliationId
 );
+id_type!(
+    /// A payroll item: a wage, addition, deduction, company contribution or tax.
+    PayrollItemId
+);

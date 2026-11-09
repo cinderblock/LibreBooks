@@ -8,16 +8,20 @@
 //! (and *everything* when it's absent), `IncludeLineItems` (lines are left out
 //! without it), `ActiveStatus`, `FromModifiedDate`, `TxnDateRangeFilter`, one
 //! record by `ListID`/`TxnID` (3120 when it doesn't exist), status 1 for "no
-//! match", typed item elements, and reports as `ReportRet`. Failures can be
-//! injected per request type.
+//! match", typed item elements, and reports as `ReportRet`. Paychecks and
+//! liability checks, which QuickBooks can only report, are served as the general
+//! detail Journal report (the columns asked for, the transaction types and dates
+//! filtered, each transaction's own columns on its first row only, a total row
+//! after each), and that request's elements are checked against the schema's
+//! order. Failures can be injected per request type.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Mutex;
 
-use lb_core::ItemType;
+use lb_core::{ItemType, Money};
 use quick_xml::escape::escape;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{FixtureSource, ITEM_TYPE_KEY, is_detail_key, lock};
 use crate::client::{Active, ListQuery, QbdError};
@@ -257,6 +261,12 @@ impl FakeQuickBooks {
                 );
                 rs
             }
+            "GeneralDetailReportQueryRq"
+                if param("GeneralDetailReportType").as_deref() == Some("Journal")
+                    && rq.child("ReportTxnTypeFilter").is_some() =>
+            {
+                self.journal_report(rq, &rs_name, request_id)
+            }
             "GeneralSummaryReportQueryRq" | "GeneralDetailReportQueryRq" | "AgingReportQueryRq" => {
                 let kind = param("GeneralSummaryReportType")
                     .or_else(|| param("GeneralDetailReportType"))
@@ -349,6 +359,186 @@ impl FakeQuickBooks {
         };
         let mut rs = Self::found(rs_name, request_id, &rows, iterator);
         rs.body = render(&rows);
+        rs
+    }
+
+    /// The Journal report of paychecks and liability checks. See the module docs.
+    fn journal_report(&self, rq: &Node, rs_name: &str, request_id: Option<String>) -> Rs {
+        let parse_error = |what: String| {
+            Rs::error(
+                rs_name,
+                request_id.clone(),
+                0x8004_0400,
+                format!(
+                    "QuickBooks found an error when parsing the provided XML text stream: {what}"
+                ),
+            )
+        };
+        // The schema's sequence for this request (a choice between a period and
+        // a date macro, and between the modified-date filter and its macro).
+        const ORDER: [&str; 18] = [
+            "GeneralDetailReportType",
+            "DisplayReport",
+            "ReportPeriod",
+            "ReportDateMacro",
+            "ReportAccountFilter",
+            "ReportEntityFilter",
+            "ReportItemFilter",
+            "ReportClassFilter",
+            "ReportTxnTypeFilter",
+            "ReportModifiedDateRangeFilter",
+            "ReportModifiedDateRangeMacro",
+            "ReportDetailLevelFilter",
+            "ReportPostingStatusFilter",
+            "SummarizeRowsBy",
+            "IncludeColumn",
+            "IncludeAccounts",
+            "ReportOpenBalanceAsOf",
+            "ReportBasis",
+        ];
+        let mut at = 0;
+        for c in &rq.children {
+            match ORDER.iter().position(|n| *n == c.name) {
+                Some(i) if i >= at => at = i,
+                Some(_) => return parse_error(format!("{} is out of order", c.name)),
+                None => return parse_error(format!("{} isn't allowed here", c.name)),
+            }
+        }
+        if rq.child("ReportPeriod").is_some() && rq.child("ReportDateMacro").is_some() {
+            return parse_error("ReportPeriod and ReportDateMacro are a choice".into());
+        }
+        let mut entities = Vec::new();
+        for f in rq
+            .child("ReportTxnTypeFilter")
+            .map(|f| f.children.as_slice())
+            .unwrap_or_default()
+        {
+            match QbdEntity::for_qbxml_txn_type(&f.text) {
+                Some(e) if f.name == "TxnTypeFilter" => entities.push(e),
+                _ => {
+                    return parse_error(format!(
+                        "{} {:?} isn't a transaction type",
+                        f.name, f.text
+                    ));
+                }
+            }
+        }
+        let mut columns: Vec<&'static str> = Vec::new();
+        for c in rq.children.iter().filter(|c| c.name == "IncludeColumn") {
+            match request::JOURNAL_COLUMNS.iter().find(|k| **k == c.text) {
+                Some(k) => columns.push(k),
+                None => {
+                    return parse_error(format!(
+                        "IncludeColumn {:?} isn't one the fake knows",
+                        c.text
+                    ));
+                }
+            }
+        }
+        let period = |inner: &str| {
+            rq.child("ReportPeriod")
+                .and_then(|p| p.child(inner))
+                .and_then(|n| n.text.parse::<jiff::civil::Date>().ok())
+        };
+        let (from, to) = (period("FromReportDate"), period("ToReportDate"));
+        if rq.child("ReportPeriod").is_none()
+            && rq.child("ReportDateMacro").map(|m| m.text.as_str()) != Some("All")
+        {
+            return parse_error("the fake only knows a period or All".into());
+        }
+
+        let title = |c: &'static str| match c {
+            "TxnID" => "",
+            "TxnType" => "Type",
+            "RefNumber" => "Num",
+            "PayrollItem" => "Payroll Item",
+            "Quantity" => "Qty",
+            other => other,
+        };
+        let data_type = |c: &'static str| match c {
+            "Debit" | "Credit" => "AMTTYPE",
+            "Date" => "DATETYPE",
+            "Quantity" => "QUANTYPE",
+            "TxnID" => "IDTYPE",
+            _ => "STRTYPE",
+        };
+        let cols: Vec<Value> = columns
+            .iter()
+            .enumerate()
+            .map(|(i, c)| json!({"id": i + 1, "type": data_type(c), "title": title(c), "col_type": c}))
+            .collect();
+        let mut rows = Vec::new();
+        for entity in entities.into_iter().filter(|e| e.from_journal_report()) {
+            for txn in self.fixtures.records(entity) {
+                let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
+                let date: Option<jiff::civil::Date> =
+                    text(&txn, "TxnDate").and_then(|d| d.parse().ok());
+                if from.zip(date).is_some_and(|(f, d)| d < f)
+                    || to.zip(date).is_some_and(|(t, d)| d > t)
+                {
+                    continue;
+                }
+                let (mut debits, mut credits) = (Money::ZERO, Money::ZERO);
+                let lines = txn
+                    .get(crate::qbxml::journal::ROW_KEY)
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                for (n, line) in lines.iter().enumerate() {
+                    let first = n == 0;
+                    let mut values = serde_json::Map::new();
+                    for (i, c) in columns.iter().enumerate() {
+                        let v = match *c {
+                            "TxnID" if first => text(&txn, "TxnID"),
+                            "TxnType" if first => Some(
+                                if entity == QbdEntity::Paycheck {
+                                    "Paycheck"
+                                } else {
+                                    "Liability Check"
+                                }
+                                .to_owned(),
+                            ),
+                            "Date" if first => text(&txn, "TxnDate"),
+                            "RefNumber" if first => text(&txn, "RefNumber"),
+                            "Name" | "Memo" => text(line, c).or_else(|| text(&txn, c)),
+                            "Account" | "PayrollItem" | "Quantity" | "Class" | "Debit"
+                            | "Credit" => text(line, c),
+                            _ => None,
+                        };
+                        if let Some(v) = v {
+                            values.insert((i + 1).to_string(), Value::String(v));
+                        }
+                    }
+                    let amount = |k: &str| {
+                        text(line, k)
+                            .and_then(|s| s.parse::<Money>().ok())
+                            .unwrap_or(Money::ZERO)
+                    };
+                    debits += amount("Debit");
+                    credits += amount("Credit");
+                    rows.push(json!({"type": "DataRow", "label": "", "values": values}));
+                }
+                let mut totals = serde_json::Map::new();
+                for (i, c) in columns.iter().enumerate() {
+                    let v = match *c {
+                        "Debit" => Some(debits),
+                        "Credit" => Some(credits),
+                        _ => None,
+                    };
+                    if let Some(v) = v {
+                        totals.insert((i + 1).to_string(), Value::String(v.to_string()));
+                    }
+                }
+                rows.push(json!({"type": "TotalRow", "label": "", "values": totals}));
+            }
+        }
+        let report = json!({"title": "Journal", "subtitle": "All Transactions", "basis": "Accrual", "columns": cols, "rows": rows});
+        let mut rs = Rs::ok(rs_name, request_id);
+        to_xml(
+            "ReportRet",
+            &report::from_bridge_report(&report),
+            &mut rs.body,
+        );
         rs
     }
 

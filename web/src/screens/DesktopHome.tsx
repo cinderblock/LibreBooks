@@ -4,7 +4,7 @@
 import { Button, Skeleton, Text, UnstyledButton } from '@mantine/core';
 import { IconAlarm, IconBuildingBank, IconChevronRight, IconFileAlert, IconRepeat } from '@tabler/icons-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { useAccounts, useBalanceMap, useCompanyInfo, useMemorizedDue, useTxns, useUndeposited } from '~/api/hooks';
+import { useAccounts, useBalanceMap, useCompanyInfo, useMemorizedDue, usePayrollLiabilities, useTxns, useUndeposited } from '~/api/hooks';
 import { naturalBalance } from '~/lib/accountTypes';
 import { addDays, formatDateShort, isoToLocalDate, todayIso } from '~/lib/dates';
 import { formatMoney } from '~/lib/money';
@@ -39,6 +39,7 @@ export function DesktopHome() {
   const invoices = useTxns({ types: ['Invoice'], open_only: true });
   const undeposited = useUndeposited();
   const memorized = useMemorizedDue();
+  const owed = usePayrollLiabilities({ to: todayIso() });
 
   const today = todayIso();
   const weekOut = addDays(today, 7);
@@ -46,6 +47,7 @@ export function DesktopHome() {
   const overdue = (invoices.data ?? []).filter((i) => i.due_date && i.due_date < today).length;
   const toDeposit = undeposited.data?.length ?? 0;
   const memorizedDue = memorized.data?.length ?? 0;
+  const liabilitiesOwed = (owed.data ?? []).filter((l) => l.balance > 0).length;
 
   const money = (accounts ?? []).filter((a) => a.is_active && (a.account_type === 'Bank' || a.account_type === 'CreditCard'));
   const firstBank = money.find((a) => a.account_type === 'Bank');
@@ -72,7 +74,7 @@ export function DesktopHome() {
       <div className={classes.grid}>
         <div className={classes.column}>
           <section className={classes.panel} aria-label="Workflow">
-            <HomeFlow prefs={prefs} counts={{ billsDue, toDeposit, overdueInvoices: overdue }} registerPath={firstBank ? paths.register(firstBank.id) : paths.accounts()} />
+            <HomeFlow prefs={prefs} counts={{ billsDue, toDeposit, overdueInvoices: overdue, liabilitiesOwed }} registerPath={firstBank ? paths.register(firstBank.id) : paths.accounts()} />
           </section>
 
           <section className={classes.panel}>

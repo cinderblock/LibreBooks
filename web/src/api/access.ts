@@ -59,6 +59,10 @@ export const API_ACCESS: { readonly [M in ApiMethod]: Access } = {
   openOrders: 'read',
   fulfilment: 'read',
   undeposited: 'read',
+  lastPaychecks: 'read',
+  payrollLiabilities: 'read',
+  payrollYtd: 'read',
+  savePayRun: 'write',
 
   reportCatalog: 'read',
   runReport: 'read',

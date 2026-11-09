@@ -222,6 +222,50 @@ export function usePaymentMethods() {
   return useList('payment-methods');
 }
 
+/** The Payroll Item List, inactive items included (pickers filter). */
+export function usePayrollItems() {
+  return useList('payroll-items', { include_inactive: true });
+}
+
+/** Each employee's last paycheck, by employee id. */
+export function useLastPaychecks(enabled = true) {
+  const api = useApi();
+  const co = useCompanyId();
+  const q = useQuery({ queryKey: qk.lastPaychecks(co), queryFn: () => api.lastPaychecks(co), enabled, staleTime: 30_000 });
+  const byEmployee = useMemo(() => new Map((q.data ?? []).filter((t) => t.entity_id).map((t) => [t.entity_id!, t])), [q.data]);
+  return { ...q, byEmployee };
+}
+
+export function usePayrollLiabilities(range: Partial<DateRange>, enabled = true) {
+  const api = useApi();
+  const co = useCompanyId();
+  return useQuery({ queryKey: qk.payrollLiabilities(co, range), queryFn: () => api.payrollLiabilities(co, range), enabled, staleTime: 30_000, placeholderData: keepPreviousData });
+}
+
+/** An employee's year-to-date per payroll item (item id → cents), leaving out the paycheck being edited. */
+export function usePayrollYtd(employeeId: string | null, asOf: string | null, exclude: string | null) {
+  const api = useApi();
+  const co = useCompanyId();
+  const q = useQuery({
+    queryKey: qk.payrollYtd(co, employeeId ?? '', asOf ?? '', exclude),
+    queryFn: () => api.payrollYtd(co, employeeId!, asOf!, exclude),
+    enabled: !!employeeId && !!asOf,
+    staleTime: 30_000,
+  });
+  return useMemo(() => new Map((q.data ?? []).map((y) => [y.payroll_item_id, y.amount])), [q.data]);
+}
+
+/** Save a whole pay run (new paychecks) in one write. */
+export function useSavePayRun() {
+  const api = useApi();
+  const co = useCompanyId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (paychecks: Txn[]) => api.savePayRun(co, paychecks),
+    onSuccess: () => invalidateTxnDerived(qc, co),
+  });
+}
+
 /** id → record, for rendering names from ids without N lookups. */
 export function useIndex<T extends { id: string }>(rows: T[] | undefined): Map<string, T> {
   return useMemo(() => new Map((rows ?? []).map((r) => [r.id, r])), [rows]);

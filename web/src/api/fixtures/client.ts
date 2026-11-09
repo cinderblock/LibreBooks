@@ -6,7 +6,7 @@
 // State lives only in memory: a reload starts over.
 
 import { blankCompanyInfo, blankLine, blankTxn } from '../blank';
-import { ApiError } from '../errors';
+import { ApiError, postingErrorMessage } from '../errors';
 import type { ApiClient, EventHandlers, EventSubscription, ExportPaper, FileDownload, OrderKind, TxnQuery } from '../client';
 import { clone } from '../json';
 import type {
@@ -75,12 +75,17 @@ import type {
   TxnWithPostings,
   Fulfilment,
   NoticeAcceptance,
+  LiabilityBalance,
+  PayrollItem,
+  TxnLine,
+  YtdAmount,
 } from '../types';
 import { accountTypeOrder, isDebitNormal, naturalBalance } from '~/lib/accountTypes';
 import { addDays, addMonths, todayIso } from '~/lib/dates';
 import { div, isZero, parseDecimal, toApiString } from '~/lib/decimal';
 import { centsToDec } from '~/lib/money';
 import { hierarchicalCompare } from '~/lib/tree';
+import { payrollEffect } from '~/lib/payroll';
 import { EXPORT_FORMAT_INFO, exportFileName, isExportFormat, isExportPaper } from '~/reports/export';
 import { reportToCsv } from '~/reports/rows';
 import { FixtureAdmin } from './admin';
@@ -163,6 +168,7 @@ export class FixtureApiClient implements ApiClient {
       'sales-tax-codes': seed.salesTaxCodes,
       'sales-reps': seed.salesReps,
       types: seed.types,
+      'payroll-items': seed.payrollItems,
     };
     if (opts.stress) {
       this.lists.entities.push(...stressNames(5000));
@@ -267,6 +273,7 @@ export class FixtureApiClient implements ApiClient {
       item: (id) => items.get(id),
       entity: (id) => entities.get(id),
       txnExists: (id) => this.txnStore.has(id),
+      payrollItem: (id) => this.lists['payroll-items'].find((p) => p.id === id),
     };
   }
 
@@ -448,6 +455,15 @@ export class FixtureApiClient implements ApiClient {
       const dup = all.find((o) => o.id !== r.id && o.full_name.toLowerCase() === r.full_name!.toLowerCase());
       if (dup) throw new ApiError(409, 'duplicate', `"${r.full_name}" is already in use`, { kind: 'duplicate' });
     }
+    if (list === 'payroll-items') {
+      // lists::save for a PayrollItem: a unique name of at most 31 characters, normalised to its kind.
+      const item = normalisePayrollItem(r as unknown as PayrollItem);
+      if (!item.name.trim()) throw new ApiError(400, 'invalid', 'A payroll item needs a name', { field: 'name' });
+      if (item.name.trim().length > 31) throw new ApiError(400, 'invalid', "A payroll item's name is at most 31 characters", { field: 'name' });
+      const dup = this.lists['payroll-items'].find((o) => o.id !== item.id && o.name.toLowerCase() === item.name.trim().toLowerCase());
+      if (dup) throw new ApiError(409, 'duplicate', `"${item.name}" is already used by another payroll item`, { kind: 'duplicate' });
+      return { ...item, name: item.name.trim() } as unknown as ListRecords[L];
+    }
     if (list === 'sales-tax-codes' && typeof r.name === 'string') {
       // The server's rule: a code is one to three characters (Tax, Non, Out…).
       const len = r.name.trim().length;
@@ -566,13 +582,16 @@ export class FixtureApiClient implements ApiClient {
     }
     const used =
       rows.some((r) => r.parent_id === id) ||
+      // A payroll item's accounts and agency, a sales rep's name.
+      this.lists['payroll-items'].some((p) => p.id !== id && [p.agency_id, p.expense_account_id, p.liability_account_id].includes(id)) ||
+      this.lists['sales-reps'].some((r) => r.entity_id === id) ||
       [...this.txnStore.values()].some(
         (s) =>
           s.txn.entity_id === id ||
           s.txn.account_id === id ||
           s.txn.to_account_id === id ||
           s.postings.some((p) => p.account_id === id || p.entity_id === id || p.item_id === id) ||
-          s.txn.lines.some((l) => l.account_id === id || l.item_id === id || l.entity_id === id),
+          s.txn.lines.some((l) => l.account_id === id || l.item_id === id || l.entity_id === id || l.payroll_item_id === id),
       );
     if (used) {
       return Promise.reject(new ApiError(409, 'in_use', 'It is used in transactions or has subitems; make it inactive instead.'));
@@ -1100,6 +1119,81 @@ export class FixtureApiClient implements ApiClient {
     );
   }
 
+  // ---- payroll (plans/payroll.md) -------------------------------------------
+
+  /** Non-void payroll lines, as the server's `payroll_line` holds them. */
+  private payrollLines(): Array<{ txn: Txn; line: TxnLine }> {
+    const out: Array<{ txn: Txn; line: TxnLine }> = [];
+    for (const s of this.txnStore.values()) {
+      if (s.txn.is_void || (s.txn.txn_type !== 'Paycheck' && s.txn.txn_type !== 'LiabilityCheck')) continue;
+      for (const line of s.txn.lines) if (line.kind === 'Payroll' && line.payroll_item_id) out.push({ txn: s.txn, line });
+    }
+    return out;
+  }
+
+  lastPaychecks(co: CompanyId): Promise<Txn[]> {
+    this.checkCompany(co);
+    const latest = new Map<string, StoredTxn>();
+    for (const s of this.txnStore.values()) {
+      if (s.txn.txn_type !== 'Paycheck' || s.txn.is_void || !s.txn.entity_id) continue;
+      const cur = latest.get(s.txn.entity_id);
+      if (!cur || s.txn.date > cur.txn.date || (s.txn.date === cur.txn.date && s.seq > cur.seq)) latest.set(s.txn.entity_id, s);
+    }
+    return this.delay(() => [...latest.values()].map((s) => clone(s.txn)));
+  }
+
+  payrollLiabilities(co: CompanyId, range: Partial<DateRange>): Promise<LiabilityBalance[]> {
+    this.checkCompany(co);
+    if (range.from && range.to && range.from > range.to) return Promise.reject(new ApiError(400, 'invalid', 'the period ends before it starts'));
+    const inRange = (d: string) => (!range.from || d >= range.from) && (!range.to || d <= range.to);
+    const sums = new Map<string, { accrued: number; paid: number }>();
+    for (const { txn, line } of this.payrollLines()) {
+      const s = sums.get(line.payroll_item_id!) ?? { accrued: 0, paid: 0 };
+      if (txn.txn_type === 'Paycheck' && inRange(txn.date)) s.accrued += line.amount;
+      if (txn.txn_type === 'LiabilityCheck' && inRange(txn.period_end ?? txn.date)) s.paid += line.amount;
+      sums.set(line.payroll_item_id!, s);
+    }
+    const out: LiabilityBalance[] = [];
+    for (const [id, s] of sums) {
+      const item = this.lists['payroll-items'].find((p) => p.id === id);
+      if (!item || payrollEffect(item) === 'Earning' || (!s.accrued && !s.paid)) continue;
+      out.push({ payroll_item_id: id, agency_id: item.agency_id, liability_account_id: item.liability_account_id, accrued: s.accrued, paid: s.paid, balance: s.accrued - s.paid });
+    }
+    const name = (b: LiabilityBalance) => this.lists['payroll-items'].find((p) => p.id === b.payroll_item_id)?.name.toLowerCase() ?? '';
+    return this.delay(() => out.sort((a, b) => name(a).localeCompare(name(b))));
+  }
+
+  payrollYtd(co: CompanyId, employeeId: string, asOf: string, exclude?: string | null): Promise<YtdAmount[]> {
+    this.checkCompany(co);
+    const start = `${asOf.slice(0, 4)}-01-01`;
+    const sums = new Map<string, number>();
+    for (const { txn, line } of this.payrollLines()) {
+      if (txn.txn_type !== 'Paycheck' || txn.entity_id !== employeeId || txn.date < start || txn.date > asOf || txn.id === exclude) continue;
+      sums.set(line.payroll_item_id!, (sums.get(line.payroll_item_id!) ?? 0) + line.amount);
+    }
+    return this.delay(() => [...sums].map(([payroll_item_id, amount]) => ({ payroll_item_id, amount })));
+  }
+
+  savePayRun(co: CompanyId, paychecks: Txn[]): Promise<SaveOutcome[]> {
+    this.checkCompany(co);
+    if (!paychecks.length) return Promise.reject(new ApiError(400, 'invalid', 'the pay run has no paychecks'));
+    if (paychecks.some((t) => t.edit_seq !== 0)) return Promise.reject(new ApiError(400, 'invalid', 'a pay run saves new paychecks only'));
+    // All or none: check every paycheck posts before writing any.
+    for (const [i, t] of paychecks.entries()) {
+      if (t.txn_type !== 'Paycheck') return Promise.reject(new ApiError(400, 'invalid', `item ${i + 1} of the pay run isn't a paycheck`));
+      try {
+        this.validate(t);
+        this.checkClosed(t.date);
+        this.post(t);
+      } catch (e) {
+        const pe = e instanceof ApiError ? e.postingError : null;
+        return Promise.reject(pe ? new ApiError(400, 'invalid', `paycheck ${i + 1}: ${postingErrorMessage(pe)}`) : e);
+      }
+    }
+    const done = paychecks.map((t) => this.write(t));
+    return this.delay(() => done.map((d) => d()));
+  }
+
   // ---- reports --------------------------------------------------------------
 
   reportCatalog(co: CompanyId): Promise<CatalogEntry[]> {
@@ -1115,6 +1209,7 @@ export class FixtureApiClient implements ApiClient {
         entities: this.lists.entities,
         items: this.lists.items,
         classes: this.lists.classes,
+        payrollItems: this.lists['payroll-items'],
         txns: [...this.txnStore.values()],
         audit: this.audit,
         today: this.today,
@@ -1847,7 +1942,20 @@ function kindOfList(list: ListName): string {
       return 'terms';
     case 'types':
       return 'type';
+    case 'payroll-items':
+      return 'payroll_item';
   }
+}
+
+/** lb-core's `PayrollItem::normalised`: fields its kind doesn't use cleared, `paid_by` agreeing with the kind. */
+function normalisePayrollItem(i: PayrollItem): PayrollItem {
+  const tax = i.kind === 'FederalTax' || i.kind === 'StateTax' || i.kind === 'OtherTax';
+  const paid_by = i.kind === 'CompanyContribution' ? 'Company' : tax ? i.paid_by : 'Employee';
+  const r: PayrollItem = { ...i, wage_type: i.kind === 'Wage' ? (i.wage_type ?? 'Salary') : null, tax_type: tax ? (i.tax_type ?? 'Other') : null, paid_by };
+  const effect = payrollEffect(r);
+  if (effect === 'Earning') return { ...r, liability_account_id: null, agency_id: null, agency_account_number: null };
+  if (effect === 'Withholding') return { ...r, expense_account_id: null };
+  return r;
 }
 
 /** A file-name-safe form of a company name, as lb-backup's `slug` makes it. */

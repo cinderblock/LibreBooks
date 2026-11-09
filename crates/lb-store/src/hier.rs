@@ -120,8 +120,9 @@ pub fn map_duplicate(e: rusqlite::Error, kind: &'static str, name: &str) -> Stor
     StoreError::Sqlite(e)
 }
 
-/// Is a record referenced by any posting or transaction? Ids are UUIDs, so a text
-/// search of transaction documents cannot match by accident.
+/// Is a record referenced by any posting or transaction, or by another small
+/// list's record (a payroll item's accounts and agency, a sales rep's name)?
+/// Ids are UUIDs, so a text search of documents cannot match by accident.
 pub fn is_referenced(c: &Connection, posting_column: Option<&str>, id: &str) -> Result<bool> {
     if let Some(col) = posting_column {
         let sql = format!("SELECT EXISTS (SELECT 1 FROM posting WHERE {col} = ?1)");
@@ -131,8 +132,9 @@ pub fn is_referenced(c: &Connection, posting_column: Option<&str>, id: &str) -> 
     }
     let pattern = format!("%{id}%");
     Ok(c.query_row(
-        "SELECT EXISTS (SELECT 1 FROM txn WHERE doc LIKE ?1)",
-        [pattern],
+        "SELECT EXISTS (SELECT 1 FROM txn WHERE doc LIKE ?1)
+             OR EXISTS (SELECT 1 FROM list_entry WHERE doc LIKE ?1 AND id <> ?2)",
+        rusqlite::params![pattern, id],
         |r| r.get::<_, bool>(0),
     )?)
 }

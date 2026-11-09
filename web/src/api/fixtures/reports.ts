@@ -39,6 +39,7 @@ import type {
   Txn,
   TxnType,
 } from '../types';
+import type { PayrollItem } from '../generated/PayrollItem';
 import type { StoredTxn } from './client';
 
 export interface ReportBooks {
@@ -51,6 +52,8 @@ export interface ReportBooks {
   txns: StoredTxn[];
   audit: AuditEntry[];
   today: IsoDate;
+  /** The Payroll Item List, for the payroll reports (none: they come out empty). */
+  payrollItems?: PayrollItem[];
 }
 
 // ---------------------------------------------------------------------------
@@ -88,6 +91,10 @@ export const REPORT_IDS: ReportId[] = [
   'ExpensesByVendorSummary',
   'ExpensesByVendorDetail',
   'InventoryValuationSummary',
+  'PayrollSummary',
+  'PayrollDetail',
+  'PayrollLiabilityBalances',
+  'EmployeeEarningsSummary',
   'DepositDetail',
   'CheckDetail',
   'MissingChecks',
@@ -137,6 +144,10 @@ const NAME: Record<ReportId, string> = {
   ExpensesByVendorSummary: 'Expenses by Vendor Summary',
   ExpensesByVendorDetail: 'Expenses by Vendor Detail',
   InventoryValuationSummary: 'Inventory Valuation Summary',
+  PayrollSummary: 'Payroll Summary',
+  PayrollDetail: 'Payroll Detail',
+  PayrollLiabilityBalances: 'Payroll Liability Balances',
+  EmployeeEarningsSummary: 'Employee Earnings Summary',
   DepositDetail: 'Deposit Detail',
   CheckDetail: 'Check Detail',
   MissingChecks: 'Missing Checks',
@@ -186,6 +197,10 @@ const DESCRIPTION: Record<ReportId, string> = {
   ExpensesByVendorSummary: 'What was spent with each vendor.',
   ExpensesByVendorDetail: 'Each expense, by vendor.',
   InventoryValuationSummary: 'Quantity on hand, average cost and value of each inventory item.',
+  PayrollSummary: "Each employee's gross pay, taxes and deductions withheld, net pay and employer costs.",
+  PayrollDetail: 'Each paycheck and liability check line, by employee and payee.',
+  PayrollLiabilityBalances: 'What each payroll tax and deduction accrued, less what was paid, by month.',
+  EmployeeEarningsSummary: "Each employee's amounts by payroll item.",
   DepositDetail: 'Each deposit and what went into it.',
   CheckDetail: 'Each check and payment, and what it paid for.',
   MissingChecks: 'Gaps and duplicates in check numbers.',
@@ -211,6 +226,7 @@ const CATEGORY_LABEL: Record<ReportCategory, string> = {
   VendorsAndPayables: 'Vendors & Payables',
   Purchases: 'Purchases',
   Inventory: 'Inventory',
+  EmployeesAndPayroll: 'Employees & Payroll',
   Banking: 'Banking',
   AccountantAndTaxes: 'Accountant & Taxes',
   Lists: 'Lists',
@@ -224,15 +240,23 @@ function category(id: ReportId): ReportCategory {
   if (id.startsWith('ApAging') || id.startsWith('VendorBalance') || id === 'UnpaidBillsDetail' || id === 'Vendor1099Summary') return 'VendorsAndPayables';
   if (id.startsWith('ExpensesByVendor')) return 'Purchases';
   if (id === 'InventoryValuationSummary') return 'Inventory';
+  if (PAYROLL_REPORTS.includes(id)) return 'EmployeesAndPayroll';
   if (id === 'DepositDetail' || id === 'CheckDetail' || id === 'MissingChecks') return 'Banking';
   if (id === 'AccountListing' || id === 'CustomerContactList' || id === 'VendorContactList' || id === 'ItemListing') return 'Lists';
   return 'AccountantAndTaxes';
 }
 
-type Shape = 'Summary' | 'PeriodSummary' | 'AsOf' | 'NameSummary' | 'List' | 'Detail';
+type Shape = 'Summary' | 'PeriodSummary' | 'AsOf' | 'NameSummary' | 'Payroll' | 'List' | 'Detail';
+
+const PAYROLL_REPORTS: ReportId[] = ['PayrollSummary', 'PayrollDetail', 'PayrollLiabilityBalances', 'EmployeeEarningsSummary'];
 
 function shape(id: ReportId): Shape {
   switch (id) {
+    case 'PayrollSummary':
+    case 'PayrollDetail':
+    case 'PayrollLiabilityBalances':
+    case 'EmployeeEarningsSummary':
+      return 'Payroll';
     case 'ProfitAndLoss':
     case 'ProfitAndLossByJob':
     case 'ProfitAndLossByClass':
@@ -303,6 +327,12 @@ function defaultDates(id: ReportId): DateMacro | null {
       return 'ThisWeek';
     case 'Vendor1099Summary':
       return 'LastCalendarYear';
+    // Payroll runs on calendar years whatever the fiscal year.
+    case 'PayrollSummary':
+    case 'PayrollDetail':
+    case 'PayrollLiabilityBalances':
+    case 'EmployeeEarningsSummary':
+      return 'ThisCalendarYearToDate';
     case 'SalesTaxLiability':
       return 'LastMonth';
     case 'AccountListing':
@@ -327,6 +357,7 @@ const NO_BASIS = new Set<ReportId>([
   'OpenInvoices',
   'UnpaidBillsDetail',
   'InventoryValuationSummary',
+  ...PAYROLL_REPORTS,
   'DepositDetail',
   'CheckDetail',
   'MissingChecks',
@@ -365,9 +396,9 @@ function params(id: ReportId): ReportParams {
     comparisons,
     percent_of_income: isPl,
     percent_of_column: (sh === 'Summary' || sh === 'PeriodSummary') && !isPl,
-    filters: sh === 'List' ? [] : ALL_FILTERS,
+    filters: id === 'PayrollLiabilityBalances' || sh === 'List' ? [] : id === 'PayrollDetail' ? ['Names', 'TxnTypes'] : sh === 'Payroll' ? ['Names'] : ALL_FILTERS,
     sorts: sh === 'Detail' ? DETAIL_SORTS : ['Default'],
-    show_zero_rows: sh === 'Summary' || sh === 'PeriodSummary' || sh === 'AsOf' || sh === 'NameSummary',
+    show_zero_rows: sh === 'Summary' || sh === 'PeriodSummary' || sh === 'AsOf' || sh === 'NameSummary' || sh === 'Payroll',
   };
 }
 
@@ -1388,6 +1419,12 @@ export function runFixtureReport(books: ReportBooks, req: ReportRequest): Report
       return finish(books, req, `Job Profitability Detail: ${entityName(job) ?? ''}`, dateLine(r.from, r.to), columns, b.rows);
     }
 
+    case 'PayrollSummary':
+    case 'PayrollDetail':
+    case 'PayrollLiabilityBalances':
+    case 'EmployeeEarningsSummary':
+      return payrollReport(books, req, r);
+
     case 'InventoryValuationSummary': {
       const b = new Rows();
       const columns = [col('label', '', 'Text'), col('qty', 'On Hand', 'Number'), col('cost', 'Avg Cost', 'Money'), col('value', 'Asset Value', 'Money')];
@@ -1460,3 +1497,240 @@ function sortDetail<T extends { s: StoredTxn; amt?: number; name: string | null 
   if (req.sort_descending) rows.reverse();
 }
 
+// ---------------------------------------------------------------------------
+// Employees & Payroll (a port of lb-reports' `reports/payroll.rs`)
+
+interface PayLine {
+  s: StoredTxn;
+  item: PayrollItem;
+  /** Positive in the item's own sense. */
+  amount: number;
+  quantity: string | null;
+  rate: string | null;
+}
+
+type PaySection = 'Wage' | 'Addition' | 'TaxWithheld' | 'Deduction' | 'EmployerTax' | 'Contribution';
+const PAY_SECTIONS: PaySection[] = ['Wage', 'Addition', 'TaxWithheld', 'Deduction', 'EmployerTax', 'Contribution'];
+
+function paySection(i: PayrollItem): PaySection {
+  switch (i.kind) {
+    case 'Wage':
+      return 'Wage';
+    case 'Addition':
+      return 'Addition';
+    case 'Deduction':
+      return 'Deduction';
+    case 'CompanyContribution':
+      return 'Contribution';
+    default:
+      return i.paid_by === 'Employee' ? 'TaxWithheld' : 'EmployerTax';
+  }
+}
+
+const isWithholding = (i: PayrollItem) => i.kind === 'Deduction' || ((i.kind === 'FederalTax' || i.kind === 'StateTax' || i.kind === 'OtherTax') && i.paid_by === 'Employee');
+const isLiability = (i: PayrollItem) => i.kind !== 'Wage' && i.kind !== 'Addition';
+/** As the summaries show it: withholdings negative. */
+const shownAmount = (i: PayrollItem, amount: number) => (isWithholding(i) ? -amount : amount);
+const taxRank = (i: PayrollItem) => (i.kind === 'FederalTax' ? 0 : i.kind === 'StateTax' ? 1 : 2);
+/** A decimal string summed without float noise ("70.5"). */
+const decimalText = (n: number) => String(Math.round(n * 1e6) / 1e6);
+/** "Jan 26" for a whole month, else the range's heading. */
+const monthLabel = (from: IsoDate, to: IsoDate) => (from === firstOfMonth(from) && to === lastOfMonth(from) ? `${MONTHS[Number(from.slice(5, 7)) - 1]!.slice(0, 3)} ${from.slice(2, 4)}` : rangeLabel(from, to));
+
+function payrollReport(books: ReportBooks, req: ReportRequest, r: Resolved): Report {
+  const items = [...(books.payrollItems ?? [])].sort((a, b) => PAY_SECTIONS.indexOf(paySection(a)) - PAY_SECTIONS.indexOf(paySection(b)) || taxRank(a) - taxRank(b) || a.name.localeCompare(b.name));
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const entityById = new Map(books.entities.map((e) => [e.id, e]));
+  const nameOf = (id: string | null) => (id ? (entityById.get(id)?.full_name ?? 'No name') : 'No name');
+  const names = req.filters.names.length ? descendants(books.entities, req.filters.names, req.filters.exact) : null;
+  const passes = (id: string | null) => !names || (!!id && names.has(id));
+  const types: TxnType[] = req.report === 'PayrollDetail' && req.filters.txn_types.length ? (['Paycheck', 'LiabilityCheck'] as TxnType[]).filter((t) => req.filters.txn_types.includes(t)) : ['Paycheck', 'LiabilityCheck'];
+  const all: PayLine[] = [];
+  for (const s of [...books.txns].sort((x, y) => (x.txn.date < y.txn.date ? -1 : x.txn.date > y.txn.date ? 1 : (x.txn.number ?? '').localeCompare(y.txn.number ?? '') || x.seq - y.seq))) {
+    if (s.txn.is_void || !types.includes(s.txn.txn_type)) continue;
+    for (const l of s.txn.lines) {
+      const item = l.kind === 'Payroll' && l.payroll_item_id ? itemById.get(l.payroll_item_id) : undefined;
+      if (item) all.push({ s, item, amount: l.amount, quantity: l.quantity, rate: l.rate });
+    }
+  }
+  const dated = all.filter((l) => inRange(l.s.txn.date, r.from, r.to));
+  const paychecks = dated.filter((l) => l.s.txn.txn_type === 'Paycheck' && passes(l.s.txn.entity_id));
+  /** Names in report order: employees by name, then everyone else. */
+  const ordered = (ids: Array<string | null>) =>
+    [...new Set(ids)].sort((a, b) => {
+      const ka = [a === null ? 1 : 0, a && entityById.get(a)?.kind === 'Employee' ? 0 : 1, nameOf(a).toLowerCase()] as const;
+      const kb = [b === null ? 1 : 0, b && entityById.get(b)?.kind === 'Employee' ? 0 : 1, nameOf(b).toLowerCase()] as const;
+      return ka[0] - kb[0] || ka[1] - kb[1] || (ka[2] < kb[2] ? -1 : ka[2] > kb[2] ? 1 : 0);
+    });
+  const detailDrill = (employee: string | null): Drill => ({
+    kind: 'Report',
+    request: { ...req, report: 'PayrollDetail', date_macro: null, from: r.from, to: r.to, columns: null, title: null, show_zero_rows: false, filters: { ...req.filters, names: employee ? [employee] : [], txn_types: ['Paycheck'] } },
+  });
+  const inSection = (sec: PaySection, used: Set<string>) => items.filter((i) => paySection(i) === sec && (used.has(i.id) || (req.show_zero_rows && i.is_active)));
+  const b = new Rows();
+  const subtitle = dateLine(r.from, r.to);
+
+  switch (req.report) {
+    case 'PayrollSummary': {
+      const emps = ordered(paychecks.map((l) => l.s.txn.entity_id));
+      const n = emps.length;
+      const anyHours = paychecks.some((l) => l.item.kind === 'Wage' && l.quantity !== null);
+      const by = new Map<string, { amount: number; hours: number | null }>();
+      for (const l of paychecks) {
+        const key = `${l.item.id}|${emps.indexOf(l.s.txn.entity_id)}`;
+        const f = by.get(key) ?? { amount: 0, hours: null };
+        f.amount += shownAmount(l.item, l.amount);
+        if (l.item.kind === 'Wage' && l.quantity !== null) f.hours = (f.hours ?? 0) + Number(l.quantity);
+        by.set(key, f);
+      }
+      const used = new Set(paychecks.map((l) => l.item.id));
+      const columns: Column[] = [col('label', '', 'Text')];
+      const addCols = (id: string, totalId: boolean, name: string) => {
+        if (anyHours) columns.push(col(totalId ? 'hours' : `h${id}`, 'Hours', 'Number', name));
+        columns.push(col(totalId ? 'total' : `e${id}`, anyHours ? 'Amount' : name, 'Money', anyHours ? name : undefined));
+      };
+      emps.forEach((e, i) => addCols(String(i), false, nameOf(e)));
+      addCols('total', true, 'TOTAL');
+      type Fig = { amount: number; hours: number | null };
+      const zero = (): Fig => ({ amount: 0, hours: null });
+      const add = (a: Fig, f: Fig) => {
+        a.amount += f.amount;
+        if (f.hours !== null) a.hours = (a.hours ?? 0) + f.hours;
+      };
+      const cells = (label: string, figs: Fig[], drill: boolean): Cell[] => {
+        const out = [text(label)];
+        const total = zero();
+        const push = (f: Fig, d?: Drill) => {
+          if (anyHours) out.push(f.hours === null ? empty() : num(decimalText(f.hours)));
+          out.push(money(f.amount, d));
+        };
+        figs.forEach((f, i) => {
+          add(total, f);
+          push(f, drill ? detailDrill(emps[i]!) : undefined);
+        });
+        push(total);
+        return out;
+      };
+      const header = (label: string, depth: number) => b.push('Header', depth, [text(label), ...Array.from({ length: columns.length - 1 }, empty)]);
+      const sectionRows = (secs: PaySection[], depth: number): Fig[] => {
+        const sum = Array.from({ length: n }, zero);
+        for (const sec of secs)
+          for (const item of inSection(sec, used)) {
+            const figs = Array.from({ length: n }, (_, i) => by.get(`${item.id}|${i}`) ?? zero());
+            figs.forEach((f, i) => add(sum[i]!, f));
+            b.push('Data', depth, cells(item.name, figs, true));
+          }
+        return sum;
+      };
+      header('Employee Wages, Taxes and Adjustments', 0);
+      header('Gross Pay', 1);
+      const gross = sectionRows(['Wage', 'Addition'], 2);
+      b.push('Subtotal', 1, cells('Total Gross Pay', gross, false));
+      header('Taxes Withheld', 1);
+      const taxes = sectionRows(['TaxWithheld'], 2);
+      b.push('Subtotal', 1, cells('Total Taxes Withheld', taxes, false));
+      header('Deductions from Net Pay', 1);
+      const deductions = sectionRows(['Deduction'], 2);
+      b.push('Subtotal', 1, cells('Total Deductions from Net Pay', deductions, false));
+      const net = gross.map((g, i) => ({ amount: g.amount + taxes[i]!.amount + deductions[i]!.amount, hours: null }));
+      b.push('Subtotal', 1, cells('Net Pay', net, true));
+      b.push('Spacer', 0, Array.from({ length: columns.length }, empty));
+      header('Employer Taxes and Contributions', 0);
+      const employer = sectionRows(['EmployerTax', 'Contribution'], 1);
+      b.push('Subtotal', 0, cells('Total Employer Taxes and Contributions', employer, false));
+      return finish(books, req, NAME[req.report], subtitle, columns, b.rows);
+    }
+
+    case 'PayrollDetail': {
+      const lines = dated.filter((l) => passes(l.s.txn.entity_id));
+      const columns = [col('label', '', 'Text'), col('date', 'Date', 'Date'), col('num', 'Num', 'Text'), col('type', 'Type', 'Text'), col('period', 'Pay Period', 'Text'), col('item', 'Payroll Item', 'Text'), col('qty', 'Qty', 'Number'), col('rate', 'Rate', 'Number'), col('amount', 'Amount', 'Money')];
+      for (const who of ordered(lines.map((l) => l.s.txn.entity_id))) {
+        const label = nameOf(who);
+        b.push('Header', 0, [text(label), ...Array.from({ length: 8 }, empty)], who ? { kind: 'Name', entity_id: who } : undefined);
+        let sum = 0;
+        for (const l of lines.filter((x) => x.s.txn.entity_id === who)) {
+          const t = l.s.txn;
+          const amount = t.txn_type === 'Paycheck' ? shownAmount(l.item, l.amount) : l.amount;
+          sum += amount;
+          const ps = t.period_start ?? null;
+          const pe = t.period_end ?? null;
+          b.push('Data', 1, [empty(), date(t.date), text(t.number), text(TXN_LABEL[t.txn_type]), text(ps || pe ? rangeLabel(ps, pe) : null), text(l.item.name), num(l.quantity), num(l.rate), money(amount)], { kind: 'Txn', txn_id: t.id });
+        }
+        b.push('Subtotal', 0, [text(`Total ${label}`), ...Array.from({ length: 7 }, empty), money(sum)]);
+      }
+      return finish(books, req, NAME[req.report], subtitle, columns, b.rows, ['Paycheck amounts are as they affect the paycheck: withholdings negative, the employer’s items positive.']);
+    }
+
+    case 'PayrollLiabilityBalances': {
+      // Paychecks count on their date; liability checks on their period's end, else their date.
+      const countsOn = (l: PayLine) => (l.s.txn.txn_type === 'LiabilityCheck' ? (l.s.txn.period_end ?? l.s.txn.date) : l.s.txn.date);
+      const lines = all.filter((l) => isLiability(l.item) && inRange(countsOn(l), r.from, r.to));
+      const days = lines.map(countsOn).sort();
+      const first = r.from ?? days[0] ?? null;
+      const last = r.to ?? days[days.length - 1] ?? r.today;
+      const months: Array<{ from: IsoDate; to: IsoDate }> = [];
+      for (let m = first; m && m <= last; m = addDays(lastOfMonth(m), 1)) months.push({ from: m, to: lastOfMonth(m) < last ? lastOfMonth(m) : last });
+      const by = new Map<string, number[]>();
+      const moved = new Set<string>();
+      for (const l of lines) {
+        const d = countsOn(l);
+        const m = months.findIndex((x) => d >= x.from && d <= x.to);
+        if (m < 0) continue;
+        const per = by.get(l.item.id) ?? months.map(() => 0);
+        per[m]! += l.s.txn.txn_type === 'Paycheck' ? l.amount : -l.amount;
+        by.set(l.item.id, per);
+        if (l.amount !== 0) moved.add(l.item.id);
+      }
+      const columns = [col('label', '', 'Text'), ...months.map((m, i) => col(`m${i}`, monthLabel(m.from, m.to), 'Money')), col('balance', 'BALANCE', 'Money')];
+      const cells = (label: string, per: number[]) => [text(label), ...per.map((v) => money(v)), money(per.reduce((t, v) => t + v, 0))];
+      const drill: Drill = { kind: 'Report', request: { ...req, report: 'PayrollDetail', date_macro: null, from: r.from, to: r.to, title: null, show_zero_rows: false } };
+      const groups: Array<[string, PayrollItem['kind']]> = [
+        ['Federal Taxes', 'FederalTax'],
+        ['State Taxes', 'StateTax'],
+        ['Other Taxes', 'OtherTax'],
+        ['Deductions', 'Deduction'],
+        ['Company Contributions', 'CompanyContribution'],
+      ];
+      const grand = months.map(() => 0);
+      for (const [heading, kind] of groups) {
+        const members = [...items].sort((x, y) => x.name.localeCompare(y.name)).filter((i) => i.kind === kind && (moved.has(i.id) || (req.show_zero_rows && i.is_active)));
+        if (!members.length) continue;
+        b.push('Header', 0, [text(heading), ...Array.from({ length: columns.length - 1 }, empty)]);
+        const sum = months.map(() => 0);
+        for (const item of members) {
+          const per = by.get(item.id) ?? months.map(() => 0);
+          per.forEach((v, i) => (sum[i]! += v));
+          b.push('Data', 1, cells(item.name, per), drill);
+        }
+        sum.forEach((v, i) => (grand[i]! += v));
+        b.push('Subtotal', 0, cells(`Total ${heading}`, sum));
+      }
+      b.push('Total', 0, cells('TOTAL', grand));
+      return finish(books, req, NAME[req.report], subtitle, columns, b.rows, ['Paychecks count in the month they are dated; liability checks in the month their period ends (else their date).']);
+    }
+
+    default: {
+      // Employee Earnings Summary.
+      const emps = ordered(paychecks.map((l) => l.s.txn.entity_id));
+      const used = new Set(paychecks.map((l) => l.item.id));
+      const by = new Map<string, number>();
+      for (const l of paychecks) by.set(`${l.s.txn.entity_id}|${l.item.id}`, (by.get(`${l.s.txn.entity_id}|${l.item.id}`) ?? 0) + shownAmount(l.item, l.amount));
+      type ColDef = PayrollItem | 'gross' | 'net';
+      const layout: ColDef[] = [...inSection('Wage', used), ...inSection('Addition', used), 'gross', ...inSection('TaxWithheld', used), ...inSection('Deduction', used), 'net', ...inSection('EmployerTax', used), ...inSection('Contribution', used)];
+      const columns = [col('label', '', 'Text'), ...layout.map((c, i) => (c === 'gross' ? col('gross', 'Gross Pay', 'Money') : c === 'net' ? col('net', 'Net Pay', 'Money') : col(`i${i}`, c.name, 'Money')))];
+      const figures = (who: Array<string | null>): number[] => {
+        const amount = (item: PayrollItem) => who.reduce((t, e) => t + (by.get(`${e}|${item.id}`) ?? 0), 0);
+        const inSecs = (secs: PaySection[]) => items.filter((i) => secs.includes(paySection(i))).reduce((t, i) => t + amount(i), 0);
+        const gross = inSecs(['Wage', 'Addition']);
+        const net = gross + inSecs(['TaxWithheld', 'Deduction']);
+        return layout.map((c) => (c === 'gross' ? gross : c === 'net' ? net : amount(c)));
+      };
+      for (const e of emps) {
+        const d = detailDrill(e);
+        b.push('Data', 0, [text(nameOf(e)), ...figures([e]).map((v) => money(v, d))], e ? { kind: 'Name', entity_id: e } : undefined);
+      }
+      b.push('Total', 0, [text('TOTAL'), ...figures(emps).map((v) => money(v))]);
+      return finish(books, req, NAME[req.report], subtitle, columns, b.rows);
+    }
+  }
+}

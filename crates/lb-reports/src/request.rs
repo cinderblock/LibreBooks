@@ -58,6 +58,11 @@ pub enum ReportId {
     ExpensesByVendorDetail,
     // Inventory
     InventoryValuationSummary,
+    // Employees & Payroll
+    PayrollSummary,
+    PayrollDetail,
+    PayrollLiabilityBalances,
+    EmployeeEarningsSummary,
     // Banking
     DepositDetail,
     CheckDetail,
@@ -79,7 +84,7 @@ pub enum ReportId {
 }
 
 impl ReportId {
-    pub const ALL: [ReportId; 46] = [
+    pub const ALL: [ReportId; 50] = [
         ReportId::ProfitAndLoss,
         ReportId::ProfitAndLossDetail,
         ReportId::ProfitAndLossYtdComparison,
@@ -111,6 +116,10 @@ impl ReportId {
         ReportId::ExpensesByVendorSummary,
         ReportId::ExpensesByVendorDetail,
         ReportId::InventoryValuationSummary,
+        ReportId::PayrollSummary,
+        ReportId::PayrollDetail,
+        ReportId::PayrollLiabilityBalances,
+        ReportId::EmployeeEarningsSummary,
         ReportId::DepositDetail,
         ReportId::CheckDetail,
         ReportId::MissingChecks,

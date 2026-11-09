@@ -298,6 +298,43 @@ WHERE t.txn_type IN ('ItemReceipt', 'Bill', 'Check', 'CreditCardCharge', 'Invoic
 UPDATE txn SET open_balance = amount
 WHERE txn_type IN ('PurchaseOrder', 'SalesOrder', 'Estimate') AND is_void = 0;
 ",
+    // 5: payroll (plans/payroll.md). Payroll items live in `list_entry`
+    // (`list = 'payroll_item'`). Every payroll line of a non-void paycheck or
+    // liability check is kept here beside the JSON, so what is owed per item,
+    // the payroll reports and "is this item used" are indexed queries.
+    // `amount` is in the item's own sense (wages paid, a tax withheld or owed).
+    r"
+CREATE TABLE payroll_line (
+    txn_id           TEXT NOT NULL REFERENCES txn(id) ON DELETE CASCADE,
+    line_id          TEXT NOT NULL,
+    seq              INTEGER NOT NULL,
+    txn_type         TEXT NOT NULL,
+    date             TEXT NOT NULL,
+    period_start     TEXT,
+    period_end       TEXT,
+    entity_id        TEXT REFERENCES entity(id),    -- the employee, or the agency paid
+    payroll_item_id  TEXT NOT NULL REFERENCES list_entry(id),
+    quantity         TEXT,
+    rate             TEXT,
+    amount           INTEGER NOT NULL,
+    PRIMARY KEY (txn_id, line_id)
+) STRICT;
+CREATE INDEX payroll_line_item ON payroll_line(payroll_item_id, date);
+CREATE INDEX payroll_line_entity ON payroll_line(entity_id, date);
+CREATE INDEX payroll_line_date ON payroll_line(date, txn_type);
+
+INSERT OR IGNORE INTO payroll_line (txn_id, line_id, seq, txn_type, date, period_start, period_end,
+                                    entity_id, payroll_item_id, quantity, rate, amount)
+SELECT t.id, json_extract(l.value, '$.id'), l.key, t.txn_type, t.date,
+       json_extract(t.doc, '$.period_start'), json_extract(t.doc, '$.period_end'), t.entity_id,
+       json_extract(l.value, '$.payroll_item_id'), json_extract(l.value, '$.quantity'),
+       json_extract(l.value, '$.rate'), json_extract(l.value, '$.amount')
+FROM txn t, json_each(t.doc, '$.lines') l
+WHERE t.txn_type IN ('Paycheck', 'LiabilityCheck')
+  AND t.is_void = 0
+  AND json_extract(l.value, '$.payroll_item_id') IS NOT NULL
+  AND EXISTS (SELECT 1 FROM list_entry e WHERE e.id = json_extract(l.value, '$.payroll_item_id'));
+",
 ];
 
 /// The schema version that added order fulfilment (`txn_link`, open balances

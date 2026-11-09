@@ -10,7 +10,10 @@
 use std::collections::{HashMap, HashSet};
 
 use lb_core::lists::{Class, PaymentMethod, SalesRep, Terms};
-use lb_core::{Account, Entity, EntityKind, Item, ItemType, LineId, Money, Txn, TxnId};
+use lb_core::{
+    Account, AccountId, Entity, EntityKind, Item, ItemType, LineId, Money, PayrollItem, Posting,
+    Txn, TxnId,
+};
 use lb_store::extref::{self, ExternalRef};
 use lb_store::{Actor, Books, StoreError, Writer, accounts, codec, entities, items, lists, txns};
 use serde_json::Value;
@@ -27,6 +30,10 @@ pub enum ImportError {
     Normalise(#[from] NormaliseError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    /// What LibreBooks would post isn't what QuickBooks posted (a paycheck
+    /// rebuilt from the Journal report that doesn't tie), so it isn't imported.
+    #[error("{0}")]
+    Untied(String),
 }
 
 impl ImportError {
@@ -314,6 +321,19 @@ pub fn import_list(
                 })?;
             (outcome, "list", id, imp.unmapped, imp.notes)
         }
+        QbdEntity::PayrollItemWage | QbdEntity::PayrollItemNonWage => {
+            let imp = qbxml::payroll::payroll_item(entity, row, &mut res)?;
+            let w = &mut *res.w;
+            let (outcome, id) = save_small_list::<PayrollItem>(
+                w,
+                source,
+                qbd_id,
+                existing,
+                imp.record,
+                keep_local_payroll_fields,
+            )?;
+            (outcome, "list", id, imp.unmapped, imp.notes)
+        }
         other => {
             return Err(NormaliseError::Unsupported(format!(
                 "{} isn't imported as a list",
@@ -341,8 +361,30 @@ pub fn import_list(
     })
 }
 
-/// Classes, terms, payment methods and sales reps: find the local record by
-/// external reference or by name, carry its id and edit sequence, save.
+/// What a payroll item keeps from LibreBooks when QuickBooks updates it: its
+/// id and edit sequence, and what qbXML doesn't send (the agency, the
+/// company's account number with it, rates, limits, tax tracking), which may
+/// have been filled in here.
+fn keep_local_payroll_fields(p: &mut PayrollItem, l: &PayrollItem) {
+    p.id = l.id;
+    p.edit_seq = l.edit_seq;
+    p.agency_id = p.agency_id.or(l.agency_id);
+    if p.agency_account_number.is_none() {
+        p.agency_account_number.clone_from(&l.agency_account_number);
+    }
+    if p.default_rate.is_none() {
+        p.default_rate = l.default_rate;
+        p.rate_is_percent = l.rate_is_percent;
+    }
+    p.annual_limit = p.annual_limit.or(l.annual_limit);
+    if p.tax_tracking.is_none() {
+        p.tax_tracking.clone_from(&l.tax_tracking);
+    }
+}
+
+/// Classes, terms, payment methods, sales reps and payroll items: find the
+/// local record by external reference or by name, carry its id and edit
+/// sequence (and whatever else `carry` keeps), save.
 fn save_small_list<T: lists::ListRecord>(
     w: &mut Writer<'_>,
     source: &str,
@@ -399,6 +441,7 @@ pub fn import_txn(
         qbd_sales_tax,
         qbd_open_balance,
         missing_links,
+        qbd_postings,
         unmapped,
         notes,
     } = imp;
@@ -429,6 +472,10 @@ pub fn import_txn(
     let dropped_credits = dedupe_credits(w, &mut txn)?;
     let is_posting = txn.txn_type.is_posting();
     let saved = txns::save(w, txn)?;
+    if let Some(expected) = &qbd_postings {
+        // Returning an error rolls the save back.
+        ties(w, expected, &saved.postings)?;
+    }
     let partial = missing_links.iter().any(|l| l.exposed);
     let stored_sequence = edit_sequence.map(|es| {
         if partial {
@@ -463,6 +510,45 @@ pub fn import_txn(
         notes,
         created_lists,
     })
+}
+
+/// Per account, debit-positive, leaving out what comes to zero.
+fn by_account(postings: impl IntoIterator<Item = (AccountId, Money)>) -> HashMap<AccountId, Money> {
+    let mut sums: HashMap<AccountId, Money> = HashMap::new();
+    for (a, m) in postings {
+        let s = sums.entry(a).or_insert(Money::ZERO);
+        *s = Money(s.0.saturating_add(m.0));
+    }
+    sums.retain(|_, m| !m.is_zero());
+    sums
+}
+
+/// Whether what LibreBooks posted comes to what QuickBooks posted, account by
+/// account. `Err`: it doesn't, with each account that differs.
+fn ties(w: &Writer<'_>, qbd: &[(AccountId, Money)], ours: &[Posting]) -> Result<(), ImportError> {
+    let theirs = by_account(qbd.iter().copied());
+    let mine = by_account(ours.iter().map(|p| (p.account_id, p.amount)));
+    if theirs == mine {
+        return Ok(());
+    }
+    let mut accounts: Vec<AccountId> = theirs.keys().chain(mine.keys()).copied().collect();
+    accounts.sort();
+    accounts.dedup();
+    let mut off = Vec::new();
+    for a in accounts {
+        let q = theirs.get(&a).copied().unwrap_or(Money::ZERO);
+        let o = mine.get(&a).copied().unwrap_or(Money::ZERO);
+        if q != o {
+            let name = accounts::find(&w.tx, a)?.map_or_else(|| a.to_string(), |x| x.full_name);
+            off.push(format!(
+                "{name}: QuickBooks {q}, LibreBooks {o} (debit +, credit −)"
+            ));
+        }
+    }
+    Err(ImportError::Untied(format!(
+        "rebuilt from QuickBooks' Journal, it wouldn't post what QuickBooks posted, so it wasn't imported: {}",
+        off.join("; ")
+    )))
 }
 
 /// Credit-only applications (a credit memo used against an invoice) come from

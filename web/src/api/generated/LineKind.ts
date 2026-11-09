@@ -3,4 +3,4 @@
 /**
  * What a line on a form is.
  */
-export type LineKind = "Account" | "Item" | "Journal" | "DepositLine" | "CashBack" | "Text";
+export type LineKind = "Account" | "Item" | "Journal" | "DepositLine" | "CashBack" | "Text" | "Payroll";

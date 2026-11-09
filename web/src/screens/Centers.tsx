@@ -12,13 +12,15 @@ import { useEntities, useNameBalanceMap, useTerms, useTxns } from '~/api/hooks';
 import type { Entity, EntityKind, NameBalance, TxnType } from '~/api/types';
 import { KeyList } from '~/components/KeyList';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
-import { formatDateShort } from '~/lib/dates';
+import { formatDateShort, todayIso } from '~/lib/dates';
 import { formatMoney } from '~/lib/money';
 import { prepare, search } from '~/lib/quickfill';
 import { TXN_LABEL } from '~/lib/txnTypes';
 import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
+import { stashTxn } from '~/windows/handoff';
+import { blankTxn } from '~/api/blank';
 import classes from './screens.module.css';
 
 interface CenterConfig {
@@ -77,7 +79,12 @@ const CONFIGS: Record<'customers' | 'vendors' | 'employees', CenterConfig> = {
     title: 'Employee Center',
     openTypes: [],
     balance: null,
-    newTxns: [{ label: 'Write Check', path: paths.newCheck() }],
+    newTxns: [
+      { label: 'Paycheck', path: (e) => paths.form('paycheck', stashTxn({ ...blankTxn('Paycheck', todayIso()), entity_id: e.id })) },
+      { label: 'Pay Employees', path: paths.form('pay-employees') },
+      { label: 'Pay Liabilities', path: paths.form('pay-liabilities') },
+      { label: 'Write Check', path: paths.newCheck() },
+    ],
   },
 };
 

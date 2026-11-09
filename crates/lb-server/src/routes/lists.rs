@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use lb_core::lists::{Class, PaymentMethod, SalesRep, SalesTaxCode, Terms, TypeEntry};
-use lb_core::{Account, CompanyId, Entity, EntityKind, Item, ItemType};
+use lb_core::{Account, CompanyId, Entity, EntityKind, Item, ItemType, PayrollItem};
 use lb_store::{Result as StoreResult, StoreError, Writer, accounts, entities, items, lists};
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
@@ -225,6 +225,7 @@ small_list!(PaymentMethod);
 small_list!(SalesTaxCode);
 small_list!(SalesRep);
 small_list!(TypeEntry);
+small_list!(PayrollItem);
 
 async fn list_h<R: Resource>(
     State(s): State<AppState>,
@@ -322,5 +323,6 @@ pub fn routes() -> Router<AppState> {
     let r = resource::<PaymentMethod>(r, "/payment-methods");
     let r = resource::<SalesTaxCode>(r, "/sales-tax-codes");
     let r = resource::<SalesRep>(r, "/sales-reps");
+    let r = resource::<PayrollItem>(r, "/payroll-items");
     resource::<TypeEntry>(r, "/types")
 }

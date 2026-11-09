@@ -42,6 +42,7 @@ import type { SessionKind } from './generated/SessionKind';
 import type { Terms } from './generated/Terms';
 import type { Txn } from './generated/Txn';
 import type { TypeEntry } from './generated/TypeEntry';
+import type { PayrollItem } from './generated/PayrollItem';
 
 export type { Account } from './generated/Account';
 export type { AccountBalance } from './generated/AccountBalance';
@@ -108,6 +109,15 @@ export type { TxnLine } from './generated/TxnLine';
 export type { TxnSummary } from './generated/TxnSummary';
 export type { TxnType } from './generated/TxnType';
 export type { TypeEntry } from './generated/TypeEntry';
+export type { PayrollItem } from './generated/PayrollItem';
+export type { PayrollItemKind } from './generated/PayrollItemKind';
+export type { PayrollEffect } from './generated/PayrollEffect';
+export type { PaidBy } from './generated/PaidBy';
+export type { TaxType } from './generated/TaxType';
+export type { WageType } from './generated/WageType';
+export type { LiabilityBalance } from './generated/LiabilityBalance';
+export type { PayrollLine } from './generated/PayrollLine';
+export type { YtdAmount } from './generated/YtdAmount';
 export type { NameBalance } from './generated/NameBalance';
 export type { Reconciliation } from './generated/Reconciliation';
 export type { ReconciliationId } from './generated/ReconciliationId';
@@ -523,6 +533,7 @@ export interface ListRecords {
   'sales-tax-codes': SalesTaxCode;
   'sales-reps': SalesRep;
   types: TypeEntry;
+  'payroll-items': PayrollItem;
 }
 
 export type ListName = keyof ListRecords;

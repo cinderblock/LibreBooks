@@ -228,3 +228,26 @@ test('a report at 375px exports from its overflow menu', async ({ page }) => {
   expect((await pdf).suggestedFilename()).toBe('Balance Sheet.pdf');
   await expectNoSideways(page);
 });
+
+test('payroll at 375px: a pay run and a paycheck fit the phone', async ({ page }) => {
+  await start(page, `${CO}/forms/pay-employees/new`);
+  const run = page.getByTestId('form-pay-employees');
+  await expect(run.getByTestId('pay-run-row-Rivera, Sam')).toBeVisible();
+  await expectNoSideways(page);
+  await run.getByRole('textbox', { name: 'Hours for Rivera, Sam' }).fill('76');
+  await run.getByTestId('pay-run-row-Lee, Jordan').getByRole('button', { name: 'Review' }).tap();
+  await expect(run.getByTestId('pay-run-review-Lee, Jordan')).toBeVisible();
+  await expectNoSideways(page);
+  await page.screenshot({ path: test.info().outputPath('pay-run-375.png'), fullPage: true });
+  await page.getByRole('button', { name: /Create Paychecks/ }).tap();
+  await expect(page.getByRole('dialog', { name: 'Paychecks created' })).toBeVisible();
+
+  await start(page, `${CO}/forms/paycheck/new`);
+  const form = page.getByTestId('form-paycheck');
+  await expect(form.getByRole('combobox', { name: 'Employee' })).toBeVisible();
+  await expectNoSideways(page);
+  await start(page, `${CO}/forms/pay-liabilities/new`);
+  await expect(page.getByTestId('form-pay-liabilities').getByText('Federal Withholding')).toBeVisible();
+  await expectNoSideways(page);
+  await page.screenshot({ path: test.info().outputPath('pay-liabilities-375.png'), fullPage: true });
+});

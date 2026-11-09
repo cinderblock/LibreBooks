@@ -8,8 +8,9 @@ use rust_decimal::Decimal;
 
 use crate::account::{AccountRole, AccountType};
 use crate::entity::EntityKind;
-use crate::ids::{AccountId, EntityId, ItemId, SalesTaxCodeId, TxnId};
+use crate::ids::{AccountId, EntityId, ItemId, PayrollItemId, SalesTaxCodeId, TxnId};
 use crate::item::{Item, ItemType};
+use crate::payroll::PayrollItem;
 use crate::posting::{AccountInfo, OpenTxnInfo, PostingContext};
 
 /// Accounts, names, items and open transactions, kept in maps.
@@ -22,6 +23,7 @@ pub struct MemoryBooks {
     pub tax_codes: HashMap<SalesTaxCodeId, bool>,
     pub open: HashMap<TxnId, OpenTxnInfo>,
     pub costs: HashMap<ItemId, Decimal>,
+    pub payroll_items: HashMap<PayrollItemId, PayrollItem>,
 }
 
 impl MemoryBooks {
@@ -71,6 +73,12 @@ impl MemoryBooks {
         self.add_item(i)
     }
 
+    pub fn add_payroll_item(&mut self, item: PayrollItem) -> PayrollItemId {
+        let id = item.id;
+        self.payroll_items.insert(id, item);
+        id
+    }
+
     pub fn add_tax_code(&mut self, taxable: bool) -> SalesTaxCodeId {
         let id = SalesTaxCodeId::new();
         self.tax_codes.insert(id, taxable);
@@ -109,5 +117,9 @@ impl PostingContext for MemoryBooks {
 
     fn average_cost(&self, item: ItemId, _date: jiff::civil::Date, _excluding: TxnId) -> Decimal {
         self.costs.get(&item).copied().unwrap_or(Decimal::ZERO)
+    }
+
+    fn payroll_item(&self, id: PayrollItemId) -> Option<PayrollItem> {
+        self.payroll_items.get(&id).cloned()
     }
 }
