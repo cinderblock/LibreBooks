@@ -16,6 +16,11 @@ import type { CommandId } from '~/keyboard/commands';
 import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
+import { DesktopHome } from './DesktopHome';
+
+export function Home() {
+  return useIsMobile() ? <MobileHome /> : <DesktopHome />;
+}
 
 function Action({ icon, label, path, command, todo }: { icon: ReactNode; label: string; path: string; command?: CommandId; todo?: boolean }) {
   const open = useOpenWindow();
@@ -37,7 +42,8 @@ function Action({ icon, label, path, command, todo }: { icon: ReactNode; label: 
   );
 }
 
-export function Home() {
+/** The phone's Home: shortcut tiles, then balances and the latest transactions. */
+function MobileHome() {
   const open = useOpenWindow();
   const mobile = useIsMobile();
   const { data: info } = useCompanyInfo();

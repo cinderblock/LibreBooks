@@ -1,0 +1,457 @@
+/* ---- Page ------------------------------------------------------------------------ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 28px;
+  max-width: 1480px;
+}
+
+.hello {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hello h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.today {
+  color: var(--lb-text-muted);
+  font-size: 13px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* A panel on the Home page: a raised card with a small heading. */
+.panel {
+  background: var(--lb-raised);
+  border: 1px solid var(--lb-border);
+  border-radius: 12px;
+  box-shadow: var(--lb-shadow-card);
+  overflow: hidden;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 8px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--lb-text-secondary);
+  text-transform: uppercase;
+}
+
+/* ---- Reminders -------------------------------------------------------------------- */
+
+.reminders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--lb-border);
+  background: var(--lb-raised);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lb-text);
+  transition: var(--lb-hover-transition);
+}
+
+.reminder svg {
+  color: var(--tone, var(--lb-accent));
+}
+
+@media (hover: hover) {
+  .reminder:hover {
+    border-color: var(--lb-border-strong);
+    box-shadow: var(--lb-shadow-card-hover);
+  }
+}
+
+.reminder:active {
+  transform: scale(0.98);
+}
+
+.reminderCount {
+  font-weight: 700;
+}
+
+/* ---- The workflow ------------------------------------------------------------------- */
+
+.flow {
+  display: flex;
+  flex-direction: column;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--lb-divider);
+}
+
+.lane:first-child {
+  border-top: 0;
+}
+
+.laneHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: stretch;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .laneHead:not(:disabled):hover {
+    background: var(--lb-row-hover);
+  }
+  .laneHead:not(:disabled):hover .laneTitle {
+    color: var(--tone-text);
+  }
+}
+
+.laneIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--tone-soft);
+  color: var(--tone-text);
+  flex: 0 0 auto;
+}
+
+.laneTitle {
+  font-weight: 650;
+  font-size: 14px;
+  transition: color var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.laneBody {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  min-width: 0;
+}
+
+.chain {
+  display: flex;
+  align-items: flex-start;
+}
+
+.link {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* Steps that aren't a sequence (the Company lane) stand apart without arrows. */
+.chain[data-loose] {
+  gap: 12px;
+}
+
+/* The arrow between two steps: a rail with a head, in the lane's colour. */
+.arrow {
+  position: relative;
+  width: 20px;
+  height: 2px;
+  margin: 31px 2px 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 25%, transparent), color-mix(in srgb, var(--tone) 70%, transparent));
+  border-radius: 1px;
+}
+
+.arrow::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid color-mix(in srgb, var(--tone) 70%, transparent);
+  border-right: 2px solid color-mix(in srgb, var(--tone) 70%, transparent);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 86px;
+  padding: 8px 4px 6px;
+  border-radius: 10px;
+  text-align: center;
+  transition: var(--lb-hover-transition);
+  animation: lb-rise-in var(--lb-dur-slow) var(--lb-ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 14ms);
+}
+
+.nodeIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--tone-soft);
+  color: var(--tone-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent);
+  transition:
+    transform var(--lb-dur-base) var(--lb-ease-out),
+    background-color var(--lb-dur-fast) var(--lb-ease-standard),
+    color var(--lb-dur-fast) var(--lb-ease-standard),
+    box-shadow var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.nodeCount {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  box-shadow: 0 0 0 2px var(--lb-raised);
+}
+
+.nodeLabel {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.25;
+  color: var(--lb-text);
+}
+
+@media (hover: hover) {
+  .node:not([data-todo]):hover .nodeIcon {
+    background: var(--tone);
+    color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px -6px var(--tone);
+  }
+  .node:hover {
+    background: var(--lb-row-hover);
+  }
+}
+
+.node:active .nodeIcon {
+  transform: scale(0.94);
+}
+
+.node:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.node[data-todo] {
+  opacity: 0.5;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 16px;
+  border-left: 1px dashed var(--lb-border);
+}
+
+.sideLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--lb-text-secondary);
+  transition: var(--lb-hover-transition);
+}
+
+.sideLink svg {
+  color: var(--tone-text);
+}
+
+@media (hover: hover) {
+  .sideLink:hover {
+    background: var(--lb-row-hover);
+    color: var(--lb-text);
+  }
+}
+
+/* ---- Balances ------------------------------------------------------------------------ */
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--lb-border);
+  background: var(--lb-raised);
+  box-shadow: var(--lb-shadow-card);
+  transition: var(--lb-hover-transition);
+}
+
+@media (hover: hover) {
+  .stat:hover {
+    border-color: var(--lb-border-strong);
+    box-shadow: var(--lb-shadow-card-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.stat:active {
+  transform: scale(0.99);
+}
+
+.statLabel {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--lb-text-muted);
+}
+
+.statValue {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.statNote {
+  font-size: 11.5px;
+  color: var(--lb-text-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+  transition: var(--lb-hover-transition);
+  position: relative;
+}
+
+/* A hairline between rows, inset from the edges; hidden beside the row under the pointer. */
+.row + .row::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 0;
+  height: 1px;
+  background: var(--lb-divider);
+  transition: opacity var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--lb-row-hover);
+  }
+  .row:hover::before,
+  .row:hover + .row::before {
+    opacity: 0;
+  }
+}
+
+.row:active {
+  background: var(--lb-row-selected);
+}
+
+.rowMain {
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowSub {
+  font-size: 12px;
+  color: var(--lb-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.negative {
+  color: var(--lb-negative);
+}
+
+/* Recent transactions: date, then who and what, then the amount. */
+.txnRow {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.txnDate {
+  font-size: 12.5px;
+  color: var(--lb-text-muted);
+}
+
+@keyframes lb-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

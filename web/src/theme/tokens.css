@@ -8,40 +8,40 @@
 
 :root {
   /* ---- Surfaces ---- */
-  --lb-canvas: light-dark(#eceff3, var(--mantine-color-dark-8));
-  --lb-chrome: light-dark(#f6f7f9, var(--mantine-color-dark-8));
-  --lb-sheet: light-dark(#ffffff, var(--mantine-color-dark-7));
+  --lb-canvas: #eceff3;
+  --lb-chrome: #f6f7f9;
+  --lb-sheet: #ffffff;
   /* A recessed band inside a sheet: table headers, header panels, footers. */
-  --lb-inset: light-dark(#f6f7f9, var(--mantine-color-dark-6));
-  --lb-raised: light-dark(#ffffff, var(--mantine-color-dark-6));
-  --lb-border: light-dark(#dde2e8, var(--mantine-color-dark-4));
-  --lb-border-strong: light-dark(#c6cdd6, #4a5260);
-  --lb-divider: light-dark(#e9ecf0, #2c313b);
+  --lb-inset: #f6f7f9;
+  --lb-raised: #ffffff;
+  --lb-border: #dde2e8;
+  --lb-border-strong: #c6cdd6;
+  --lb-divider: #e9ecf0;
 
   /* ---- Text ---- */
-  --lb-text: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
-  --lb-text-secondary: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
-  --lb-text-muted: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
-  --lb-label: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+  --lb-text: var(--mantine-color-gray-9);
+  --lb-text-secondary: var(--mantine-color-gray-7);
+  --lb-text-muted: var(--mantine-color-gray-6);
+  --lb-label: var(--mantine-color-gray-7);
 
   /* ---- Accent ---- */
   --lb-accent: var(--mantine-primary-color-filled);
-  --lb-accent-text: light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-3));
-  --lb-accent-soft: light-dark(var(--mantine-color-brand-0), rgb(39 165 109 / 0.14));
-  --lb-accent-softer: light-dark(#f3fbf7, rgb(39 165 109 / 0.08));
-  --lb-negative: light-dark(#c92a2a, #ff8787);
+  --lb-accent-text: var(--mantine-color-brand-7);
+  --lb-accent-soft: var(--mantine-color-brand-0);
+  --lb-accent-softer: #f3fbf7;
+  --lb-negative: #c92a2a;
 
   /* ---- Rows (lists, registers, reports) ---- */
   --lb-row-h: 30px;
-  --lb-row-hover: light-dark(#f3f5f8, rgb(255 255 255 / 0.04));
-  --lb-row-selected: light-dark(#e6f5ec, rgb(39 165 109 / 0.16));
+  --lb-row-hover: #f3f5f8;
+  --lb-row-selected: #e6f5ec;
   --lb-row-selected-bar: var(--lb-accent);
-  --lb-row-stripe: light-dark(#fafbfc, rgb(255 255 255 / 0.018));
+  --lb-row-stripe: #fafbfc;
 
   /* ---- Elevation ---- */
-  --lb-shadow-sheet: light-dark(0 1px 2px rgb(16 24 40 / 0.05), 0 0 0 1px rgb(0 0 0 / 0.4));
-  --lb-shadow-card: light-dark(0 1px 2px rgb(16 24 40 / 0.04), none);
-  --lb-shadow-card-hover: light-dark(0 2px 4px -1px rgb(16 24 40 / 0.06), 0 6px 14px -4px rgb(16 24 40 / 0.12));
+  --lb-shadow-sheet: 0 1px 2px rgb(16 24 40 / 0.05);
+  --lb-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04);
+  --lb-shadow-card-hover: 0 2px 4px -1px rgb(16 24 40 / 0.06);
 
   /* ---- Mantine overrides ---- */
   --mantine-color-default-border: var(--lb-border);
@@ -51,7 +51,11 @@
   --mantine-color-anchor: var(--lb-accent-text);
 }
 
-/* Mantine puts its scheme variables on these two selectors; ours must win there. */
+/*
+ * Mantine puts its scheme variables on these selectors; ours must win there.
+ * (postcss-preset-mantine rewrites light-dark() into a descendant selector,
+ * which can't match :root, so dark values are spelled out below instead.)
+ */
 :root[data-mantine-color-scheme='light'],
 :root[data-mantine-color-scheme='dark'] {
   --mantine-color-default-border: var(--lb-border);
@@ -59,7 +63,33 @@
   --mantine-color-dimmed: var(--lb-text-muted);
   --mantine-color-text: var(--lb-text);
   --mantine-color-anchor: var(--lb-accent-text);
-  --mantine-color-placeholder: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  --mantine-color-placeholder: var(--mantine-color-gray-5);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --lb-canvas: var(--mantine-color-dark-8);
+  --lb-chrome: var(--mantine-color-dark-8);
+  --lb-sheet: var(--mantine-color-dark-7);
+  --lb-inset: var(--mantine-color-dark-6);
+  --lb-raised: var(--mantine-color-dark-6);
+  --lb-border: var(--mantine-color-dark-4);
+  --lb-border-strong: #4a5260;
+  --lb-divider: #2c313b;
+  --lb-text: var(--mantine-color-dark-0);
+  --lb-text-secondary: var(--mantine-color-dark-1);
+  --lb-text-muted: var(--mantine-color-dark-2);
+  --lb-label: var(--mantine-color-dark-1);
+  --lb-accent-text: var(--mantine-color-brand-3);
+  --lb-accent-soft: rgb(39 165 109 / 0.14);
+  --lb-accent-softer: rgb(39 165 109 / 0.08);
+  --lb-negative: #ff8787;
+  --lb-row-hover: rgb(255 255 255 / 0.04);
+  --lb-row-selected: rgb(39 165 109 / 0.16);
+  --lb-row-stripe: rgb(255 255 255 / 0.018);
+  --lb-shadow-sheet: 0 0 0 1px rgb(0 0 0 / 0.4);
+  --lb-shadow-card: none;
+  --lb-shadow-card-hover: 0 6px 14px -4px rgb(16 24 40 / 0.12);
+  --mantine-color-placeholder: var(--mantine-color-dark-3);
 }
 
 /* ---- Type ---------------------------------------------------------------------- */
