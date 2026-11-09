@@ -19,15 +19,7 @@ import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import { confirmAction } from '~/components/confirm';
-
-export const LIST_TITLES: Record<string, string> = {
-  items: 'Item List',
-  classes: 'Class List',
-  terms: 'Terms List',
-  'payment-methods': 'Payment Method List',
-  'sales-tax-codes': 'Sales Tax Code List',
-  'other-names': 'Other Names List',
-};
+import { LIST_TITLES } from '~/windows/titles';
 
 interface Row {
   id: string;

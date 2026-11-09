@@ -9,7 +9,7 @@ import type { LiveStatus } from '~/api/context';
 import { useComboHint, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 import type { CommandId } from '~/keyboard/commands';
 import { windowTitle } from '~/windows/catalog';
-import { useWindows } from '~/windows/WindowsProvider';
+import { useWindowActions, useWindows } from '~/windows/WindowsProvider';
 import { FixtureBadge, LiveIndicator, NAV_ICONS, ThemeToggle } from './chrome';
 import type { RunCommand } from './GlobalCommands';
 import { useIsAdmin } from '~/api/hooks';
@@ -31,7 +31,7 @@ function Hint({ command }: { command?: CommandId }) {
 }
 
 function Item({ item, run }: { item: MenuItem; run: RunCommand }) {
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   return (
     <Menu.Item
       rightSection={<Hint command={item.command} />}

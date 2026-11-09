@@ -4,14 +4,14 @@
 
 import { Badge, Group, Kbd, Modal, SegmentedControl, SimpleGrid, Stack, Table, Text } from '@mantine/core';
 import { COMMAND_IDS, COMMANDS, FIELD_KEYS, SCOPE_LABEL, type Scope } from '~/keyboard/commands';
-import { useKeyboard, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
+import { useActiveCommands, useKeyboard, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 
 const SCOPES: Scope[] = ['global', 'window', 'form', 'grid'];
 
 export function ShortcutOverlay({ opened, onClose }: { opened: boolean; onClose(): void }) {
-  const { registry, format, platform } = useShortcutCatalog();
+  const { format, platform } = useShortcutCatalog();
   const { setPlatform } = useKeyboard();
-  const active = new Set(registry.activeCommands().map((a) => a.command));
+  const active = useActiveCommands(opened);
   // A plain string title: Modal's title is already an <h2>, and a <Title> inside it nests headings (React warns).
   return (
     <Modal opened={opened} onClose={onClose} title="Keyboard shortcuts" size="xl">

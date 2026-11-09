@@ -7,6 +7,11 @@
 // stashes it here, opens `/forms/<kind>/new?draft=<token>`, and the form takes
 // it on mount. Tokens are single-use: a reload of that URL shows an empty form
 // rather than re-entering something that may already have been saved.
+//
+// The form reads the stash while rendering (`peekTxn`) and removes it once it
+// has mounted (`dropTxn`): React may render a new window more than once before
+// keeping it (StrictMode, or while its code loads), and a render that took the
+// draft and was then thrown away would leave the real one an empty form.
 
 import type { Txn } from '~/api/types';
 
@@ -18,9 +23,12 @@ export function stashTxn(txn: Txn): string {
   return token;
 }
 
-export function takeTxn(token: string | undefined | null): Txn | null {
-  if (!token) return null;
-  const t = stash.get(token) ?? null;
-  stash.delete(token);
-  return t;
+/** The stashed transaction, left in place (render-safe). */
+export function peekTxn(token: string | undefined | null): Txn | null {
+  return token ? (stash.get(token) ?? null) : null;
+}
+
+/** Use up a token: call once the form holding its transaction has mounted. */
+export function dropTxn(token: string | undefined | null): void {
+  if (token) stash.delete(token);
 }

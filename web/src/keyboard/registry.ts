@@ -43,6 +43,7 @@ export class ShortcutRegistry {
   private order = 0;
   private parsed = new Map<CommandId, Combo[]>();
   private listeners = new Set<() => void>();
+  private keymapListeners = new Set<() => void>();
 
   constructor(
     private keymap: Keymap,
@@ -55,6 +56,7 @@ export class ShortcutRegistry {
     this.keymap = keymap;
     this.reparse();
     this.notify();
+    for (const fn of this.keymapListeners) fn();
   }
 
   getKeymap(): Keymap {
@@ -130,9 +132,19 @@ export class ShortcutRegistry {
     return [...seen].map(([command, scope]) => ({ command, scope }));
   }
 
+  /** Any change: a handler registered or removed, or a new keymap. */
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /**
+   * Keymap changes only. What a key hint shows depends on nothing else, and
+   * handlers come and go by the dozen each time a window opens.
+   */
+  subscribeKeymap(fn: () => void): () => void {
+    this.keymapListeners.add(fn);
+    return () => this.keymapListeners.delete(fn);
   }
 
   private notify() {

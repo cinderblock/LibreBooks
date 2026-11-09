@@ -15,8 +15,9 @@
 
 import { ActionIcon, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
-import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
+import { useStableHandlers } from '~/lib/stableHandlers';
 import { useWindowEnabled } from '~/windows/WindowsProvider';
 import { withTrailingBlank } from './gridRows';
 import classes from './LineGrid.module.css';
@@ -76,7 +77,18 @@ function cellOf(el: EventTarget | null): { r: number; c: number; el: HTMLElement
   return { r, c, el: target };
 }
 
+/**
+ * The grid re-renders only when its rows, columns, errors or settings change,
+ * not on every keystroke elsewhere in the form (a memo, the payee): a form's
+ * whole grid of QuickFills is the costliest thing it draws. Forms pass new
+ * callbacks each render, so the grid gets stable ones that call the latest
+ * (see `~/lib/stableHandlers`).
+ */
 export function LineGrid<R>(props: LineGridProps<R>) {
+  return <LineGridView {...useStableHandlers(props)} />;
+}
+
+const LineGridView = memo(function LineGridView<R>(props: LineGridProps<R>) {
   const { rows, columns, enterBehavior = 'next-cell', mobile = false } = props;
   const container = useRef<HTMLDivElement>(null);
   const windowActive = useWindowEnabled();
@@ -313,4 +325,4 @@ export function LineGrid<R>(props: LineGridProps<R>) {
       </table>
     </div>
   );
-}
+}) as <R>(props: LineGridProps<R>) => ReactNode;

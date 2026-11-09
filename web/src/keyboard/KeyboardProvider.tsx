@@ -109,16 +109,20 @@ export function useShortcut(command: CommandId, handler: (e: KeyLike) => boolean
   }, [registry, command, opts.scope, isStaticOff]);
 }
 
-function useRegistryVersion(registry: ShortcutRegistry): number {
+/** A counter that moves when the registry changes: any change, or only the keymap. */
+function useRegistryVersion(registry: ShortcutRegistry, what: 'all' | 'keymap', enabled = true): number {
   const version = useRef(0);
   return useSyncExternalStore(
     useCallback(
-      (cb) =>
-        registry.subscribe(() => {
+      (cb: () => void) => {
+        if (!enabled) return () => {};
+        const bump = () => {
           version.current++;
           cb();
-        }),
-      [registry],
+        };
+        return what === 'keymap' ? registry.subscribeKeymap(bump) : registry.subscribe(bump);
+      },
+      [registry, what, enabled],
     ),
     () => version.current,
   );
@@ -127,7 +131,7 @@ function useRegistryVersion(registry: ShortcutRegistry): number {
 /** Formatted keys for a command on this platform: ["Ctrl+W"] or ["Alt+Shift+W"]. */
 export function useCombos(command: CommandId): string[] {
   const { registry, os } = useKeyboard();
-  useRegistryVersion(registry);
+  useRegistryVersion(registry, 'keymap');
   return registry.combos(command).map((c) => formatCombo(c, os));
 }
 
@@ -136,14 +140,24 @@ export function useComboHint(command: CommandId): string {
   return useCombos(command)[0] ?? '';
 }
 
-/** Re-render on registry changes and expose a formatter (overlay, palette). */
+/** Re-render on keymap changes and expose a formatter (menus, overlay, palette). */
 export function useShortcutCatalog() {
   const { registry, os, platform } = useKeyboard();
-  useRegistryVersion(registry);
+  useRegistryVersion(registry, 'keymap');
   return {
     registry,
     os,
     platform,
     format: (command: CommandId) => registry.combos(command).map((c) => formatCombo(c, os)),
   };
+}
+
+/**
+ * The commands that have an enabled handler right now (the overlay's
+ * highlights). Re-renders as handlers come and go, so only while `live`.
+ */
+export function useActiveCommands(live: boolean): Set<CommandId> {
+  const { registry } = useKeyboard();
+  useRegistryVersion(registry, 'all', live);
+  return new Set(registry.activeCommands().map((a) => a.command));
 }

@@ -20,9 +20,9 @@ import type { Txn } from '~/api/types';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { useEnterBehavior } from '~/lib/prefs';
 import { useIsMobile } from '~/lib/useMobile';
-import { takeTxn } from '~/windows/handoff';
+import { dropTxn, peekTxn } from '~/windows/handoff';
 import { paths } from '~/windows/paths';
-import { useWindow, useWindows } from '~/windows/WindowsProvider';
+import { useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { ConflictModal, flushActiveField, FormActionBar, FormToolbar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton, ToolButton, ToolDivider } from './common';
 import { MemorizeModal } from './MemorizeModal';
 import { hasErrors, noErrors, type FormErrors, type TxnFormSpec } from './model';
@@ -72,7 +72,7 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
   const co = useCompanyId();
   const qc = useQueryClient();
   const win = useWindow();
-  const windows = useWindows();
+  const windows = useWindowActions();
   const mobile = useIsMobile();
   const [enterBehavior] = useEnterBehavior();
   const [draft, setDraft] = useState<D>(() => (saved ? spec.fromTxn(saved) : initial ? spec.fromTxn(initial) : spec.newDraft()));
@@ -289,7 +289,7 @@ function capitalize(s: string): string {
  */
 export function TxnFormActions<D>({ form, extra }: { form: TxnForm<D>; extra?: ReactNode; hideVoid?: boolean }) {
   const { mobile, saved, dirty, saving } = form;
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   return (
     <FormActionBar
       mobile={mobile}
@@ -329,7 +329,7 @@ export function TxnFormActions<D>({ form, extra }: { form: TxnForm<D>; extra?: R
  */
 export function TxnToolbar<D>({ form, title, nonPosting, children }: { form: TxnForm<D>; title: string; nonPosting?: boolean; children?: ReactNode }) {
   const { saved, mobile } = form;
-  const { open } = useWindows();
+  const { open } = useWindowActions();
   if (mobile) return null;
   return (
     <FormToolbar
@@ -396,8 +396,9 @@ export function FormBadges({ saved, nonPosting }: { saved: Txn | null; nonPostin
  */
 export function FormLoader({ txnId, draftToken, render }: { txnId?: string | null; draftToken?: string | null; render(saved: Txn | null, initial: Txn | null): ReactNode }) {
   const loaded = useTxn(txnId);
-  // Taken once; React StrictMode runs initializers twice, so keep what we took.
-  const [initial] = useState(() => takeTxn(draftToken));
+  // Read while rendering, used up once mounted (see ~/windows/handoff).
+  const [initial] = useState(() => peekTxn(draftToken));
+  useEffect(() => dropTxn(draftToken), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (txnId && loaded.isLoading) return <Loader m="xl" />;
   if (txnId && loaded.error) return <Alert color="red" m="md">{describeError(loaded.error)}</Alert>;
   return <>{render(loaded.data?.txn ?? null, initial)}</>;

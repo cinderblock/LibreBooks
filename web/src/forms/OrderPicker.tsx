@@ -17,6 +17,7 @@ import { formatMoney } from '~/lib/money';
 import type { OrderType } from '~/lib/orders';
 import { TXN_LABEL } from '~/lib/txnTypes';
 import classes from './forms.module.css';
+import { withStableHandlers } from '~/lib/stableHandlers';
 
 export interface OrderPickerProps {
   opened: boolean;
@@ -28,14 +29,14 @@ export interface OrderPickerProps {
   onPick(orders: TxnSummary[]): void;
 }
 
-export function OrderPickerModal({ opened, type, entityId, multiple, onClose, onPick }: OrderPickerProps) {
+export const OrderPickerModal = withStableHandlers(function OrderPickerModal({ opened, type, entityId, multiple, onClose, onPick }: OrderPickerProps) {
   const title = type === 'PurchaseOrder' ? 'Open Purchase Orders' : type === 'SalesOrder' ? 'Available Sales Orders' : 'Open Estimates';
   return (
     <Modal opened={opened} onClose={onClose} title={title} size="lg" centered>
       {opened && <OrdersBody type={type} entityId={entityId} multiple={multiple} onClose={onClose} onPick={onPick} />}
     </Modal>
   );
-}
+});
 
 function OrdersBody({ type, entityId, multiple, onClose, onPick }: Omit<OrderPickerProps, 'opened'>) {
   const orders = useOpenOrders(type, entityId);
@@ -50,13 +51,13 @@ export interface ReceiptPickerProps {
 }
 
 /** The vendor's item receipts no bill has been entered for (QBD's Enter Bill for Received Items). */
-export function ReceiptPickerModal({ opened, entityId, onClose, onPick }: ReceiptPickerProps) {
+export const ReceiptPickerModal = withStableHandlers(function ReceiptPickerModal({ opened, entityId, onClose, onPick }: ReceiptPickerProps) {
   return (
     <Modal opened={opened} onClose={onClose} title="Item Receipts to Bill" size="lg" centered>
       {opened && <ReceiptsBody entityId={entityId} onClose={onClose} onPick={onPick} />}
     </Modal>
   );
-}
+});
 
 function ReceiptsBody({ entityId, onClose, onPick }: Omit<ReceiptPickerProps, 'opened'>) {
   const receipts = useUnbilledReceipts(entityId);

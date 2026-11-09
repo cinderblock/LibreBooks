@@ -50,7 +50,7 @@ import { ReportViewer } from '~/reports/ReportViewer';
 import { EXPORT_FORMAT_INFO, EXPORT_FORMATS, EXPORT_PAPER_LABEL, EXPORT_PAPERS, exportFileName } from '~/reports/export';
 import { COLUMN_LAYOUT_LABEL, EMPTY_FILTERS, filterCount, paramsToRequest, requestRange, requestToParams, SORT_LABEL, withDefaults } from '~/reports/request';
 import { allSections, reportToCsv } from '~/reports/rows';
-import { useOpenWindow, useWindow, useWindows } from '~/windows/WindowsProvider';
+import { useOpenWindow, useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import { FormToolbar, ToolButton, ToolDivider, ToolMenuButton } from '~/forms/common';
 import classes from './screens.module.css';
@@ -276,7 +276,7 @@ export function ReportCenter() {
 
 export function ReportWindow() {
   const win = useWindow();
-  const windows = useWindows();
+  const windows = useWindowActions();
   const open = useOpenWindow();
   const api = useApi();
   const co = useCompanyId();
@@ -706,7 +706,7 @@ function FiltersModal({
 
 /** Ctrl+M on a report: save the request under a name (QBD's Memorize Report). */
 function MemorizeReportModal({ opened, onClose, request, defaultName }: { opened: boolean; onClose(): void; request: ReportRequest; defaultName: string }) {
-  const windows = useWindows();
+  const windows = useWindowActions();
   const save = useSaveSaved('memorized_report');
   const memorized = useSaved('memorized_report');
   const existing = memorized.data?.find((s) => s.name === request.title);

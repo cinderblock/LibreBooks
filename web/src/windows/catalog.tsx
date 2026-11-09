@@ -1,116 +1,128 @@
 // What each kind of window renders, and its title until the window sets a
 // better one (a register names its account, a report its subject).
+//
+// Home ships with the shell; every other window's code loads the first time
+// one opens, and in idle moments after the first screen is up
+// (`prefetchWindows`), so opening one rarely waits on the network.
 
-import { Button, Group, Stack, Text } from '@mantine/core';
-import { useEffect, useState, type ReactNode } from 'react';
-import { WriteChecks } from '~/forms/WriteChecks';
-import { FORMS } from '~/forms/registry';
-import { FormLoader } from '~/forms/useTxnForm';
-import { AccountQuickFill } from '~/inputs/pickers';
-import { Reconcile } from '~/screens/Reconcile';
-import { Attachments } from '~/screens/Attachments';
-import { BackupsWindow } from '~/screens/admin/Backups';
-import { EnrollmentsWindow } from '~/screens/admin/Enrollments';
-import { ImportWindow } from '~/screens/admin/Import';
-import { ServerWindow } from '~/screens/admin/Server';
-import { UsersWindow } from '~/screens/admin/Users';
-import { BankFeeds } from '~/screens/feeds/BankFeeds';
-import { MemorizedList } from '~/screens/Memorized';
-import { MergeWindow } from '~/screens/Merge';
-import { MyAccount } from '~/screens/MyAccount';
-import { Banking } from '~/screens/Banking';
-import { Center } from '~/screens/Centers';
-import { ChartOfAccounts } from '~/screens/ChartOfAccounts';
-import { Company } from '~/screens/Company';
-import { Find } from '~/screens/Find';
+import type { ReactNode } from 'react';
 import { Home } from '~/screens/Home';
-import { LIST_TITLES, ListWindow } from '~/screens/Lists';
-import { FormPlaceholder } from '~/screens/Placeholder';
-import { RecordWindow, recordWindowTitle } from '~/screens/RecordWindow';
-import { Register } from '~/screens/Register';
-import { ReportCenter, ReportWindow } from '~/screens/Reports';
-import { StatementCharges } from '~/screens/StatementCharges';
-import { TxnWindow } from '~/screens/TxnWindow';
 import { FORM_LABELS } from '~/shell/menus';
-import { useWindow, useWindows } from './WindowsProvider';
+import { lazyWindow } from './lazyWindow';
 import type { WindowDesc, WindowKind } from './model';
-import { paths } from './paths';
+import { LIST_TITLES, recordWindowTitle } from './titles';
 
 interface KindDef {
   render(desc: WindowDesc): ReactNode;
   title(desc: WindowDesc): string;
 }
 
-/** A `/forms/:slug/new` window: the registered form, or the placeholder for one not built yet. */
-function FormWindow() {
-  const win = useWindow();
-  const slug = win.desc.params.form ?? '';
-  if (slug === 'reconcile') return <ReconcilePicker />;
-  const def = FORMS[slug];
-  if (!def) return <FormPlaceholder />;
-  return <FormLoader draftToken={win.desc.params.draft} render={(saved, initial) => def.render(saved, initial)} />;
-}
+// One loader per module; windows from the same module share it.
+const formWindows = () => import('./formWindows');
+const centers = () => import('~/screens/Centers');
+const reports = () => import('~/screens/Reports');
 
-function CheckWindow() {
-  const win = useWindow();
-  return <WriteChecks draftToken={win.desc.params.draft} />;
-}
+const W = {
+  accounts: lazyWindow(() => import('~/screens/ChartOfAccounts').then((m) => m.ChartOfAccounts)),
+  register: lazyWindow(() => import('~/screens/Register').then((m) => m.Register)),
+  center: lazyWindow(() => centers().then((m) => m.Center)),
+  banking: lazyWindow(() => import('~/screens/Banking').then((m) => m.Banking)),
+  check: lazyWindow(() => formWindows().then((m) => m.CheckWindow)),
+  form: lazyWindow(() => formWindows().then((m) => m.FormWindow)),
+  txn: lazyWindow(() => import('~/screens/TxnWindow').then((m) => m.TxnWindow)),
+  reportCenter: lazyWindow(() => reports().then((m) => m.ReportCenter)),
+  report: lazyWindow(() => reports().then((m) => m.ReportWindow)),
+  find: lazyWindow(() => import('~/screens/Find').then((m) => m.Find)),
+  statementCharges: lazyWindow(() => import('~/screens/StatementCharges').then((m) => m.StatementCharges)),
+  list: lazyWindow(() => import('~/screens/Lists').then((m) => m.ListWindow)),
+  record: lazyWindow(() => import('~/screens/RecordWindow').then((m) => m.RecordWindow)),
+  company: lazyWindow(() => import('~/screens/Company').then((m) => m.Company)),
+  reconcile: lazyWindow(() => import('~/screens/Reconcile').then((m) => m.Reconcile)),
+  feeds: lazyWindow(() => import('~/screens/feeds/BankFeeds').then((m) => m.BankFeeds)),
+  memorized: lazyWindow(() => import('~/screens/Memorized').then((m) => m.MemorizedList)),
+  attachments: lazyWindow(() => import('~/screens/Attachments').then((m) => m.Attachments)),
+  merge: lazyWindow(() => import('~/screens/Merge').then((m) => m.MergeWindow)),
+  account: lazyWindow(() => import('~/screens/MyAccount').then((m) => m.MyAccount)),
+  users: lazyWindow(() => import('~/screens/admin/Users').then((m) => m.UsersWindow)),
+  enrollments: lazyWindow(() => import('~/screens/admin/Enrollments').then((m) => m.EnrollmentsWindow)),
+  server: lazyWindow(() => import('~/screens/admin/Server').then((m) => m.ServerWindow)),
+  backups: lazyWindow(() => import('~/screens/admin/Backups').then((m) => m.BackupsWindow)),
+  import: lazyWindow(() => import('~/screens/admin/Import').then((m) => m.ImportWindow)),
+};
 
-/** Banking → Reconcile: choose the account, then its reconcile window opens (and this closes). */
-function ReconcilePicker() {
-  const win = useWindow();
-  const { open } = useWindows();
-  const [id, setId] = useState<string | null>(null);
-  useEffect(() => win.setTitle('Reconcile'), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (accountId: string | null) => {
-    if (!accountId) return;
-    win.close({ force: true });
-    open(paths.reconcile(accountId));
-  };
-  return (
-    <Stack p="md" gap="sm" maw={480}>
-      <Text>Select the bank or credit card account to reconcile.</Text>
-      <AccountQuickFill label="Account" types={['Bank', 'CreditCard', 'OtherCurrentAsset', 'OtherCurrentLiability', 'LongTermLiability']} value={id} onChange={(v) => { setId(v); go(v); }} allowAddNew={false} autoFocus aria-label="Account to reconcile" />
-      <Group justify="flex-end">
-        <Button onClick={() => go(id)} disabled={!id}>
-          Continue
-        </Button>
-      </Group>
-    </Stack>
-  );
-}
+const C = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, v.Component])) as { [K in keyof typeof W]: (typeof W)[K]['Component'] };
 
 export const WINDOW_KINDS: Record<WindowKind, KindDef> = {
   home: { render: () => <Home />, title: () => 'Home' },
-  accounts: { render: () => <ChartOfAccounts />, title: () => 'Chart of Accounts' },
-  register: { render: () => <Register />, title: () => 'Register' },
-  customers: { render: () => <Center which="customers" />, title: () => 'Customer Center' },
-  vendors: { render: () => <Center which="vendors" />, title: () => 'Vendor Center' },
-  employees: { render: () => <Center which="employees" />, title: () => 'Employee Center' },
-  banking: { render: () => <Banking />, title: () => 'Banking' },
-  check: { render: () => <CheckWindow />, title: () => 'Write Checks' },
-  txn: { render: () => <TxnWindow />, title: () => 'Transaction' },
-  reports: { render: () => <ReportCenter />, title: () => 'Report Center' },
-  report: { render: () => <ReportWindow />, title: () => 'Report' },
-  find: { render: () => <Find />, title: () => 'Find' },
-  'statement-charges': { render: () => <StatementCharges />, title: () => 'Enter Statement Charges' },
-  list: { render: () => <ListWindow />, title: (d) => LIST_TITLES[d.params.list ?? ''] ?? 'List' },
-  record: { render: () => <RecordWindow />, title: (d) => recordWindowTitle(d.params) },
-  company: { render: () => <Company />, title: () => 'Company' },
-  form: { render: () => <FormWindow />, title: (d) => FORMS[d.params.form ?? '']?.label ?? FORM_LABELS[d.params.form ?? ''] ?? 'Form' },
-  reconcile: { render: () => <Reconcile />, title: () => 'Reconcile' },
-  feeds: { render: () => <BankFeeds />, title: () => 'Bank Feeds' },
-  memorized: { render: () => <MemorizedList />, title: () => 'Memorized Transaction List' },
-  attachments: { render: () => <Attachments />, title: () => 'Attachments' },
-  merge: { render: () => <MergeWindow />, title: () => 'Merge' },
-  account: { render: () => <MyAccount />, title: () => 'My Account' },
-  users: { render: () => <UsersWindow />, title: () => 'Users and Roles' },
-  enrollments: { render: () => <EnrollmentsWindow />, title: () => 'Enrolment Links' },
-  server: { render: () => <ServerWindow />, title: () => 'Server Settings' },
-  backups: { render: () => <BackupsWindow />, title: () => 'Backups' },
-  import: { render: () => <ImportWindow />, title: () => 'Import from QuickBooks' },
+  accounts: { render: () => <C.accounts />, title: () => 'Chart of Accounts' },
+  register: { render: () => <C.register />, title: () => 'Register' },
+  customers: { render: () => <C.center which="customers" />, title: () => 'Customer Center' },
+  vendors: { render: () => <C.center which="vendors" />, title: () => 'Vendor Center' },
+  employees: { render: () => <C.center which="employees" />, title: () => 'Employee Center' },
+  banking: { render: () => <C.banking />, title: () => 'Banking' },
+  check: { render: () => <C.check />, title: () => 'Write Checks' },
+  txn: { render: () => <C.txn />, title: () => 'Transaction' },
+  reports: { render: () => <C.reportCenter />, title: () => 'Report Center' },
+  report: { render: () => <C.report />, title: () => 'Report' },
+  find: { render: () => <C.find />, title: () => 'Find' },
+  'statement-charges': { render: () => <C.statementCharges />, title: () => 'Enter Statement Charges' },
+  list: { render: () => <C.list />, title: (d) => LIST_TITLES[d.params.list ?? ''] ?? 'List' },
+  record: { render: () => <C.record />, title: (d) => recordWindowTitle(d.params) },
+  company: { render: () => <C.company />, title: () => 'Company' },
+  form: { render: () => <C.form />, title: (d) => formTitle(d.params.form ?? '') },
+  reconcile: { render: () => <C.reconcile />, title: () => 'Reconcile' },
+  feeds: { render: () => <C.feeds />, title: () => 'Bank Feeds' },
+  memorized: { render: () => <C.memorized />, title: () => 'Memorized Transaction List' },
+  attachments: { render: () => <C.attachments />, title: () => 'Attachments' },
+  merge: { render: () => <C.merge />, title: () => 'Merge' },
+  account: { render: () => <C.account />, title: () => 'My Account' },
+  users: { render: () => <C.users />, title: () => 'Users and Roles' },
+  enrollments: { render: () => <C.enrollments />, title: () => 'Enrolment Links' },
+  server: { render: () => <C.server />, title: () => 'Server Settings' },
+  backups: { render: () => <C.backups />, title: () => 'Backups' },
+  import: { render: () => <C.import />, title: () => 'Import from QuickBooks' },
 };
+
+/** A form window's title before its form loads (the form then names itself). */
+function formTitle(slug: string): string {
+  return slug === 'check' ? 'Write Checks' : (FORM_LABELS[slug] ?? 'Form');
+}
 
 export function windowTitle(desc: WindowDesc, titles: Record<string, string>): string {
   return titles[desc.key] ?? WINDOW_KINDS[desc.kind].title(desc);
+}
+
+/**
+ * The order windows are fetched in when the app is idle: what a bookkeeper
+ * opens most first (the forms, the registers, the centres and reports), then
+ * the rest in the order above (the admin screens last).
+ */
+const PREFETCH_FIRST: Array<keyof typeof W> = ['check', 'form', 'register', 'center', 'reportCenter', 'report', 'accounts', 'txn', 'banking'];
+const PREFETCH_ORDER = [...PREFETCH_FIRST, ...(Object.keys(W) as Array<keyof typeof W>).filter((k) => !PREFETCH_FIRST.includes(k))];
+
+let prefetchStarted = false;
+
+/**
+ * Fetch every window's code, one at a time, in idle moments after the first
+ * screen is up. Skipped when the browser asks to save data; then windows load
+ * when they open, as before.
+ */
+export function prefetchWindows(): void {
+  if (prefetchStarted) return;
+  prefetchStarted = true;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (conn?.saveData) return;
+  const idle: (cb: () => void) => void =
+    typeof window.requestIdleCallback === 'function' ? (cb) => window.requestIdleCallback(cb, { timeout: 4000 }) : (cb) => setTimeout(cb, 200);
+  const queue = [...PREFETCH_ORDER];
+  const next = () => {
+    const k = queue.shift();
+    if (!k) return;
+    // A failure here is fine: the window loads (and reports any error) when it opens.
+    void W[k]
+      .preload()
+      .catch(() => undefined)
+      .then(() => idle(next));
+  };
+  idle(next);
 }

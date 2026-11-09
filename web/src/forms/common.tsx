@@ -17,6 +17,7 @@ import { formatMoney } from '~/lib/money';
 import type { CommandId } from '~/keyboard/commands';
 import { useComboHint } from '~/keyboard/KeyboardProvider';
 import classes from './forms.module.css';
+import { withStableHandlers } from '~/lib/stableHandlers';
 
 /**
  * Blur the focused field so it commits what was typed (an amount field
@@ -195,7 +196,7 @@ export function ToolDivider() {
   return <span className={classes.toolDivider} aria-hidden />;
 }
 
-export function ConflictModal({
+export const ConflictModal = withStableHandlers(function ConflictModal({
   opened,
   what,
   onReload,
@@ -231,7 +232,7 @@ export function ConflictModal({
       </Stack>
     </Modal>
   );
-}
+});
 
 export function RemoteChangeBanner({ onReload, what = 'transaction' }: { onReload(): void; what?: string }) {
   return (
@@ -247,7 +248,7 @@ export function RemoteChangeBanner({ onReload, what = 'transaction' }: { onReloa
 }
 
 /** QBD's Transaction Journal (Ctrl+Y): the debits and credits this form makes. */
-export function PostingsModal({ txn, onClose }: { txn: Txn | null; onClose(): void }) {
+export const PostingsModal = withStableHandlers(function PostingsModal({ txn, onClose }: { txn: Txn | null; onClose(): void }) {
   const api = useApi();
   const co = useCompanyId();
   const accounts = useAccountIndex();
@@ -293,10 +294,10 @@ export function PostingsModal({ txn, onClose }: { txn: Txn | null; onClose(): vo
       )}
     </Modal>
   );
-}
+});
 
 /** Ctrl+H: who changed this transaction, and when. */
-export function HistoryModal({ txnId, onClose }: { txnId: string | null; onClose(): void }) {
+export const HistoryModal = withStableHandlers(function HistoryModal({ txnId, onClose }: { txnId: string | null; onClose(): void }) {
   const api = useApi();
   const co = useCompanyId();
   const history = useQuery({ queryKey: qk.history(co, txnId ?? ''), queryFn: () => api.history(co, txnId!), enabled: !!txnId });
@@ -321,7 +322,7 @@ export function HistoryModal({ txnId, onClose }: { txnId: string | null; onClose
       )}
     </Modal>
   );
-}
+});
 
 /** "credit card charge" → "Credit Card Charge": a form's noun as its toolbar title. */
 export function titleCase(s: string): string {

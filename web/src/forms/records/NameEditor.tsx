@@ -19,10 +19,10 @@ import { paths } from '~/windows/paths';
 import { noErrors, type FormErrors } from '../model';
 import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
+import { ENTITY_KIND_LABEL } from '~/windows/titles';
 import { AddressFields, tidyAddress } from './AddressFields';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
 
-export const ENTITY_KIND_LABEL: Record<EntityKind, string> = { Customer: 'Customer', Vendor: 'Vendor', Employee: 'Employee', OtherName: 'Other Name' };
 
 const KINDS: readonly EntityKind[] = ['Customer', 'Vendor', 'Employee', 'OtherName'];
 const isKind = (k: string | undefined): k is EntityKind => !!k && (KINDS as readonly string[]).includes(k);
