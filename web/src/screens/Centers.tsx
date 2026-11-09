@@ -4,11 +4,11 @@
 // transactions on the right. On a phone: the list, then the detail as its own
 // screen with a back arrow.
 
-import { ActionIcon, Alert, Anchor, Badge, Button, Card, Checkbox, Group, Menu, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Badge, Button, Checkbox, Group, Menu, SegmentedControl, Select, Skeleton, Table, Text, TextInput, Title, Tooltip } from '@mantine/core';
 import { IconChevronDown, IconPaperclip, IconPencil, IconPlus, IconSearch } from '@tabler/icons-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { describeError } from '~/api/errors';
-import { useEntities, useNameBalanceMap, useTxns } from '~/api/hooks';
+import { useEntities, useNameBalanceMap, useTerms, useTxns } from '~/api/hooks';
 import type { Entity, EntityKind, NameBalance, TxnType } from '~/api/types';
 import { KeyList } from '~/components/KeyList';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
@@ -213,135 +213,175 @@ export function Center({ which }: { which: 'customers' | 'vendors' | 'employees'
   );
 }
 
-function NameDetail({ entity, balance, cfg, onEdit, onAddJob, phone }: { entity: Entity; balance: Balances; cfg: CenterConfig; onEdit(): void; onAddJob?(): void; phone: boolean }) {
-  const open = useOpenWindow();
-  const txns = useTxns({ entity_id: entity.id, include_jobs: true, descending: true, limit: 200 });
-  const addr = entity.bill_address;
-  const address = [...(addr.lines ?? []), [addr.city, addr.state, addr.postal_code].filter(Boolean).join(' ')].filter(Boolean);
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Stack gap="sm" p={phone ? 'sm' : 0}>
-      <Group justify="space-between" wrap={phone ? 'wrap' : 'nowrap'} align="flex-start" gap="xs">
-        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <div style={{ minWidth: 0 }}>
-            <Title order={4}>{entity.full_name}</Title>
-            {entity.company_name && <Text c="dimmed">{entity.company_name}</Text>}
-          </div>
-          {!entity.is_active && <Badge color="gray">Inactive</Badge>}
-          {entity.job_status && entity.job_status !== 'None' && <Badge variant="light">{entity.job_status}</Badge>}
-        </Group>
-        <Group gap="xs" wrap="nowrap">
-          <Button size="xs" variant="default" leftSection={<IconPencil size={14} />} onClick={onEdit}>
-            Edit
-          </Button>
-          {onAddJob && !entity.parent_id && (
-            <Button size="xs" variant="default" onClick={onAddJob}>
-              Add job
-            </Button>
-          )}
-          <ActionIcon variant="default" size="input-xs" aria-label="Attachments" title="Attachments (documents, photos)" onClick={() => open(paths.attachments({ kind: 'entity', id: entity.id }))}>
-            <IconPaperclip size={14} />
-          </ActionIcon>
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <Button size="xs" rightSection={<IconChevronDown size={14} />}>
-                New transaction
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {cfg.newTxns.map((t) => (
-                <Menu.Item key={t.label} onClick={() => open(typeof t.path === 'function' ? t.path(entity) : t.path)}>
-                  {t.label}
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-      </Group>
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-        <Card withBorder padding="xs">
-          <Text size="xs" c="dimmed">
-            Contact
-          </Text>
-          <Text size="sm">{entity.contact ?? ([entity.first_name, entity.last_name].filter(Boolean).join(' ') || '—')}</Text>
-          {entity.phone && <Text size="sm">{entity.phone}</Text>}
-          {entity.email && (
-            <Anchor size="sm" href={`mailto:${entity.email}`}>
-              {entity.email}
-            </Anchor>
-          )}
-        </Card>
-        <Card withBorder padding="xs">
-          <Text size="xs" c="dimmed">
-            Bill to
-          </Text>
-          {address.length ? address.map((l) => <Text key={l} size="sm">{l}</Text>) : <Text size="sm">—</Text>}
-        </Card>
-        {cfg.balance && (
-          <Card withBorder padding="xs" data-testid="name-balance">
-            <Text size="xs" c="dimmed">
-              Balance
-            </Text>
-            <Text size="xl" fw={700} className={classes.num}>
-              {formatMoney(balance.own, { symbol: true })}
-            </Text>
-            {balance.total !== balance.own && (
-              <Text size="sm" c="dimmed" className={classes.num}>
-                {formatMoney(balance.total, { symbol: true })} with jobs
-              </Text>
-            )}
-          </Card>
-        )}
-      </SimpleGrid>
-      <Text fw={600}>Transactions</Text>
-      {txns.isLoading ? (
-        <Skeleton h={200} />
-      ) : txns.error ? (
-        <Alert color="red">{describeError(txns.error)}</Alert>
-      ) : (txns.data ?? []).length === 0 ? (
-        <Text c="dimmed" size="sm">
-          No transactions yet.
-        </Text>
-      ) : (
-        <Table.ScrollContainer minWidth={phone ? 0 : 520}>
-          <Table highlightOnHover striped fz="sm" verticalSpacing={4}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Type</Table.Th>
-                <Table.Th>Num</Table.Th>
-                <Table.Th>Date</Table.Th>
-                {!phone && <Table.Th>Account</Table.Th>}
-                <Table.Th ta="right">Amount</Table.Th>
-                {cfg.openTypes.length > 0 && <Table.Th ta="right">Open</Table.Th>}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {(txns.data ?? []).map((t) => (
-                <Table.Tr key={t.id} className={classes.clickable} onClick={() => open(paths.txn(t.id))}>
-                  <Table.Td>{TXN_LABEL[t.txn_type]}</Table.Td>
-                  <Table.Td>{t.number}</Table.Td>
-                  <Table.Td>{formatDateShort(t.date)}</Table.Td>
-                  {!phone && (
-                    <Table.Td>
-                      <Text size="sm" truncate maw={220}>
-                        {t.account_name}
-                      </Text>
-                    </Table.Td>
-                  )}
-                  <Table.Td ta="right" className={classes.num}>
-                    {formatMoney(t.amount)}
-                  </Table.Td>
-                  {cfg.openTypes.length > 0 && (
-                    <Table.Td ta="right" className={classes.num}>
-                      {cfg.openTypes.includes(t.txn_type) && t.open_balance ? formatMoney(t.open_balance) : ''}
-                    </Table.Td>
-                  )}
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      )}
-    </Stack>
+    <>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </>
   );
 }
 
+/** Which transactions the detail lists (QuickBooks' "Show" box over a center's transactions). */
+type Show = 'all' | 'open';
+
+function NameDetail({ entity, balance, cfg, onEdit, onAddJob, phone }: { entity: Entity; balance: Balances; cfg: CenterConfig; onEdit(): void; onAddJob?(): void; phone: boolean }) {
+  const open = useOpenWindow();
+  const { data: terms = [] } = useTerms();
+  const txns = useTxns({ entity_id: entity.id, include_jobs: true, descending: true, limit: 200 });
+  const [show, setShow] = useState<Show>('all');
+  const [type, setType] = useState<string | null>(null);
+  const addr = entity.bill_address;
+  const address = [...(addr.lines ?? []), [addr.city, addr.state, addr.postal_code].filter(Boolean).join(' ')].filter(Boolean);
+  const contact = entity.contact ?? ([entity.first_name, entity.last_name].filter(Boolean).join(' ') || null);
+  const term = terms.find((t) => t.id === entity.terms_id);
+  const all = txns.data ?? [];
+  const types = [...new Set(all.map((t) => t.txn_type))];
+  const shown = all.filter((t) => (show === 'all' || (t.open_balance ?? 0) !== 0) && (!type || t.txn_type === type));
+  const initials = entity.name
+    .split(/[\s,:]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+  return (
+    <div className={classes.nameDetail} data-phone={phone || undefined}>
+      <section className={classes.infoPanel}>
+        <div className={classes.infoHead}>
+          <span className={classes.avatar} aria-hidden>
+            {initials}
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Group gap={8} wrap="nowrap">
+              <Title order={3} className={classes.infoName}>
+                {entity.full_name}
+              </Title>
+              {!entity.is_active && <Badge color="gray">Inactive</Badge>}
+              {entity.job_status && entity.job_status !== 'None' && <Badge variant="light">{entity.job_status}</Badge>}
+            </Group>
+            {entity.company_name && entity.company_name !== entity.name && <Text c="dimmed">{entity.company_name}</Text>}
+          </div>
+          <Group gap="xs" wrap="nowrap">
+            <Button size="xs" variant="default" leftSection={<IconPencil size={14} />} onClick={onEdit}>
+              Edit
+            </Button>
+            {onAddJob && !entity.parent_id && (
+              <Button size="xs" variant="default" leftSection={<IconPlus size={14} />} onClick={onAddJob}>
+                Add job
+              </Button>
+            )}
+            <Tooltip label="Attachments (documents, photos)">
+              <ActionIcon variant="default" size="input-xs" aria-label="Attachments" onClick={() => open(paths.attachments({ kind: 'entity', id: entity.id }))}>
+                <IconPaperclip size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <Button size="xs" rightSection={<IconChevronDown size={14} />}>
+                  New transaction
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {cfg.newTxns.map((t) => (
+                  <Menu.Item key={t.label} onClick={() => open(typeof t.path === 'function' ? t.path(entity) : t.path)}>
+                    {t.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </div>
+        <div className={classes.infoBody}>
+          <dl className={classes.facts}>
+            <Field label="Contact">{contact ?? '—'}</Field>
+            <Field label="Phone">{entity.phone ?? '—'}</Field>
+            <Field label="Email">{entity.email ? <Anchor href={`mailto:${entity.email}`}>{entity.email}</Anchor> : '—'}</Field>
+            {cfg.kind !== 'Employee' && <Field label="Terms">{term?.name ?? '—'}</Field>}
+            {entity.account_number && <Field label="Account no.">{entity.account_number}</Field>}
+          </dl>
+          <dl className={classes.facts}>
+            <Field label={cfg.kind === 'Vendor' ? 'Address' : 'Bill to'}>{address.length ? address.map((l) => <div key={l}>{l}</div>) : '—'}</Field>
+          </dl>
+          {cfg.balance && (
+            <div className={classes.balanceBlock} data-testid="name-balance">
+              <span className={classes.balanceLabel}>{cfg.balance === 'receivable' ? 'Open balance' : 'You owe'}</span>
+              <span className={classes.balanceValue}>{formatMoney(balance.own, { symbol: true })}</span>
+              {balance.total !== balance.own && <span className={classes.balanceNote}>{formatMoney(balance.total, { symbol: true })} with jobs</span>}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className={classes.txnPanel}>
+        <div className={classes.txnHead}>
+          <h3 className={classes.txnTitle}>Transactions</h3>
+          <Group gap="xs" wrap="nowrap">
+            {cfg.openTypes.length > 0 && (
+              <SegmentedControl
+                size="xs"
+                value={show}
+                onChange={(v) => setShow(v as Show)}
+                data={[
+                  { value: 'all', label: 'All' },
+                  { value: 'open', label: 'Open' },
+                ]}
+                aria-label="Show"
+              />
+            )}
+            <Select size="xs" w={170} placeholder="All types" clearable value={type} onChange={setType} data={types.map((t) => ({ value: t, label: TXN_LABEL[t] }))} aria-label="Transaction type" />
+          </Group>
+        </div>
+        {txns.isLoading ? (
+          <Skeleton h={200} m="sm" />
+        ) : txns.error ? (
+          <Alert color="red" m="sm">
+            {describeError(txns.error)}
+          </Alert>
+        ) : shown.length === 0 ? (
+          <Text c="dimmed" size="sm" p="md">
+            {all.length === 0 ? 'No transactions yet.' : 'None match.'}
+          </Text>
+        ) : (
+          <div className={classes.txnScroll}>
+            <Table highlightOnHover fz="sm" verticalSpacing={5} stickyHeader miw={phone ? 0 : 520}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Type</Table.Th>
+                  <Table.Th>Num</Table.Th>
+                  <Table.Th>Date</Table.Th>
+                  {!phone && <Table.Th>Account</Table.Th>}
+                  <Table.Th ta="right">Amount</Table.Th>
+                  {cfg.openTypes.length > 0 && <Table.Th ta="right">Open</Table.Th>}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((t) => (
+                  <Table.Tr key={t.id} className={classes.clickable} onClick={() => open(paths.txn(t.id))}>
+                    <Table.Td>{TXN_LABEL[t.txn_type]}</Table.Td>
+                    <Table.Td>{t.number}</Table.Td>
+                    <Table.Td>{formatDateShort(t.date)}</Table.Td>
+                    {!phone && (
+                      <Table.Td>
+                        <Text size="sm" truncate maw={220}>
+                          {t.account_name}
+                        </Text>
+                      </Table.Td>
+                    )}
+                    <Table.Td ta="right" className={classes.num}>
+                      {formatMoney(t.amount)}
+                    </Table.Td>
+                    {cfg.openTypes.length > 0 && (
+                      <Table.Td ta="right" className={classes.num}>
+                        {cfg.openTypes.includes(t.txn_type) && t.open_balance ? formatMoney(t.open_balance) : ''}
+                      </Table.Td>
+                    )}
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
