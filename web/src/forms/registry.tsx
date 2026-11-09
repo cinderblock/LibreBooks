@@ -3,7 +3,8 @@
 // form by the transaction's type. Forms not built yet have no entry and fall
 // back to the placeholder (new) or the read-only view (saved).
 
-import type { ReactNode } from 'react';
+import { Loader } from '@mantine/core';
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { Txn, TxnType } from '~/api/types';
 import { PURCHASE_FORM_SLUG, PurchaseForm } from './PurchaseForm';
 import type { PurchaseType } from './purchaseDraft';
@@ -14,6 +15,15 @@ import { PayBills } from './PayBills';
 import { DepositForm } from './DepositForm';
 import { TransferForm } from './TransferForm';
 import { JournalForm } from './JournalForm';
+
+// Payroll's forms load when first opened (most companies never pay anyone here).
+const PaycheckForm = lazy(() => import('./PaycheckForm').then((m) => ({ default: m.PaycheckForm })));
+const PayRun = lazy(() => import('./PayRun').then((m) => ({ default: m.PayRun })));
+const LiabilityCheckForm = lazy(() => import('./LiabilityCheckForm').then((m) => ({ default: m.LiabilityCheckForm })));
+const PayLiabilities = lazy(() => import('./PayLiabilities').then((m) => ({ default: m.PayLiabilities })));
+const PayrollImport = lazy(() => import('./PayrollImport').then((m) => ({ default: m.PayrollImport })));
+
+const later = (node: ReactNode) => <Suspense fallback={<Loader m="xl" />}>{node}</Suspense>;
 
 export interface FormDef {
   label: string;
@@ -61,6 +71,12 @@ export const FORMS: Record<string, FormDef> = {
   deposit: { label: 'Make Deposits', types: ['Deposit'], render: (saved, initial) => <DepositForm saved={saved} initial={initial} /> },
   transfer: { label: 'Transfer Funds', types: ['Transfer'], render: (saved, initial) => <TransferForm saved={saved} initial={initial} /> },
   journal: { label: 'Make General Journal Entries', types: ['JournalEntry'], render: (saved, initial) => <JournalForm saved={saved} initial={initial} /> },
+  // Payroll (plans/payroll.md). A saved paycheck opens in the paycheck form; Pay Employees is the batch run.
+  paycheck: { label: 'Paycheck', types: ['Paycheck'], render: (saved, initial) => later(<PaycheckForm saved={saved} initial={initial} />) },
+  'pay-employees': { label: 'Pay Employees', types: [], render: (saved, initial) => later(saved || initial ? <PaycheckForm saved={saved} initial={initial} /> : <PayRun />) },
+  'liability-check': { label: 'Liability Check', types: ['LiabilityCheck'], render: (saved, initial) => later(<LiabilityCheckForm saved={saved} initial={initial} />) },
+  'pay-liabilities': { label: 'Pay Payroll Liabilities', types: [], render: (saved, initial) => later(saved || initial ? <LiabilityCheckForm saved={saved} initial={initial} /> : <PayLiabilities />) },
+  'payroll-import': { label: 'Import Pay Runs', types: [], render: () => later(<PayrollImport />) },
 };
 
 /** The slug whose form edits a transaction of this type, if one exists. */

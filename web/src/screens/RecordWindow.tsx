@@ -6,6 +6,7 @@ import { Alert } from '@mantine/core';
 import { AccountEditor } from '~/forms/records/AccountEditor';
 import { ItemEditor } from '~/forms/records/ItemEditor';
 import { NameEditor } from '~/forms/records/NameEditor';
+import { PayrollItemEditor } from '~/forms/records/PayrollItemEditor';
 import { ClassEditor, PaymentMethodEditor, SalesTaxCodeEditor, TermsEditor } from '~/forms/records/SmallListEditors';
 import { RecordLoader } from '~/forms/useRecordForm';
 import { useWindow } from '~/windows/WindowsProvider';
@@ -30,6 +31,8 @@ export function RecordWindow() {
       return <RecordLoader list="payment-methods" recordId={id} render={(saved) => <PaymentMethodEditor saved={saved} params={params} />} />;
     case 'sales-tax-codes':
       return <RecordLoader list="sales-tax-codes" recordId={id} render={(saved) => <SalesTaxCodeEditor saved={saved} params={params} />} />;
+    case 'payroll-items':
+      return <RecordLoader list="payroll-items" recordId={id} render={(saved) => <PayrollItemEditor saved={saved} params={params} />} />;
     default:
       return <Alert m="md">There's no editor for the "{list}" list yet.</Alert>;
   }

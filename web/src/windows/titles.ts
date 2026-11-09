@@ -12,6 +12,7 @@ export const LIST_TITLES: Record<string, string> = {
   'payment-methods': 'Payment Method List',
   'sales-tax-codes': 'Sales Tax Code List',
   'other-names': 'Other Names List',
+  'payroll-items': 'Payroll Item List',
 };
 
 export const ENTITY_KIND_LABEL: Record<EntityKind, string> = { Customer: 'Customer', Vendor: 'Vendor', Employee: 'Employee', OtherName: 'Other Name' };
@@ -24,6 +25,7 @@ const NOUN: Record<string, string> = {
   terms: 'Terms',
   'payment-methods': 'Payment Method',
   'sales-tax-codes': 'Sales Tax Code',
+  'payroll-items': 'Payroll Item',
 };
 
 /** A record editor window's title until the editor sets a better one (the record's name). */

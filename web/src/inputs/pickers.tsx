@@ -3,8 +3,9 @@
 // grid row costs one array, not one per row.
 
 import { useMemo } from 'react';
-import { useAccounts, useBalanceMap, useClasses, useEntities, useItems } from '~/api/hooks';
-import type { Account, AccountType, Entity, EntityKind, Item } from '~/api/types';
+import { useAccounts, useBalanceMap, useClasses, useEntities, useItems, usePayrollItems } from '~/api/hooks';
+import type { Account, AccountType, Entity, EntityKind, Item, PayrollItem } from '~/api/types';
+import { payrollTypeLabel } from '~/lib/payroll';
 import { ACCOUNT_TYPE_LABEL, isBalanceSheet, naturalBalance } from '~/lib/accountTypes';
 import { formatMoney } from '~/lib/money';
 import { ITEM_TYPE_LABEL } from '~/lib/txnTypes';
@@ -112,4 +113,25 @@ export function ClassQuickFill(props: PickerProps) {
     [classes],
   );
   return <QuickFill {...props} options={options} />;
+}
+
+export function payrollItemOptions(items: readonly PayrollItem[], filter?: (i: PayrollItem) => boolean): QuickFillOption[] {
+  return items
+    .filter((i) => !filter || filter(i))
+    .map((i) => ({
+      id: i.id,
+      fullName: i.name,
+      name: i.name,
+      depth: 0,
+      inactive: !i.is_active,
+      columns: [payrollTypeLabel(i), i.default_rate ? `${i.default_rate}${i.rate_is_percent ? '%' : ''}` : ''],
+    }));
+}
+
+/** A payroll item; `filter` narrows it to one grid's kinds (earnings, taxes…). */
+export function PayrollItemQuickFill({ filter, filterKey, ...props }: Omit<PickerProps, 'allowAddNew'> & { filter?: (i: PayrollItem) => boolean; filterKey?: string }) {
+  const { data: items = [] } = usePayrollItems();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const options = useMemo(() => payrollItemOptions(items, filter), [items, filterKey]);
+  return <QuickFill {...props} options={options} columnHeaders={['Type', 'Rate']} />;
 }
