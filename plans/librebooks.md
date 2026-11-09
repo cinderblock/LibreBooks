@@ -31,7 +31,7 @@ QBD operations are not disturbed.
 - Sibling projects whose conventions this follows:
   - `open-task` (Rust + minisign self-updater `ot-update`, tag-driven release
     workflow, `plans/`, `ISSUES.md`, CRLF `rustfmt.toml`).
-  - `time-tracker` (Bun + React + Mantine + SimpleWebAuthn; passkey-only auth
+  - `LibreHours`, formerly `time-tracker` (Bun + React + Mantine + SimpleWebAuthn; passkey-only auth
     with one-time enrolment links; talks to QBD through the QB Bridge and the
     QuickBooks Web Connector).
   - `amazon-transaction-downloader` (scrapes Amazon's transaction history to match
@@ -102,7 +102,7 @@ user):
    the QuickBooks Web Connector (free, ships with QBD) speaks qbXML over SOAP.
    Both feed one normaliser, so anyone (not just users of the bridge) can import
    from QBD. Native `.QBW` reading is a research track (see Phase 9).
-7. **Frontend**: React 19 + Vite SPA, Mantine (as in time-tracker), React Router
+7. **Frontend**: React 19 + Vite SPA, Mantine (as in LibreHours), React Router
    in data mode, TanStack Query for server state. Served by the Rust server from
    assets embedded in the binary. No SSR (the desktop app and the thin client load
    the same SPA).
@@ -157,6 +157,19 @@ user):
     the engine needs a yearly-update story and must say which tables it used.
     Not "calculation instead of import": a company on a payroll service still
     needs import.
+16. **Time tracking is LibreHours, a separate product** (user, 2026-11-09).
+    The former `time-tracker` was renamed LibreHours
+    (`github.com/cinderblock/LibreHours`). LibreBooks and LibreHours are each
+    usable alone, together, or LibreHours with QBD. It is not merged, vendored
+    or submoduled in: the stacks differ (Bun/TypeScript vs Rust), and keeping
+    them apart keeps every employee's phone off the process and attack surface
+    that holds the ledger. The proposed integration (not yet written up or
+    approved) has LibreBooks pull queued time from LibreHours, using a scoped
+    credential, so the books need no inbound reachability from the internet.
+    LibreHours' `AccountingBackend` seam (`src/accounting/types.ts`) is where
+    its side plugs in. **No QuickBooks Time / Workforce support**: those are
+    QuickBooks Online-side products, and the user judged supporting them
+    excessive.
 
 ## Architecture
 

@@ -64,6 +64,12 @@ keyboard-first data entry, with no subscription. MIT licensed.
   paychecks accrued, one check per agency, and a payroll provider's CSV (Gusto,
   ADP and the like) imports through a column-mapping step. Taxes are entered,
   not calculated, for now; a calculation engine comes later.
+- **Time tracking lives next door.**
+  [LibreHours](https://github.com/cinderblock/LibreHours) is its own product:
+  phone-first time tracking for the people who do the work, which sends their
+  hours to QuickBooks Desktop today. Each works alone or alongside the other,
+  and a direct LibreHours ↔ LibreBooks connection is planned, with LibreBooks
+  fetching the time so the books needn't be reachable from the internet.
 - **Feeds.** Bank and card transactions from OFX/QFX/QBO/CSV downloads,
   SimpleFIN, OFX Direct Connect and others, with matching rules; Amazon orders.
 - **Built-in backups**: scheduled, verified, compressed, optionally encrypted,
