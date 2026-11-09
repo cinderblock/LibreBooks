@@ -901,7 +901,7 @@ test("a statement charge is entered in the customer's A/R register, and opens fr
   await expect(entry.getByRole('combobox', { name: 'Item' })).toHaveValue('');
   // QuickZoom: the row opens the charge in its form.
   await rows.filter({ hasText: 'Design consult' }).dblclick();
-  await expect(page.getByRole('tab', { name: /Statement Charge/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Statement Charge', exact: true })).toBeVisible();
   const form = page.getByTestId('form-statement-charge');
   await expect(form.getByRole('textbox', { name: 'Qty, line 1' })).toHaveValue('2');
   await expect(form.getByRole('textbox', { name: 'Due date' })).not.toHaveValue('');
