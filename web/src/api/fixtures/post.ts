@@ -8,7 +8,8 @@
 import { ACCOUNT_TYPE_LABEL } from '~/lib/accountTypes';
 import { percentOf } from '~/lib/money';
 import type { AccountRole } from '../generated/AccountRole';
-import type { Account, AccountType, Entity, Item, Posting, PostingError, Txn, TxnLine } from '../types';
+import type { Account, AccountType, Entity, Item, PayrollItem, Posting, PostingError, Txn, TxnLine } from '../types';
+import { payrollEffect } from '~/lib/payroll';
 
 export interface PostingBooks {
   account(id: string): Account | undefined;
@@ -17,6 +18,8 @@ export interface PostingBooks {
   entity(id: string): Entity | undefined;
   /** Open amount of an invoice/bill a payment applies to (fixture: always the target exists). */
   txnExists(id: string): boolean;
+  /** A payroll item, for paychecks' and liability checks' payroll lines. */
+  payrollItem(id: string): PayrollItem | undefined;
 }
 
 export interface Posted {
@@ -131,16 +134,54 @@ function postInner(txn: Txn, books: PostingBooks): Posted {
   let salesTax = 0;
   switch (txn.txn_type) {
     case 'Check':
-    case 'Paycheck':
-    case 'LiabilityCheck':
     case 'CreditCardCharge': {
       const bank = accountOf(
         txn.account_id,
         txn.txn_type === 'CreditCardCharge' ? ['CreditCard'] : ['Bank', 'OtherCurrentAsset', 'CreditCard'],
       );
-      if (txn.txn_type === 'Paycheck') needEntity('Employee');
       total = purchaseLines(1);
       header(bank, -total);
+      break;
+    }
+    case 'Paycheck':
+    case 'LiabilityCheck': {
+      // lb-core's `paycheck` / `liability_check` (plans/payroll.md).
+      needEntity(txn.txn_type === 'Paycheck' ? 'Employee' : 'Vendor');
+      const bank = accountOf(txn.account_id, ['Bank', 'OtherCurrentAsset', 'CreditCard']);
+      const payrollAccount = (preferred: string | null | undefined, r: AccountRole) => (preferred ? accountOf(preferred) : role(r));
+      const named = (line: TxnLine, account: Account, amount: number) => linePosting({ ...line, entity_id: line.entity_id ?? txn.entity_id }, account, amount);
+      let net = 0;
+      for (const line of txn.lines) {
+        if (line.kind === 'Text') continue;
+        if (line.kind !== 'Payroll') {
+          // Expense and item lines: as on a check.
+          const one = { ...txn, lines: [line] };
+          const sub = postInner({ ...one, txn_type: 'Check' }, books);
+          out.push(...sub.postings.filter((p) => p.line_id));
+          net += sub.total;
+          continue;
+        }
+        if (!line.payroll_item_id) fail({ code: 'MissingPayrollItem' });
+        const item = books.payrollItem(line.payroll_item_id) ?? fail({ code: 'UnknownPayrollItem', detail: line.payroll_item_id });
+        const effect = payrollEffect(item);
+        if (txn.txn_type === 'LiabilityCheck') {
+          if (effect === 'Earning') fail({ code: 'NotALiability', detail: item.name });
+          named(line, payrollAccount(line.account_id ?? item.liability_account_id, 'PayrollLiabilities'), line.amount);
+          net += line.amount;
+        } else if (effect === 'Earning') {
+          named(line, payrollAccount(line.account_id ?? item.expense_account_id, 'PayrollExpenses'), line.amount);
+          net += line.amount;
+        } else if (effect === 'Withholding') {
+          named(line, payrollAccount(line.account_id ?? item.liability_account_id, 'PayrollLiabilities'), -line.amount);
+          net -= line.amount;
+        } else {
+          named(line, payrollAccount(line.account_id ?? item.expense_account_id, 'PayrollExpenses'), line.amount);
+          named(line, payrollAccount(item.liability_account_id, 'PayrollLiabilities'), -line.amount);
+        }
+      }
+      if (txn.txn_type === 'Paycheck' && net < 0 && !txn.is_void) fail({ code: 'NegativeNetPay', detail: net });
+      header(bank, -net);
+      total = net;
       break;
     }
     case 'CreditCardCredit': {

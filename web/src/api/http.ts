@@ -80,6 +80,8 @@ import type {
   ListName,
   ListQuery,
   ListRecords,
+  LiabilityBalance,
+  YtdAmount,
   OpeningFor,
   LoginFinish,
   LoginStart,
@@ -332,6 +334,21 @@ export class HttpApiClient implements ApiClient {
   }
   undeposited(co: CompanyId) {
     return this.request<TxnSummary[]>('GET', this.co(co, '/undeposited'));
+  }
+
+  lastPaychecks(co: CompanyId) {
+    return this.request<Txn[]>('GET', this.co(co, '/payroll/last-paychecks'));
+  }
+  payrollLiabilities(co: CompanyId, range: Partial<DateRange>) {
+    return this.request<LiabilityBalance[]>('GET', this.co(co, '/payroll/liabilities'), { query: rangeParams(range) });
+  }
+  payrollYtd(co: CompanyId, employeeId: string, asOf: string, exclude?: string | null) {
+    const p = new URLSearchParams({ employee_id: employeeId, as_of: asOf });
+    if (exclude) p.set('exclude', exclude);
+    return this.request<YtdAmount[]>('GET', this.co(co, '/payroll/ytd'), { query: p });
+  }
+  savePayRun(co: CompanyId, paychecks: Txn[]) {
+    return this.request<SaveOutcome[]>('POST', this.co(co, '/payroll/pay-run'), { body: paychecks });
   }
 
   reportCatalog(co: CompanyId) {

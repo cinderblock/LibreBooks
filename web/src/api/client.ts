@@ -4,6 +4,8 @@
 
 import type {
   AccountBalance,
+  LiabilityBalance,
+  YtdAmount,
   AttachmentMeta,
   AttachmentQuery,
   AttachmentRecord,
@@ -206,6 +208,15 @@ export interface ApiClient {
   fulfilment(co: CompanyId, txnId: string): Promise<Fulfilment>;
   /** Payments waiting in Undeposited Funds (Make Deposits). */
   undeposited(co: CompanyId): Promise<TxnSummary[]>;
+
+  /** `GET /payroll/last-paychecks`: each employee's most recent paycheck (a new one starts from it). */
+  lastPaychecks(co: CompanyId): Promise<Txn[]>;
+  /** `GET /payroll/liabilities`: what each liability payroll item accrued, was paid and still owes for a period. */
+  payrollLiabilities(co: CompanyId, range: Partial<DateRange>): Promise<LiabilityBalance[]>;
+  /** `GET /payroll/ytd`: an employee's year-to-date amount per payroll item, leaving out `exclude`. */
+  payrollYtd(co: CompanyId, employeeId: string, asOf: string, exclude?: string | null): Promise<YtdAmount[]>;
+  /** `POST /payroll/pay-run`: new paychecks saved in one write, all or none. */
+  savePayRun(co: CompanyId, paychecks: Txn[]): Promise<SaveOutcome[]>;
 
   reportCatalog(co: CompanyId): Promise<CatalogEntry[]>;
   runReport(co: CompanyId, request: ReportRequest): Promise<Report>;

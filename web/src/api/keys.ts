@@ -28,6 +28,11 @@ export const qk = {
   fulfilment: (co: CompanyId, id: string) => ['c', co, 'fulfilment', id] as const,
   nextNumber: (co: CompanyId, type: string, accountId: string | null) => ['c', co, 'next-number', type, accountId] as const,
   undeposited: (co: CompanyId) => ['c', co, 'undeposited'] as const,
+  /** Payroll's derived reads (last paychecks, liabilities, year-to-date): stale on any transaction change. */
+  payrollAll: (co: CompanyId) => ['c', co, 'payroll'] as const,
+  lastPaychecks: (co: CompanyId) => ['c', co, 'payroll', 'last'] as const,
+  payrollLiabilities: (co: CompanyId, range: Partial<DateRange>) => ['c', co, 'payroll', 'liabilities', range] as const,
+  payrollYtd: (co: CompanyId, employeeId: string, asOf: string, exclude: string | null) => ['c', co, 'payroll', 'ytd', employeeId, asOf, exclude] as const,
   reportCatalog: (co: CompanyId) => ['c', co, 'reports'] as const,
   reportsAll: (co: CompanyId) => ['c', co, 'report'] as const,
   report: (co: CompanyId, req: ReportRequest) => ['c', co, 'report', req] as const,
@@ -82,6 +87,7 @@ export function invalidateTxnDerived(qc: QueryClient, co: CompanyId, txnId?: str
   void qc.invalidateQueries({ queryKey: qk.openAll(co) });
   void qc.invalidateQueries({ queryKey: qk.fulfilmentAll(co) });
   void qc.invalidateQueries({ queryKey: qk.undeposited(co) });
+  void qc.invalidateQueries({ queryKey: qk.payrollAll(co) });
   void qc.invalidateQueries({ queryKey: qk.reconcileAll(co) });
   void qc.invalidateQueries({ queryKey: qk.reportsAll(co) });
   void qc.invalidateQueries({ queryKey: ['c', co, 'next-number'] });
@@ -101,6 +107,7 @@ const LIST_OF_KIND: Record<string, ListName> = {
   sales_tax_code: 'sales-tax-codes',
   sales_rep: 'sales-reps',
   type: 'types',
+  payroll_item: 'payroll-items',
 };
 
 /** The change-event `kind` the server emits for a list's records (`account`, `entity`, `payment_method`…). */
