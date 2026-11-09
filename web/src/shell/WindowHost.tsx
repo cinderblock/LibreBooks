@@ -10,12 +10,12 @@
 // just fades. The CSS (shell.module.css) gives each its phone and desktop look.
 
 import { Alert, Button, Stack, Text } from '@mantine/core';
-import { Component, memo, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { Component, memo, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { NotFound } from '~/screens/Placeholder';
 import { prefetchWindows, WINDOW_KINDS } from '~/windows/catalog';
 import { WindowLoading } from '~/windows/lazyWindow';
 import type { WindowDesc } from '~/windows/model';
-import { WindowProvider, useWindowActions, useWindows } from '~/windows/WindowsProvider';
+import { WindowProvider, useNotFound, useWindowActions, useWindowsSelector } from '~/windows/WindowsProvider';
 import classes from './shell.module.css';
 
 class WindowErrorBoundary extends Component<{ children: ReactNode; onClose(): void }, { error: Error | null }> {
@@ -61,15 +61,17 @@ function useEnter(active: string | null, keys: readonly string[]): Enter | undef
 /**
  * One window. Memoised: a window re-renders when it is shown, hidden or its
  * description changes, not every time another window opens, retitles itself or
- * turns dirty.
+ * turns dirty. Showing or hiding it doesn't redraw its contents either (the
+ * element is kept while `desc` is the same): only what reads `useWindow().isActive`.
  */
 const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: WindowDesc; active: boolean; enter: Enter | undefined }) {
   const { close } = useWindowActions();
+  const contents = useMemo(() => WINDOW_KINDS[desc.kind].render(desc), [desc]);
   return (
     <div className={classes.window} hidden={!active} data-window={desc.key} data-enter={(active && enter) || undefined} aria-hidden={!active}>
       <WindowProvider desc={desc} isActive={active}>
         <WindowErrorBoundary onClose={() => close(desc.key, { force: true })}>
-          <Suspense fallback={<WindowLoading />}>{WINDOW_KINDS[desc.kind].render(desc)}</Suspense>
+          <Suspense fallback={<WindowLoading />}>{contents}</Suspense>
         </WindowErrorBoundary>
       </WindowProvider>
     </div>
@@ -77,7 +79,9 @@ const WindowSlot = memo(function WindowSlot({ desc, active, enter }: { desc: Win
 });
 
 export function WindowHost() {
-  const { state, notFound } = useWindows();
+  // Not titles or dirty flags: a window retitling itself doesn't redraw the host.
+  const state = useWindowsSelector((s) => ({ windows: s.windows, active: s.active }));
+  const notFound = useNotFound();
   const enter = useEnter(state.active, state.windows.map((w) => w.key));
   // Once the first screen is up, fetch the other windows' code in idle moments.
   useEffect(() => prefetchWindows(), []);

@@ -3,8 +3,7 @@
 // overlay. Mounted once in the company shell.
 
 import { Button, Group, Modal, Stack, Text, useMantineColorScheme } from '@mantine/core';
-import { spotlight } from '@mantine/spotlight';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AccountQuickFill } from '~/inputs/pickers';
 import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { hasRegister } from '~/lib/accountTypes';
@@ -13,6 +12,7 @@ import { ACCOUNT_TYPES } from '~/lib/accountTypes';
 import type { CommandId } from '~/keyboard/commands';
 import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
+import { palette } from './palette';
 import { ShortcutOverlay } from './ShortcutOverlay';
 
 const REGISTER_TYPES = ACCOUNT_TYPES.filter(hasRegister);
@@ -27,7 +27,7 @@ export function useGlobalCommands(): { run: RunCommand; overlay: boolean; setOve
   const [registerPicker, setRegisterPicker] = useState(false);
 
   const actions: Partial<Record<CommandId, () => void>> = {
-    'palette.open': () => spotlight.open(),
+    'palette.open': () => palette.open(),
     'help.shortcuts': () => setOverlay(true),
     'nav.home': () => open(paths.home()),
     'form.writeChecks': () => open(paths.newCheck()),
@@ -62,7 +62,10 @@ export function useGlobalCommands(): { run: RunCommand; overlay: boolean; setOve
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useShortcut(command, fn);
   }
-  const run: RunCommand = (c) => actions[c]?.();
+  // Stable, so the menu bar and the palette (which hold it) don't redraw when this does.
+  const latest = useRef(actions);
+  latest.current = actions;
+  const run = useCallback<RunCommand>((c) => latest.current[c]?.(), []);
   return { run, overlay, setOverlay, registerPicker, setRegisterPicker };
 }
 

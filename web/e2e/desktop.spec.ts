@@ -310,6 +310,16 @@ test('windows stay open as tabs and Ctrl+F6 cycles them, keeping unsaved edits',
   await page.keyboard.press('Control+F6'); // Write Checks
   await expect(memo).toBeVisible();
   await expect(memo).toHaveValue('half-written');
+  // The tab, the browser's title and the Window menu follow the windows.
+  await expect(page.getByRole('tab', { name: /Write Checks/ }).locator('..').getByLabel('Unsaved changes')).toHaveCount(1);
+  await expect(page).toHaveTitle(/^Write Checks · /);
+  await page.getByRole('menubar').getByText('Window', { exact: true }).click();
+  const list = page.getByRole('menu');
+  await expect(list.getByRole('menuitem', { name: /Write Checks •/ })).toBeVisible();
+  await expect(list.getByRole('menuitem', { name: /Chart of Accounts/ })).toBeVisible();
+  await list.getByRole('menuitem', { name: /Chart of Accounts/ }).click();
+  await expect(page.getByTestId('chart-of-accounts')).toBeVisible();
+  await expect(page).toHaveTitle(/^Chart of Accounts · /);
 });
 
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {

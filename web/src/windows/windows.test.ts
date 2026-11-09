@@ -77,5 +77,15 @@ describe('open window list', () => {
     expect(windowsReducer(s, { type: 'activate', key: 'home' })).toBe(s);
     expect(windowsReducer(s, { type: 'dirty', key: 'home', dirty: false })).toBe(s);
     expect(windowsReducer(s, { type: 'cycle', delta: 1 })).toBe(s);
+    // The URL catching up with the window that's already active.
+    expect(windowsReducer(s, open('/home'))).toBe(s);
+  });
+  test('reopening at the same path keeps the window list (only the active window changes)', () => {
+    const s = run(open('/home'), open('/accounts'));
+    const back = windowsReducer(s, open('/home'));
+    expect(back.windows).toBe(s.windows);
+    expect(back.windows[0]).toBe(s.windows[0]);
+    expect(back.active).toBe('home');
+    expect(back.mru).toEqual(['home', 'accounts']);
   });
 });

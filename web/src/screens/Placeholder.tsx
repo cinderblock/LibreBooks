@@ -4,7 +4,7 @@
 import { Button, Stack, Text, Title } from '@mantine/core';
 import { useEffect } from 'react';
 import { FORM_LABELS } from '~/shell/menus';
-import { useOpenWindow, useWindow, useWindows } from '~/windows/WindowsProvider';
+import { useNotFound, useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 
 export function FormPlaceholder() {
@@ -27,7 +27,7 @@ export function FormPlaceholder() {
 }
 
 export function NotFound() {
-  const { notFound } = useWindows();
+  const notFound = useNotFound();
   const open = useOpenWindow();
   return (
     <Stack p="xl" gap="sm">
