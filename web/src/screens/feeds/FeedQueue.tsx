@@ -6,7 +6,7 @@
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, Progress, SegmentedControl, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconSearch } from '@tabler/icons-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError } from '~/api/errors';
 import { useAccountIndex, useCompanyInfo, useEntityIndex, useFeedCandidates, useFeedInvalidate, useFeedTxns, useFeedsSummary } from '~/api/hooks';
@@ -194,7 +194,7 @@ export function FeedQueue({ accountId, onAccountChange }: { accountId: string | 
             </Table.Thead>
             <Table.Tbody>
               {rows.map((t) => (
-                <>
+                <Fragment key={t.id}>
                   <Table.Tr key={t.id} data-testid="feed-row" data-status={t.status}>
                     <Table.Td>{t.status === 'New' && <Checkbox size="xs" aria-label={`Select ${t.payee ?? ''}`} checked={selected.has(t.id)} onChange={(e) => setSelected((s) => { const n = new Set(s); if (e.currentTarget.checked) n.add(t.id); else n.delete(t.id); return n; })} />}</Table.Td>
                     <Table.Td>{formatDateShort(t.posted)}</Table.Td>
@@ -230,7 +230,7 @@ export function FeedQueue({ accountId, onAccountChange }: { accountId: string | 
                       </Table.Td>
                     </Table.Tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </Table.Tbody>
           </Table>
