@@ -1,7 +1,8 @@
 .wrap {
   overflow-x: auto;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--lb-border);
+  border-radius: 8px;
+  background: var(--lb-raised);
 }
 
 .table {
@@ -15,12 +16,14 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--mantine-color-default-hover);
+  background: var(--lb-inset);
+  color: var(--lb-text-secondary);
   font-weight: 600;
-  font-size: var(--mantine-font-size-xs);
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--mantine-color-default-border);
-  border-right: 1px solid var(--mantine-color-default-border);
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--lb-border);
+  border-right: 1px solid var(--lb-divider);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -29,9 +32,20 @@
 .table td {
   padding: 0;
   height: 31px;
-  border-bottom: 1px solid var(--mantine-color-default-border);
-  border-right: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--lb-divider);
+  border-right: 1px solid var(--lb-divider);
   vertical-align: middle;
+}
+
+.table th:last-child,
+.table td:last-child {
+  border-right: 0;
+}
+
+@media (hover: hover) {
+  .table tbody tr:hover td {
+    background: var(--lb-row-hover);
+  }
 }
 
 .table td :global(.mantine-Input-wrapper),
@@ -40,7 +54,12 @@
 }
 
 .table tbody tr:nth-child(even of :not(.pad)) td {
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background: var(--lb-row-stripe);
+}
+
+/* The row being typed in: a soft tint, so the eye finds the line the caret is on. */
+.table tbody tr:focus-within td {
+  background: var(--lb-accent-softer);
 }
 
 .table tr[data-error] td:first-child {
@@ -52,9 +71,11 @@
 }
 
 .table tfoot td {
-  font-weight: 600;
-  padding: 4px 6px;
+  font-weight: 650;
+  padding: 6px 8px;
   border-bottom: 0;
+  border-top: 1px solid var(--lb-border);
+  background: var(--lb-inset);
   font-variant-numeric: tabular-nums;
 }
 

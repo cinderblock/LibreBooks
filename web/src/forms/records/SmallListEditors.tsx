@@ -4,14 +4,14 @@
 // its kind) and sales tax codes (a short code, taxable or not).
 
 import { Checkbox, Group, NumberInput, Select, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { blankClass, blankPaymentMethod, blankSalesTaxCode, blankTerms } from '~/api/blank';
 import { useClasses } from '~/api/hooks';
 import type { Class, PaymentMethod, PaymentMethodKind, SalesTaxCode, Terms, TermsKind } from '~/api/types';
 import { QuickFill } from '~/inputs/QuickFill';
 import { paths } from '~/windows/paths';
 import { noErrors, type FormErrors } from '../model';
-import { RecordFormActions, useRecordForm, type RecordForm, type RecordFormSpec } from '../useRecordForm';
+import { RecordFormActions, RecordToolbar, useRecordForm, type RecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull, wholeNumber } from './model';
 
@@ -32,15 +32,12 @@ const PAYMENT_KIND_LABEL: Record<PaymentMethodKind, string> = {
 function Shell<L extends 'classes' | 'terms' | 'payment-methods' | 'sales-tax-codes', D>({ form, title, testId, inactiveLabel, inactive, onInactive, children, maxWidth = 560 }: { form: RecordForm<L, D>; title: string; testId: string; inactiveLabel: string; inactive: boolean; onInactive(v: boolean): void; children: React.ReactNode; maxWidth?: number }) {
   const { mobile } = form;
   return (
-    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : { maxWidth }} data-testid={testId} {...form.enterProps}>
+    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': `${maxWidth}px` } as CSSProperties)} data-testid={testId} {...form.enterProps}>
       {form.banner}
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <Title order={4}>{title}</Title>
-        <Checkbox label={inactiveLabel} checked={inactive} onChange={(e) => onInactive(e.currentTarget.checked)} />
-      </Group>
+      <RecordToolbar form={form} title={title} inactive={<Checkbox label={inactiveLabel} checked={inactive} onChange={(e) => onInactive(e.currentTarget.checked)} />} />
       {children}
       {form.formErrors}
-      <RecordFormActions form={form} />
+      <RecordFormActions form={form} inactive={<Checkbox label={inactiveLabel} checked={inactive} onChange={(e) => onInactive(e.currentTarget.checked)} />} />
       {form.chrome}
     </div>
   );

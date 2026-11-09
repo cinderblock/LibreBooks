@@ -555,7 +555,7 @@ test('attachments: upload to the inbox, then attach to a transaction', async ({ 
   await win.getByRole('tab', { name: 'Attached' }).click();
   await win.getByRole('button', { name: 'Open name: Office Depot' }).click();
   await expect(page.getByRole('tab', { name: 'Edit Vendor: Office Depot' })).toBeVisible();
-  await page.getByTestId('record-vendor').getByRole('button', { name: 'Attachments' }).click();
+  await page.getByTestId('record-vendor').getByRole('button', { name: 'Attach' }).click();
   await expect(page.getByRole('tab', { name: 'Attachments: Office Depot' })).toBeVisible();
   const mine = page.locator('[data-window^="attachments:entity:"]');
   await expect(mine.getByText('On this name')).toBeVisible();

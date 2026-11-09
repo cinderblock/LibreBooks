@@ -15,6 +15,8 @@ export interface WindowsApi {
   base: string;
   /** Open (or bring forward) the window for a company-relative path. */
   open(path: string): void;
+  /** Show `path` in place of window `key` (same tab position), as QBD's Previous / Next do. */
+  replace(key: string, path: string): void;
   activate(key: string): void;
   /** Close; asks first when the window has unsaved changes unless `force`. */
   close(key: string, opts?: { force?: boolean }): void;
@@ -83,6 +85,14 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
   }, [active?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = useCallback((path: string) => navigate(`${base}${path}`), [base, navigate]);
+  const replace = useCallback(
+    (key: string, path: string) => {
+      const desc = parseWindowPath(path);
+      if (desc) dispatch({ type: 'replace', key, desc });
+      navigate(`${base}${path}`);
+    },
+    [base, navigate],
+  );
   const activate = useCallback((key: string) => dispatch({ type: 'activate', key }), []);
   const close = useCallback((key: string, opts: { force?: boolean } = {}) => {
     if (!opts.force && stateRef.current.dirty[key]) setConfirmKey(key);
@@ -117,8 +127,8 @@ export function WindowsProvider({ base, children }: { base: string; children: Re
   }, [anyDirty]);
 
   const api = useMemo<WindowsApi>(
-    () => ({ state, base, open, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler }),
-    [state, base, open, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler],
+    () => ({ state, base, open, replace, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler }),
+    [state, base, open, replace, activate, close, cycle, setDirty, setTitle, notFound, back, setBackHandler],
   );
 
   const confirmTitle = confirmKey ? (state.titles[confirmKey] ?? 'this window') : '';

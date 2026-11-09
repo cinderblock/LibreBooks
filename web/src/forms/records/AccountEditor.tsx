@@ -7,7 +7,7 @@
 // on `POST /accounts`), so the account never lands without its balance.
 
 import { Checkbox, Group, Select, SimpleGrid, Text, Textarea, TextInput, Title } from '@mantine/core';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { blankAccount } from '~/api/blank';
 import { useAccounts, useBalanceMap, useCompanyInfo } from '~/api/hooks';
 import type { Account, AccountType, CashFlowClass } from '~/api/types';
@@ -20,7 +20,7 @@ import { todayIso, type IsoDate } from '~/lib/dates';
 import type { Cents } from '~/lib/money';
 import { paths } from '~/windows/paths';
 import { noErrors, type FormErrors } from '../model';
-import { RecordFormActions, useRecordForm, type RecordFormSpec } from '../useRecordForm';
+import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
 
@@ -93,12 +93,9 @@ export function AccountEditor({ saved, params }: { saved: Account | null; params
   const opening = !saved && takesOpeningBalance(type);
 
   return (
-    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : { maxWidth: 720 }} data-testid="record-account" {...form.enterProps}>
+    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '720px' } as CSSProperties)} data-testid="record-account" {...form.enterProps}>
       {form.banner}
-      <Group justify="space-between" align="flex-start">
-        <Title order={4}>{saved ? 'Edit Account' : 'New Account'}</Title>
-        <Checkbox label="Account is inactive" checked={!rec.is_active} onChange={(e) => setRec({ is_active: !e.currentTarget.checked })} />
-      </Group>
+      <RecordToolbar form={form} title={saved ? 'Edit Account' : 'New Account'} inactive={<Checkbox label="Account is inactive" checked={!rec.is_active} onChange={(e) => setRec({ is_active: !e.currentTarget.checked })} />} />
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <Select
           label="Account type"
@@ -158,7 +155,7 @@ export function AccountEditor({ saved, params }: { saved: Account | null; params
         </div>
       )}
       {form.formErrors}
-      <RecordFormActions form={form} />
+      <RecordFormActions form={form} inactive={<Checkbox label="Account is inactive" checked={!rec.is_active} onChange={(e) => setRec({ is_active: !e.currentTarget.checked })} />} />
       {form.chrome}
     </div>
   );

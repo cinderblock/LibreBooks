@@ -15,7 +15,7 @@ import { formatMoney } from '~/lib/money';
 import { paths } from '~/windows/paths';
 import type { TxnFormSpec } from './model';
 import { isTransferEmpty, newTransferDraft, nextTransferDraft, transferDraftFromTxn, transferDraftToTxn, transferFingerprint, transferServerErrors, validateTransfer, type TransferDraft } from './transferDraft';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
 import classes from './forms.module.css';
 
 const REGISTER_TYPES = ACCOUNT_TYPES.filter(hasRegister);
@@ -52,6 +52,7 @@ export function TransferForm({ saved, initial }: { saved: Txn | null; initial: T
   };
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid="form-transfer">
+      <TxnToolbar form={form} title="Transfer Funds" />
       {form.banner}
       <Group align="flex-end" gap="md" wrap="wrap">
         <DateField label="Date" value={draft.date} onChange={(date) => date && update({ date })} error={errors.header.date} warning={dateWarning} aria-label="Date" />

@@ -65,7 +65,8 @@ import {
   type ExpenseRow,
   type ItemRow,
 } from './purchaseLines';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
+import { titleCase } from './common';
 import classes from './forms.module.css';
 
 /** The window/form slug for each purchase type (`/forms/<slug>/new`). */
@@ -568,7 +569,7 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
         const memo = e.currentTarget.value;
         update({ memo });
       }}
-      className={mobile ? undefined : classes.wide}
+      className={mobile || t === 'Check' ? undefined : classes.wide}
       aria-label="Memo"
     />
   );
@@ -631,30 +632,14 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
             style={{ flex: mobile ? '1 1 100%' : '0 1 320px' }}
             aria-label="Bank account"
           />
-          <Text size="sm" c="dimmed" pb={6}>
-            Ending Balance{' '}
-            <Text span fw={600} c="var(--mantine-color-text)">
+          <Text size="sm" c="dimmed" pb={7}>
+            Ending balance{' '}
+            <Text span fw={650} c="var(--mantine-color-text)">
               {accountBalance === null ? '—' : formatMoney(accountBalance)}
             </Text>
           </Text>
           <FormBadges saved={form.saved} />
-        </Group>
-        <div className={mobile ? undefined : classes.checkFace}>
-          <Stack gap="sm" className={mobile ? undefined : classes.wide} style={mobile ? undefined : { gridColumn: '1 / 2' }}>
-            {nameField('Pay to the Order of', 'Payee')}
-          </Stack>
-          {numberField('No.', 'numeric', 'Check number')}
-          {dateField}
-          {amountField('$ Amount', 'Check amount')}
-          {!mobile && (
-            <div className={classes.full}>
-              <div className={classes.words} aria-label="Amount in words">
-                {total > 0 ? `${amountInWords(total)} ${'*'.repeat(Math.max(0, 60 - amountInWords(total).length))}` : ''}
-              </div>
-            </div>
-          )}
-          {!mobile && <Textarea label="Address" value={address} readOnly autosize minRows={3} maxRows={5} tabIndex={-1} className={classes.wide} />}
-          {memoField}
+          {!mobile && <span style={{ flex: 1 }} />}
           <Checkbox
             label="Print later"
             checked={draft.to_be_printed}
@@ -662,9 +647,46 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
               const to_be_printed = e.currentTarget.checked;
               update({ to_be_printed });
             }}
-            mb={6}
+            mb={8}
           />
-        </div>
+        </Group>
+        {mobile ? (
+          <>
+            {nameField('Pay to the Order of', 'Payee')}
+            {numberField('No.', 'numeric', 'Check number')}
+            {dateField}
+            {amountField('$ Amount', 'Check amount')}
+            {memoField}
+          </>
+        ) : (
+          <div className={classes.checkFace} data-void={form.saved?.is_void || undefined}>
+            <div className={classes.checkBank} aria-hidden>
+              <strong>{info?.name ?? ''}</strong>
+              {info && <span>{[...(info.address.lines ?? []), [info.address.city, info.address.state, info.address.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</span>}
+            </div>
+            {/* Tab order is the paper's reading order for typing: payee, number, date, amount. */}
+            <div style={{ gridArea: '2 / 1 / 3 / 3' }}>{nameField('Pay to the Order of', 'Payee')}</div>
+            <div style={{ gridArea: '1 / 2' }}>{numberField('No.', 'numeric', 'Check number')}</div>
+            <div style={{ gridArea: '1 / 3' }}>{dateField}</div>
+            <div style={{ gridArea: '2 / 3' }}>{amountField('$ Amount', 'Check amount')}</div>
+            <div className={`${classes.full} ${classes.wordsLine}`}>
+              <div className={classes.words} aria-label="Amount in words">
+                {total > 0 ? `${amountInWords(total)} ${'*'.repeat(Math.max(0, 60 - amountInWords(total).length))}` : ''}
+              </div>
+              <span className={classes.dollars}>DOLLARS</span>
+            </div>
+            <Textarea label="Address" value={address} readOnly autosize minRows={3} maxRows={5} tabIndex={-1} />
+            <span />
+            <span />
+            {memoField}
+            <div className={classes.signature} style={{ gridColumn: '2 / 4' }} aria-hidden>
+              Authorized signature
+            </div>
+            <div className={classes.micr} aria-hidden>
+              {`⑈${(draft.number || '000000').padStart(6, '0')}⑈  ⑆000000000⑆  000000000000⑈`}
+            </div>
+          </div>
+        )}
       </>
     );
   } else if (t === 'CreditCardCharge' || t === 'CreditCardCredit') {
@@ -791,6 +813,7 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid={t === 'Check' ? 'write-checks' : `form-${PURCHASE_FORM_SLUG[t]}`}>
+      <TxnToolbar form={form} title={t === 'VendorCredit' ? 'Credit' : titleCase(NOUN[t])} nonPosting={isNonPosting(t)} />
       {form.banner}
       {header}
       {form.formErrors}

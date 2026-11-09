@@ -49,7 +49,8 @@ import {
 } from './salesDraft';
 import { blankSaleRow, chooseSaleItem, isBlankSale, setSaleAmount, setSaleQuantity, setSaleRate, taxRate, type SaleRow } from './salesLines';
 import { decimalTextError } from './purchaseLines';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
+import { titleCase } from './common';
 import classes from './forms.module.css';
 
 export const SALES_FORM_SLUG: Record<SalesType, string> = {
@@ -411,17 +412,19 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
           </Text>
         )}
       </Group>
-      <div className={mobile ? undefined : classes.headerGrid}>
-        <NameQuickFill
-          label="Customer:Job"
-          kinds={['Customer']}
-          value={draft.entity_id}
-          onChange={onCustomer}
-          error={errors.header.entity}
-          inputRef={firstField}
-          autoFocus={!form.saved && !mobile}
-          aria-label="Customer:Job"
-        />
+      <div className={mobile ? undefined : classes.docHeader}>
+        <div className={mobile ? undefined : classes.span3}>
+          <NameQuickFill
+            label="Customer:Job"
+            kinds={['Customer']}
+            value={draft.entity_id}
+            onChange={onCustomer}
+            error={errors.header.entity}
+            inputRef={firstField}
+            autoFocus={!form.saved && !mobile}
+            aria-label="Customer:Job"
+          />
+        </div>
         {useClasses ? <ClassQuickFill label="Class" value={draft.class_id} onChange={(class_id) => update({ class_id })} aria-label="Class" /> : <span />}
         <DateField
           label="Date"
@@ -452,7 +455,7 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
             autosize
             minRows={3}
             maxRows={5}
-            className={classes.wide}
+            className={classes.span3}
           />
         )}
         {!mobile && shipped && (
@@ -466,7 +469,7 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
             autosize
             minRows={3}
             maxRows={5}
-            className={classes.wide}
+            className={classes.span3}
           />
         )}
         {shipped && (
@@ -531,7 +534,7 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
 
   const taxLabel = taxItem ? `${taxItem.name} (${taxRate(taxItem, items) ?? '0'}%)` : 'Tax';
   const totalsBox = (
-    <div className={mobile ? undefined : classes.headerGrid} style={mobile ? undefined : { gridTemplateColumns: '1fr 1fr 320px' }}>
+    <div className={mobile ? undefined : classes.headerGrid} style={mobile ? undefined : { gridTemplateColumns: '1fr 1fr 340px', alignItems: 'start' }}>
       {charge ? (
         <span />
       ) : (
@@ -621,6 +624,7 @@ export function SalesForm({ type, saved, initial }: { type: SalesType; saved: Tx
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid={`form-${SALES_FORM_SLUG[t]}`}>
+      <TxnToolbar form={form} title={titleCase(NOUN[t])} nonPosting={nonPosting} />
       {form.banner}
       {header}
       {form.formErrors}

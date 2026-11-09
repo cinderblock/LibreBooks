@@ -9,7 +9,7 @@
 
 import { Alert, Badge, Button, Group, Loader, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconPaperclip } from '@tabler/icons-react';
+import { IconBan, IconBookmark, IconHistory, IconPaperclip, IconPlus, IconPrinter, IconScale, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi, useCompanyId, useRecordChanges } from '~/api/context';
@@ -23,7 +23,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { takeTxn } from '~/windows/handoff';
 import { paths } from '~/windows/paths';
 import { useWindow, useWindows } from '~/windows/WindowsProvider';
-import { ConflictModal, flushActiveField, FormActionBar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton } from './common';
+import { ConflictModal, flushActiveField, FormActionBar, FormToolbar, HistoryModal, PostingsModal, RemoteChangeBanner, ShortcutButton, ToolButton, ToolDivider } from './common';
 import { MemorizeModal } from './MemorizeModal';
 import { hasErrors, noErrors, type FormErrors, type TxnFormSpec } from './model';
 import { confirmAction } from '~/components/confirm';
@@ -52,6 +52,8 @@ export interface TxnForm<D> {
   voidIt(): Promise<void>;
   /** Previous (-1) / Next (+1) transaction of this kind. */
   go(delta: 1 | -1): void;
+  /** Where New opens a blank form of this kind. */
+  newPath: string;
   showJournal(): void;
   showHistory(): void;
   memorize(): void;
@@ -183,16 +185,17 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
   // Previous / Next (Page Up / Page Down), in date order within the kind.
   const siblingsQuery = spec.siblings?.(draft) ?? null;
   const siblings = useTxns(siblingsQuery ?? {}, !!siblingsQuery);
-  const go = (delta: 1 | -1) => {
+  const go = async (delta: 1 | -1) => {
     const list = siblings.data ?? [];
-    if (!list.length) return;
     const i = saved ? list.findIndex((s) => s.id === saved.id) : list.length;
     const target = list[i + delta];
     if (!target) {
-      notifications.show({ message: delta < 0 ? `This is the first ${noun}.` : `This is the last ${noun}.`, color: 'gray' });
+      notifications.show({ message: !list.length ? `No saved ${noun}s yet.` : delta < 0 ? `This is the first ${noun}.` : `This is the last ${noun}.`, color: 'gray' });
       return;
     }
-    windows.open(`/txns/${encodeURIComponent(target.id)}`);
+    // QuickBooks turns the page in the same window; edits here would be lost, so ask first.
+    if (dirty && !(await confirmAction({ title: `Leave this ${noun}?`, message: 'Your changes here are not saved.', confirmLabel: 'Discard changes', danger: true }))) return;
+    windows.replace(win.desc.key, `/txns/${encodeURIComponent(target.id)}`);
   };
 
   const enabled = win.isActiveNow;
@@ -204,8 +207,8 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
   useShortcut('record.print', () => window.print(), { enabled });
   useShortcut('record.delete', () => (saved ? void remove() : false), { enabled });
   useShortcut('txn.memorize', () => setMemorizeFor(spec.toTxn(latest.current)), { enabled });
-  useShortcut('txn.prev', () => go(-1), { enabled });
-  useShortcut('txn.next', () => go(1), { enabled });
+  useShortcut('txn.prev', () => void go(-1), { enabled });
+  useShortcut('txn.next', () => void go(1), { enabled });
 
   const banner = remoteChanged ? (
     <RemoteChangeBanner
@@ -260,7 +263,8 @@ export function useTxnForm<D>({ spec, saved, initial = null, onSavedNew }: TxnFo
     save: (mode) => save(mode),
     remove,
     voidIt,
-    go,
+    go: (delta) => void go(delta),
+    newPath: spec.newPath,
     showJournal: () => setJournalFor(spec.toTxn(latest.current)),
     showHistory: () => saved && setHistoryFor(saved.id),
     memorize: () => setMemorizeFor(spec.toTxn(latest.current)),
@@ -277,49 +281,36 @@ function capitalize(s: string): string {
 }
 
 /**
- * The standard action bar: Delete, Void, Journal, Revert/Clear (desktop), then
- * Save & New and Save & Close, each with its key. Forms add buttons through
- * `extra` (a Print, a "Payments to deposit"…).
+ * The footer every transaction form ends with: Clear / Revert at the left (and
+ * anything a form adds through `extra`), Save & New and Save & Close at the
+ * right, each with its key, as in QuickBooks. It sticks to the bottom of the
+ * window, so saving never needs a scroll. The rest of QuickBooks' buttons
+ * (Delete, Void, Journal, Memorize, Attach…) are in the toolbar at the top.
  */
-export function TxnFormActions<D>({ form, extra, hideVoid }: { form: TxnForm<D>; extra?: ReactNode; hideVoid?: boolean }) {
+export function TxnFormActions<D>({ form, extra }: { form: TxnForm<D>; extra?: ReactNode; hideVoid?: boolean }) {
   const { mobile, saved, dirty, saving } = form;
   const { open } = useWindows();
   return (
-    <FormActionBar mobile={mobile}>
-      {!mobile && saved && (
-        <ShortcutButton variant="subtle" color="red" command="record.delete" onClick={() => void form.remove()}>
-          Delete
-        </ShortcutButton>
-      )}
-      {saved && (
+    <FormActionBar
+      mobile={mobile}
+      start={
+        mobile ? undefined : (
+          <>
+            <Button variant="subtle" color="gray" onClick={() => form.reset()} disabled={!dirty}>
+              {saved ? 'Revert' : 'Clear'}
+            </Button>
+            {extra}
+          </>
+        )
+      }
+    >
+      {mobile && saved && (
         // Receipts go on the saved transaction: the Attachments window scoped to it.
-        <Tooltip label="Attachments (receipts, documents)" openDelay={600}>
-          <Button variant="default" aria-label="Attachments" px="xs" onClick={() => open(paths.attachments({ kind: 'txn', id: saved.id }))}>
-            <IconPaperclip size={16} />
-          </Button>
-        </Tooltip>
-      )}
-      {!mobile && saved && !hideVoid && !saved.is_void && (
-        <Button variant="subtle" color="orange" onClick={() => void form.voidIt()}>
-          Void
+        <Button variant="default" aria-label="Attachments" px="xs" onClick={() => open(paths.attachments({ kind: 'txn', id: saved.id }))}>
+          <IconPaperclip size={16} />
         </Button>
       )}
-      {!mobile && (
-        <ShortcutButton variant="default" command="txn.journal" onClick={form.showJournal}>
-          Journal
-        </ShortcutButton>
-      )}
-      {!mobile && (
-        <ShortcutButton variant="default" command="txn.memorize" onClick={form.memorize}>
-          Memorize
-        </ShortcutButton>
-      )}
-      {extra}
-      {!mobile && (
-        <Button variant="default" onClick={() => form.reset()} disabled={!dirty}>
-          {saved ? 'Revert' : 'Clear'}
-        </Button>
-      )}
+      {mobile && extra}
       <ShortcutButton variant="default" command="form.saveNew" loading={saving} onClick={() => void form.save('new')}>
         Save &amp; New
       </ShortcutButton>
@@ -330,8 +321,62 @@ export function TxnFormActions<D>({ form, extra, hideVoid }: { form: TxnForm<D>;
   );
 }
 
-/** The VOID badge and the non-posting note a form shows beside its title. */
+/**
+ * QuickBooks' form toolbar, across the top of every transaction form: Previous
+ * and Next, the form's name and state (Void, non-posting, edited), then New,
+ * Delete, Void, Memorize, Journal, History, Print and Attach. Desktop only; a
+ * phone keeps its Save bar.
+ */
+export function TxnToolbar<D>({ form, title, nonPosting, children }: { form: TxnForm<D>; title: string; nonPosting?: boolean; children?: ReactNode }) {
+  const { saved, mobile } = form;
+  const { open } = useWindows();
+  if (mobile) return null;
+  return (
+    <FormToolbar
+      title={title}
+      onPrev={() => form.go(-1)}
+      onNext={() => form.go(1)}
+      status={
+        <>
+          {saved?.is_void && (
+            <Badge color="red" variant="filled" size="sm">
+              Void
+            </Badge>
+          )}
+          {nonPosting && (
+            <Tooltip label="Non-posting: this form moves no money until it becomes a bill, check or invoice." multiline w={260}>
+              <Badge variant="light" color="gray" size="sm">
+                Non-posting
+              </Badge>
+            </Tooltip>
+          )}
+          {saved && form.dirty && (
+            <Badge variant="dot" color="orange" size="sm">
+              Edited
+            </Badge>
+          )}
+        </>
+      }
+    >
+      {children}
+      <ToolButton icon={<IconPlus size={16} />} label="New" command="record.new" onClick={() => open(form.newPath)} />
+      <ToolButton icon={<IconTrash size={16} />} label="Delete" command="record.delete" onClick={() => void form.remove()} disabled={!saved} danger />
+      {!nonPosting && <ToolButton icon={<IconBan size={16} />} label="Void" onClick={() => void form.voidIt()} disabled={!saved || saved.is_void} />}
+      <ToolDivider />
+      <ToolButton icon={<IconBookmark size={16} />} label="Memorize" command="txn.memorize" onClick={form.memorize} />
+      <ToolButton icon={<IconScale size={16} />} label="Journal" command="txn.journal" onClick={form.showJournal} />
+      <ToolButton icon={<IconHistory size={16} />} label="History" command="record.history" onClick={form.showHistory} disabled={!saved} />
+      <ToolDivider />
+      <ToolButton icon={<IconPrinter size={16} />} label="Print" command="record.print" onClick={() => window.print()} />
+      <ToolButton icon={<IconPaperclip size={16} />} label="Attach" onClick={() => saved && open(paths.attachments({ kind: 'txn', id: saved.id }))} disabled={!saved} />
+    </FormToolbar>
+  );
+}
+
+/** The VOID badge and the non-posting note beside a form's fields on a phone (the desktop toolbar shows them). */
 export function FormBadges({ saved, nonPosting }: { saved: Txn | null; nonPosting?: boolean }) {
+  const mobile = useIsMobile();
+  if (!mobile || (!saved?.is_void && !nonPosting)) return null;
   return (
     <Group gap="xs">
       {saved?.is_void && <Badge color="red">VOID</Badge>}

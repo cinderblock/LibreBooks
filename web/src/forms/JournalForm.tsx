@@ -35,7 +35,7 @@ import {
   type JournalDraft,
   type JournalRow,
 } from './journalDraft';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
 import classes from './forms.module.css';
 
 function spec(autoNumber: () => boolean): TxnFormSpec<JournalDraft> {
@@ -131,6 +131,7 @@ export function JournalForm({ saved, initial }: { saved: Txn | null; initial: Tx
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid="form-journal">
+      <TxnToolbar form={form} title="Journal Entry" />
       {form.banner}
       <Group align="flex-end" gap="md" wrap="wrap">
         <DateField label="Date" value={draft.date} onChange={(date) => date && update({ date })} error={errors.header.date} warning={dateWarning} aria-label="Date" />

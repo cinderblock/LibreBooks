@@ -56,6 +56,8 @@ export interface WindowsState {
 
 export type WindowsAction =
   | { type: 'open'; desc: WindowDesc }
+  /** Put another window where this one stands (a form's Previous / Next): same tab, new contents. */
+  | { type: 'replace'; key: string; desc: WindowDesc }
   | { type: 'activate'; key: string }
   | { type: 'close'; key: string }
   | { type: 'cycle'; delta: 1 | -1 }
@@ -84,6 +86,17 @@ export function windowsReducer(state: WindowsState, action: WindowsAction): Wind
           ? [...state.windows, action.desc]
           : state.windows.map((w, j) => (j === i ? action.desc : w));
       return { ...state, windows, active: action.desc.key, mru: touch(state.mru, action.desc.key) };
+    }
+    case 'replace': {
+      const i = state.windows.findIndex((w) => w.key === action.key);
+      if (i < 0 || action.key === action.desc.key) return windowsReducer(state, { type: 'open', desc: action.desc });
+      // Already open elsewhere: close this one and bring that one forward.
+      if (state.windows.some((w) => w.key === action.desc.key)) {
+        return windowsReducer(windowsReducer(state, { type: 'close', key: action.key }), { type: 'activate', key: action.desc.key });
+      }
+      const windows = state.windows.map((w, j) => (j === i ? action.desc : w));
+      const mru = [action.desc.key, ...state.mru.filter((k) => k !== action.key)];
+      return { windows, active: action.desc.key, mru, dirty: omit(state.dirty, action.key), titles: omit(state.titles, action.key) };
     }
     case 'activate': {
       if (!state.windows.some((w) => w.key === action.key) || state.active === action.key) return state;

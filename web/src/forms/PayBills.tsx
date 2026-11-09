@@ -22,7 +22,7 @@ import { formatMoney } from '~/lib/money';
 import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
-import { FormActionBar, ShortcutButton } from './common';
+import { FormActionBar, FormToolbar, ShortcutButton } from './common';
 import { billRows, buildBillPayments, cashFor, filterRows, open as openOf, payBillsTotals, selectAll, selectRow, setRowAmount, setRowCredit, setRowDiscount, suggestedDiscount, validatePayBills, type BillRow } from './billPayments';
 import classes from './forms.module.css';
 
@@ -157,6 +157,7 @@ export function PayBills() {
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid="form-pay-bills">
+      {!mobile && <FormToolbar title="Pay Bills" />}
       <Group gap="md" align="flex-end" wrap="wrap">
         <SegmentedControl
           size="xs"

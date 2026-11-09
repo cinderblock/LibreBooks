@@ -5,7 +5,7 @@
 // fields) and, for a customer or job, Job Info.
 
 import { Button, Checkbox, Group, Select, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { blankEntity } from '~/api/blank';
 import { useEntities, useList, useSalesReps, useSalesTaxCodes, useTerms } from '~/api/hooks';
 import type { Entity, EntityKind, JobStatus } from '~/api/types';
@@ -17,7 +17,7 @@ import { ACCOUNT_TYPES } from '~/lib/accountTypes';
 import { useIsMobile } from '~/lib/useMobile';
 import { paths } from '~/windows/paths';
 import { noErrors, type FormErrors } from '../model';
-import { RecordFormActions, useRecordForm, type RecordFormSpec } from '../useRecordForm';
+import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { AddressFields, tidyAddress } from './AddressFields';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
@@ -145,12 +145,9 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
   );
 
   return (
-    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : { maxWidth: 860 }} data-testid={`record-${kind.toLowerCase()}`} {...form.enterProps}>
+    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '860px' } as CSSProperties)} data-testid={`record-${kind.toLowerCase()}`} {...form.enterProps}>
       {form.banner}
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <Title order={4}>{saved ? `Edit ${label}` : `New ${label}`}</Title>
-        <Checkbox label={`${label} is inactive`} checked={!d.is_active} onChange={(e) => set({ is_active: !e.currentTarget.checked })} />
-      </Group>
+      <RecordToolbar form={form} title={saved ? `Edit ${label}` : `New ${label}`} inactive={<Checkbox label={`${label} is inactive`} checked={!d.is_active} onChange={(e) => set({ is_active: !e.currentTarget.checked })} />} />
       <SimpleGrid cols={{ base: 1, sm: customer ? 2 : 1 }}>
         <TextInput
           label={`${label} name`}
@@ -288,7 +285,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
         )}
       </Tabs>
       {form.formErrors}
-      <RecordFormActions form={form} />
+      <RecordFormActions form={form} inactive={<Checkbox label={`${label} is inactive`} checked={!d.is_active} onChange={(e) => set({ is_active: !e.currentTarget.checked })} />} />
       {form.chrome}
     </div>
   );

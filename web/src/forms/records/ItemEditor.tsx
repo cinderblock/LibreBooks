@@ -10,7 +10,7 @@
 // names its rate and agency.
 
 import { Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { blankItem } from '~/api/blank';
 import { useCompanyInfo, useItemIndex, useItems, useSalesTaxCodes } from '~/api/hooks';
 import type { Item, ItemComponent, ItemOpening, ItemType } from '~/api/types';
@@ -26,7 +26,7 @@ import type { Cents } from '~/lib/money';
 import { ITEM_TYPE_LABEL } from '~/lib/txnTypes';
 import { paths } from '~/windows/paths';
 import { gridErrors, noErrors, putGridError, type FormErrors } from '../model';
-import { RecordFormActions, useRecordForm, type RecordFormSpec } from '../useRecordForm';
+import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
 
@@ -426,12 +426,9 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
   }
 
   return (
-    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : { maxWidth: 900 }} data-testid="record-item" {...form.enterProps}>
+    <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '900px' } as CSSProperties)} data-testid="record-item" {...form.enterProps}>
       {form.banner}
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <Title order={4}>{saved ? 'Edit Item' : 'New Item'}</Title>
-        <Checkbox label="Item is inactive" checked={!it.is_active} onChange={(e) => setItem({ is_active: !e.currentTarget.checked })} />
-      </Group>
+      <RecordToolbar form={form} title={saved ? 'Edit Item' : 'New Item'} inactive={<Checkbox label="Item is inactive" checked={!it.is_active} onChange={(e) => setItem({ is_active: !e.currentTarget.checked })} />} />
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <Select
           label="Type"
@@ -483,7 +480,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
       )}
       {body}
       {form.formErrors}
-      <RecordFormActions form={form} />
+      <RecordFormActions form={form} inactive={<Checkbox label="Item is inactive" checked={!it.is_active} onChange={(e) => setItem({ is_active: !e.currentTarget.checked })} />} />
       {form.chrome}
     </div>
   );

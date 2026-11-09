@@ -34,7 +34,7 @@ import {
   type DepositDraft,
   type DepositRow,
 } from './depositDraft';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
 import classes from './forms.module.css';
 
 /** The account last deposited to, remembered per company. */
@@ -184,6 +184,7 @@ export function DepositForm({ saved, initial }: { saved: Txn | null; initial: Tx
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid="form-deposit">
+      <TxnToolbar form={form} title="Deposit" />
       {form.banner}
       <Group align="flex-end" gap="md" wrap="wrap">
         <AccountQuickFill

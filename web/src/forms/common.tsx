@@ -2,8 +2,8 @@
 // shortcut), the "someone else changed this" conflict dialog and banner, and the
 // Transaction Journal (Ctrl+Y) and History (Ctrl+H) dialogs.
 
-import { Alert, Button, Group, Kbd, Loader, Modal, Stack, Table, Text, Tooltip, type ButtonProps } from '@mantine/core';
-import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
+import { ActionIcon, Alert, Button, Group, Kbd, Loader, Modal, Stack, Table, Text, Tooltip, UnstyledButton, type ButtonProps } from '@mantine/core';
+import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconRefresh } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
@@ -53,14 +53,90 @@ export function ShortcutButton({
   );
 }
 
-export function FormActionBar({ children, mobile }: { children: ReactNode; mobile?: boolean }) {
+/**
+ * A form's footer: sticks to the bottom of its window. `start` holds the quiet
+ * actions (Clear, Revert) at the left; the children (Save & New, Save & Close)
+ * sit at the right, the last one the primary.
+ */
+export function FormActionBar({ children, start, mobile }: { children: ReactNode; start?: ReactNode; mobile?: boolean }) {
   return (
     <div className={mobile ? classes.mobileActions : classes.actions}>
-      <Group justify="flex-end" gap="xs" wrap={mobile ? 'nowrap' : 'wrap'}>
+      {!mobile && start && (
+        <Group gap="xs" wrap="nowrap" className={classes.actionsStart}>
+          {start}
+        </Group>
+      )}
+      <Group justify="flex-end" gap="xs" wrap={mobile ? 'nowrap' : 'wrap'} className={classes.actionsEnd}>
         {children}
       </Group>
     </div>
   );
+}
+
+/**
+ * The toolbar across the top of a form window (QuickBooks' ribbon, flattened):
+ * Previous / Next, the form's name in large type, its state, then its tools.
+ * It sticks to the top of the window as the form scrolls.
+ */
+export function FormToolbar({ title, status, onPrev, onNext, children }: { title: string; status?: ReactNode; onPrev?(): void; onNext?(): void; children?: ReactNode }) {
+  const prev = useComboHint('txn.prev');
+  const next = useComboHint('txn.next');
+  return (
+    <div className={classes.toolbar} role="toolbar" aria-label={`${title} toolbar`}>
+      {(onPrev || onNext) && (
+        <div className={classes.pager}>
+          <Tooltip label={`Previous${prev ? ` (${prev})` : ''}`} openDelay={400}>
+            <ActionIcon variant="subtle" color="gray" size="md" onClick={onPrev} disabled={!onPrev} aria-label="Previous">
+              <IconChevronLeft size={18} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label={`Next${next ? ` (${next})` : ''}`} openDelay={400}>
+            <ActionIcon variant="subtle" color="gray" size="md" onClick={onNext} disabled={!onNext} aria-label="Next">
+              <IconChevronRight size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </div>
+      )}
+      <h2 className={classes.formTitle}>{title}</h2>
+      <Group gap={6} wrap="nowrap">
+        {status}
+      </Group>
+      <span className={classes.toolbarSpacer} />
+      <div className={classes.tools}>{children}</div>
+    </div>
+  );
+}
+
+/** One tool in a form's toolbar: an icon over a short label; its key in the tooltip. */
+export function ToolButton({
+  icon,
+  label,
+  command,
+  onClick,
+  disabled,
+  danger,
+}: {
+  icon: ReactNode;
+  label: string;
+  command?: CommandId;
+  onClick?(): void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  const hint = useComboHint(command ?? 'palette.open');
+  const shown = command ? hint : '';
+  return (
+    <Tooltip label={shown ? `${label} (${shown})` : label} openDelay={500}>
+      <UnstyledButton className={classes.tool} onClick={onClick} disabled={disabled} data-disabled={disabled || undefined} data-danger={danger || undefined} aria-label={label}>
+        {icon}
+        <span className={classes.toolLabel}>{label}</span>
+      </UnstyledButton>
+    </Tooltip>
+  );
+}
+
+export function ToolDivider() {
+  return <span className={classes.toolDivider} aria-hidden />;
 }
 
 export function ConflictModal({
@@ -189,4 +265,9 @@ export function HistoryModal({ txnId, onClose }: { txnId: string | null; onClose
       )}
     </Modal>
   );
+}
+
+/** "credit card charge" → "Credit Card Charge": a form's noun as its toolbar title. */
+export function titleCase(s: string): string {
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }

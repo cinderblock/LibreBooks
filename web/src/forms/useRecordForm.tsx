@@ -9,9 +9,9 @@
 // silent reload with nothing typed), and the paperclip for records the
 // Attachments window can target.
 
-import { Alert, Button, Loader, Tooltip } from '@mantine/core';
+import { Alert, Button, Group, Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconPaperclip } from '@tabler/icons-react';
+import { IconPaperclip, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApi, useCompanyId, useRecordChanges } from '~/api/context';
@@ -23,7 +23,7 @@ import { useShortcut } from '~/keyboard/KeyboardProvider';
 import { useIsMobile } from '~/lib/useMobile';
 import { paths } from '~/windows/paths';
 import { useWindow, useWindows } from '~/windows/WindowsProvider';
-import { ConflictModal, flushActiveField, FormActionBar, RemoteChangeBanner, ShortcutButton } from './common';
+import { ConflictModal, flushActiveField, FormActionBar, FormToolbar, RemoteChangeBanner, ShortcutButton, ToolButton } from './common';
 import { hasErrors, noErrors, type FormErrors } from './model';
 import { confirmAction } from '~/components/confirm';
 
@@ -295,33 +295,33 @@ function capitalize(s: string): string {
 }
 
 /**
- * The editors' action bar: Delete, the paperclip (saved records the
- * Attachments window can hold), Revert/Clear, Save & New and Save & Close,
- * each with its key.
+ * The editors' footer: the "is inactive" box at the left (where QuickBooks has
+ * it), then Revert/Clear, Save & New and Save & Close, each with its key.
+ * Delete and the paperclip are in the toolbar at the top.
  */
-export function RecordFormActions<L extends ListName, D>({ form, extra }: { form: RecordForm<L, D>; extra?: ReactNode }) {
+export function RecordFormActions<L extends ListName, D>({ form, extra, inactive }: { form: RecordForm<L, D>; extra?: ReactNode; inactive?: ReactNode }) {
   const { mobile, saved, dirty, saving } = form;
   const { open } = useWindows();
   return (
-    <FormActionBar mobile={mobile}>
-      {!mobile && saved && (
-        <ShortcutButton variant="subtle" color="red" command="record.delete" onClick={() => void form.remove()}>
-          Delete
-        </ShortcutButton>
-      )}
-      {form.attachmentsPath && (
-        <Tooltip label="Attachments (documents, photos)" openDelay={600}>
-          <Button variant="default" aria-label="Attachments" px="xs" onClick={() => open(form.attachmentsPath!)}>
-            <IconPaperclip size={16} />
-          </Button>
-        </Tooltip>
-      )}
-      {extra}
-      {!mobile && (
-        <Button variant="default" onClick={() => form.reset()} disabled={!dirty}>
-          {saved ? 'Revert' : 'Clear'}
+    <FormActionBar
+      mobile={mobile}
+      start={
+        mobile ? undefined : (
+          <>
+            {inactive}
+            <Button variant="subtle" color="gray" onClick={() => form.reset()} disabled={!dirty}>
+              {saved ? 'Revert' : 'Clear'}
+            </Button>
+          </>
+        )
+      }
+    >
+      {mobile && form.attachmentsPath && (
+        <Button variant="default" aria-label="Attachments" px="xs" onClick={() => open(form.attachmentsPath!)}>
+          <IconPaperclip size={16} />
         </Button>
       )}
+      {extra}
       <ShortcutButton variant="default" command="form.saveNew" loading={saving} onClick={() => void form.save('new')}>
         Save &amp; New
       </ShortcutButton>
@@ -329,6 +329,19 @@ export function RecordFormActions<L extends ListName, D>({ form, extra }: { form
         Save &amp; Close
       </ShortcutButton>
     </FormActionBar>
+  );
+}
+
+/** An editor's toolbar: its title, then Delete and Attach. On a phone, just the "inactive" box (the header names the window). */
+export function RecordToolbar<L extends ListName, D>({ form, title, inactive }: { form: RecordForm<L, D>; title: string; inactive?: ReactNode }) {
+  const { mobile, saved } = form;
+  const { open } = useWindows();
+  if (mobile) return inactive ? <Group justify="flex-end">{inactive}</Group> : null;
+  return (
+    <FormToolbar title={title}>
+      <ToolButton icon={<IconTrash size={16} />} label="Delete" command="record.delete" onClick={() => void form.remove()} disabled={!saved} danger />
+      <ToolButton icon={<IconPaperclip size={16} />} label="Attach" onClick={() => form.attachmentsPath && open(form.attachmentsPath)} disabled={!form.attachmentsPath} />
+    </FormToolbar>
   );
 }
 

@@ -1,9 +1,133 @@
+/*
+ * A form window: the toolbar sticks to the top, the footer (Save & Close…) to
+ * the bottom, both across the whole window; the fields between are held to a
+ * readable width.
+ */
 .form {
+  --lb-form-pad: 20px;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-md);
-  max-width: 1100px;
+  padding: 0 var(--lb-form-pad);
+}
+
+.form > * {
+  width: 100%;
+  max-width: var(--lb-form-max, 1240px);
+}
+
+.form > .toolbar,
+.form > .actions {
+  max-width: none;
+  width: auto;
+}
+
+/* ---- The toolbar ---------------------------------------------------------------- */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0 calc(-1 * var(--lb-form-pad)) 4px;
+  padding: 6px 12px 6px 10px;
+  background: color-mix(in srgb, var(--lb-sheet) 90%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--lb-divider);
+}
+
+.pager {
+  display: flex;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.formTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--lb-text);
+  white-space: nowrap;
+}
+
+.toolbarSpacer {
+  flex: 1;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 52px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: var(--mantine-radius-md);
+  color: var(--lb-text-secondary);
+  font-size: 11px;
+  font-weight: 550;
+  transition: var(--lb-hover-transition);
+}
+
+.toolLabel {
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .tool:not([data-disabled]):hover {
+    background: var(--lb-row-hover);
+    color: var(--lb-text);
+  }
+  .tool[data-danger]:not([data-disabled]):hover {
+    color: var(--lb-negative);
+    background: light-dark(#fff1f1, rgb(255 107 107 / 0.1));
+  }
+}
+
+.tool:not([data-disabled]):active {
+  transform: scale(0.95);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.tool[data-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.toolDivider {
+  width: 1px;
+  height: 26px;
+  margin: 0 4px;
+  background: var(--lb-divider);
+}
+
+/* A narrow window: tools keep their icons; the labels go to the tooltips. */
+@media (max-width: 1180px) {
+  .toolLabel {
+    display: none;
+  }
+  .tool {
+    min-width: 34px;
+    height: 34px;
+  }
 }
 
 .mobileForm {
@@ -15,16 +139,34 @@
   padding: var(--mantine-spacing-sm);
 }
 
-/* The check itself: a tinted panel laid out like the paper check. */
+/*
+ * The check itself, drawn as the paper one: a security-tint face with a fine
+ * guilloche, the number top right, the date beside it, "Pay to the order of"
+ * with the amount box, the amount in words with DOLLARS, the address, the memo
+ * and a signature line. Fields sit on rules, as on paper, until they're focused.
+ */
 .checkFace {
-  background: light-dark(#eef6f1, rgba(28, 124, 84, 0.12));
-  border: 1px solid light-dark(#cfe3d7, rgba(28, 124, 84, 0.35));
-  border-radius: var(--mantine-radius-md);
-  padding: var(--mantine-spacing-md);
+  --check-ink: light-dark(#21412f, #cfe8da);
+  --check-rule: light-dark(#9db8a8, rgb(160 200 178 / 0.35));
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr 160px 200px;
-  gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr) 150px 170px;
+  gap: 14px 20px;
   align-items: end;
+  padding: 18px 24px 16px;
+  border: 1px solid light-dark(#c9ddd0, rgb(120 180 150 / 0.28));
+  border-radius: 10px;
+  color: var(--check-ink);
+  background:
+    radial-gradient(120% 140% at 0% 0%, light-dark(rgb(255 255 255 / 0.7), transparent) 0 30%, transparent 60%),
+    repeating-linear-gradient(115deg, light-dark(rgb(23 132 82 / 0.035), rgb(120 200 160 / 0.035)) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(65deg, light-dark(rgb(23 132 82 / 0.03), rgb(120 200 160 / 0.03)) 0 1px, transparent 1px 11px),
+    light-dark(#f1f8f3, #1b2a24);
+  box-shadow:
+    0 1px 0 light-dark(rgb(255 255 255 / 0.8), transparent) inset,
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 6px 16px -8px rgb(16 24 40 / 0.12);
+  overflow: hidden;
 }
 
 .checkFace .wide {
@@ -35,16 +177,132 @@
   grid-column: 1 / -1;
 }
 
+/* Fields on the face: a rule under the value instead of a box, and the label in the check's ink. */
+.checkFace :global(.mantine-InputWrapper-label) {
+  color: var(--check-ink);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.checkFace :global(.mantine-Input-input):not(textarea) {
+  background: light-dark(rgb(255 255 255 / 0.55), rgb(0 0 0 / 0.15));
+  border-color: transparent;
+  border-bottom-color: var(--check-rule);
+  border-radius: 4px 4px 0 0;
+}
+
+.checkFace textarea:global(.mantine-Input-input) {
+  background: light-dark(rgb(255 255 255 / 0.45), rgb(0 0 0 / 0.12));
+  border-color: var(--check-rule);
+  color: inherit;
+}
+
+.checkFace :global(.mantine-Input-input):not(textarea):hover {
+  border-bottom-color: var(--check-ink);
+}
+
+.checkFace :global(.mantine-Input-input):focus,
+.checkFace :global(.mantine-Input-input):focus-within {
+  background: var(--lb-raised);
+  border-color: var(--mantine-primary-color-filled);
+  border-radius: 4px;
+}
+
+/* The bank's name and the check's corner details, printed on the face. */
+.checkBank {
+  grid-column: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-self: start;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.checkBank strong {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+/* The amount in words, on its rule, ending in DOLLARS as printed checks do. */
+.wordsLine {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.wordsLine .words {
+  flex: 1;
+}
+
+.dollars {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding-bottom: 6px;
+  opacity: 0.75;
+}
+
+/* The signature line at the lower right, and the MICR band along the bottom. */
+.signature {
+  align-self: end;
+  border-top: 1px solid var(--check-rule);
+  padding-top: 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  opacity: 0.7;
+}
+
+.micr {
+  grid-column: 1 / -1;
+  margin: 2px -24px -16px;
+  padding: 8px 24px 9px;
+  border-top: 1px dashed var(--check-rule);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  opacity: 0.55;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
 /* The other forms' headers: name wide, then date / number / amount; memo and address span. */
 .headerGrid {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  gap: 12px 16px;
   align-items: end;
-  padding: var(--mantine-spacing-md);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-md);
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  padding: 16px;
+  border: 1px solid var(--lb-border);
+  border-radius: 10px;
+  background: var(--lb-inset);
+}
+
+/*
+ * A sales form's head, laid out like the printed document: the customer
+ * across the top with the date and number at the right, Bill To and Ship To
+ * side by side, then the strip of small fields (P.O., terms, due date, rep,
+ * ship date) along the bottom.
+ */
+.docHeader {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+  padding: 16px;
+  border: 1px solid var(--lb-border);
+  border-radius: 10px;
+  background: var(--lb-inset);
+}
+
+.span3 {
+  grid-column: span 3;
 }
 
 .headerGrid .wide {
@@ -57,10 +315,10 @@
 
 /* A tinted box of fields that stack (an item's purchase and sale sides), styled like the header grid. */
 .panel {
-  padding: var(--mantine-spacing-md);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-md);
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  padding: 16px;
+  border: 1px solid var(--lb-border);
+  border-radius: 10px;
+  background: var(--lb-inset);
 }
 
 /* Totals under a sales form's lines. */
@@ -84,9 +342,11 @@
 }
 
 .totals .grand {
-  font-size: var(--mantine-font-size-lg);
+  font-size: 18px;
   font-weight: 700;
-  border-top: 1px solid var(--mantine-color-text);
+  letter-spacing: -0.01em;
+  padding-top: 4px;
+  border-top: 2px solid var(--lb-text);
 }
 
 /* A table row that selects on click (Pay Bills' detail panel). */
@@ -123,16 +383,36 @@
 }
 
 .words {
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--check-rule, var(--lb-border));
   padding: 4px 2px;
-  font-style: italic;
-  min-height: 28px;
-  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 30px;
+  color: inherit;
+  letter-spacing: 0.01em;
 }
 
+/* The footer: Clear at the left, Save & New / Save & Close at the right, stuck to the window's bottom. */
 .actions {
-  border-top: 1px solid var(--mantine-color-default-border);
-  padding-top: var(--mantine-spacing-sm);
+  position: sticky;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin: auto calc(-1 * var(--lb-form-pad, 16px)) 0;
+  padding: 10px var(--lb-form-pad, 16px);
+  background: color-mix(in srgb, var(--lb-sheet) 90%, transparent);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--lb-divider);
+}
+
+.actionsStart {
+  flex: 0 0 auto;
+}
+
+.actionsEnd {
+  flex: 1;
 }
 
 /*
@@ -165,4 +445,9 @@
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-md);
   background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+/* A disabled quiet button in the footer (Clear with nothing to clear) is just dim text. */
+.actions :global(.mantine-Button-root[data-variant='subtle']:disabled) {
+  background: transparent;
 }

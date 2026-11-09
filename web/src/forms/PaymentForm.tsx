@@ -44,7 +44,7 @@ import {
   type PaymentDraft,
   type PaymentType,
 } from './paymentDraft';
-import { FormBadges, TxnFormActions, useTxnForm } from './useTxnForm';
+import { FormBadges, TxnFormActions, TxnToolbar, useTxnForm } from './useTxnForm';
 import classes from './forms.module.css';
 
 export const PAYMENT_FORM_SLUG: Record<PaymentType, string> = { ReceivePayment: 'receive-payment', BillPaymentCheck: 'pay-bills', BillPaymentCreditCard: 'pay-bills' };
@@ -252,6 +252,7 @@ export function PaymentForm({ type, saved, initial }: { type: PaymentType; saved
 
   return (
     <div className={mobile ? classes.mobileForm : classes.form} data-testid={`form-${PAYMENT_FORM_SLUG[type]}`}>
+      <TxnToolbar form={form} title={type === 'ReceivePayment' ? 'Customer Payment' : 'Bill Payment'} />
       {form.banner}
       {header}
       {form.formErrors}
