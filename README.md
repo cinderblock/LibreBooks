@@ -32,6 +32,11 @@ keyboard-first data entry, with no subscription. MIT licensed.
 
   Several companies can be open at once, each in its own window ("New window"
   in the company list, or Shift+click a company; a new tab in a browser).
+- **Familiar, but modern.** QuickBooks' menu bar, icon bar, Home page workflow,
+  form toolbars (Previous/Next, Save & Close, Save & New), registers, centers
+  and Report Center are all where a QuickBooks user expects them, drawn fresh:
+  light and dark themes, dense controls, and every main window checked against
+  WCAG 2.2 AA.
 - **Phones are first class.** The web UI is built for a phone as much as for a
   desk: snap a receipt, check a balance, enter a bill.
 - **Keyboard first.** QuickBooks' shortcuts (Ctrl+W write checks, Ctrl+I
