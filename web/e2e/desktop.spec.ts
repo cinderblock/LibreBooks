@@ -1368,3 +1368,84 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(failures).toEqual([]);
   });
 }
+
+// Mantine's CSS is loaded per component (src/theme/mantineStyles.ts). The unit
+// test checks the imports statically; this checks the result: every Mantine
+// class (`m_xxxxxxxx`) on screen, in the main windows and in the popups they
+// open, has its rules on the page. A missing stylesheet would otherwise only
+// show as an unstyled control.
+const MANTINE_CLASSES_WITH_RULES = new Set(
+  ['core/styles.css', 'dates/styles.css', 'notifications/styles.css', 'spotlight/styles.css'].flatMap((f) =>
+    [...readFileSync(new URL(`../node_modules/@mantine/${f}`, import.meta.url), 'utf8').matchAll(/\.(m_[0-9a-f]{8})/g)].map((m) => m[1]!),
+  ),
+);
+
+/** Mantine classes in the DOM that no loaded stylesheet mentions, with the component each is on. */
+async function unstyledMantineClasses(page: Page): Promise<string[]> {
+  const { inDom, styled } = await page.evaluate(() => {
+    // class → the component's static class beside it (mantine-Tabs-root), to name it in a failure.
+    const inDom = new Map<string, string>();
+    for (const el of document.querySelectorAll('[class*="m_"]')) {
+      const name = [...el.classList].find((c) => c.startsWith('mantine-')) ?? '?';
+      for (const c of el.classList) if (/^m_[0-9a-f]{8}$/.test(c) && !inDom.has(c)) inDom.set(c, name);
+    }
+    const styled = new Set<string>();
+    const scan = (rules: CSSRuleList) => {
+      for (const r of rules) {
+        if (r instanceof CSSStyleRule) for (const m of r.selectorText.matchAll(/\.(m_[0-9a-f]{8})/g)) styled.add(m[1]!);
+        if ('cssRules' in r) scan((r as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) scan(sheet.cssRules);
+    return { inDom: [...inDom], styled: [...styled] };
+  });
+  const have = new Set(styled);
+  return inDom.filter(([c]) => MANTINE_CLASSES_WITH_RULES.has(c) && !have.has(c)).map(([c, name]) => `.${c} (${name})`);
+}
+
+test('every Mantine component on screen has its stylesheet', async ({ page }) => {
+  test.setTimeout(120_000);
+  const failures: string[] = [];
+  const check = async (where: string) => {
+    for (const c of await unstyledMantineClasses(page)) failures.push(`${where}: ${c}`);
+  };
+  for (const path of AXE_SCREENS) {
+    await start(page, `/c/00000000-0000-4000-8000-00000000c0de${path}`);
+    await page.waitForTimeout(300);
+    await check(path);
+  }
+  // Popups: a menu, the command palette, a combobox's list, QuickFill, the date picker, the bill's Items tab.
+  await start(page);
+  await page.getByRole('menubar').getByText('Vendors', { exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /Enter Bills/ })).toBeVisible();
+  await check('Vendors menu');
+  await page.getByRole('menuitem', { name: /Enter Bills/ }).click();
+  const form = page.getByTestId('form-bill');
+  await form.getByRole('combobox', { name: 'Terms' }).click();
+  await expect(page.getByRole('option', { name: 'Net 15' })).toBeVisible();
+  await check('Terms list');
+  await page.getByRole('option', { name: 'Net 15' }).click();
+  const vendor = form.getByRole('combobox', { name: 'Vendor' });
+  await vendor.click();
+  await vendor.pressSequentially('bo');
+  await expect(page.getByRole('dialog').getByRole('listbox')).toBeVisible();
+  await page.waitForTimeout(200);
+  await check('Vendor QuickFill');
+  await page.keyboard.press('Tab');
+  await form.getByRole('tab', { name: /Items/ }).click();
+  await check('Items tab');
+  await form.getByRole('button', { name: 'Open calendar' }).first().click();
+  const calendar = page.locator('.mantine-Popover-dropdown').filter({ has: page.locator('.mantine-DatePicker-month') });
+  await expect(calendar).toBeVisible();
+  await check('date picker');
+  await form.getByRole('heading', { name: 'Bill' }).click(); // outside: closes the calendar
+  await expect(calendar).toBeHidden();
+  await page.locator('[aria-label="Close Enter Bills"]').click(); // unsaved: it asks first
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
+  await check('unsaved-changes dialog');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByRole('button', { name: /^Search/ }).click();
+  await expect(page.getByPlaceholder(/Go to a form/)).toBeVisible();
+  await check('command palette');
+  expect(failures).toEqual([]);
+});
