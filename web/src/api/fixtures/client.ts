@@ -582,6 +582,9 @@ export class FixtureApiClient implements ApiClient {
     }
     const used =
       rows.some((r) => r.parent_id === id) ||
+      // A payroll item's accounts and agency, a sales rep's name.
+      this.lists['payroll-items'].some((p) => p.id !== id && [p.agency_id, p.expense_account_id, p.liability_account_id].includes(id)) ||
+      this.lists['sales-reps'].some((r) => r.entity_id === id) ||
       [...this.txnStore.values()].some(
         (s) =>
           s.txn.entity_id === id ||

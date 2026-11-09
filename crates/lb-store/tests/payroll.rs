@@ -328,3 +328,15 @@ fn merging_employees_moves_their_payroll_lines() {
         .unwrap();
     assert_eq!(ytd[&s.salary], Money(100_000));
 }
+
+#[test]
+fn an_agency_or_account_a_payroll_item_uses_cannot_be_deleted() {
+    let b = books();
+    let s = setup(&b);
+    let irs = b.read(|c| entities::get(c, s.irs)).unwrap();
+    let del = b.write(&me(), |w| entities::delete(w, s.irs, irs.edit_seq));
+    assert!(matches!(del, Err(StoreError::InUse { .. })), "{del:?}");
+    let acct = b.read(|c| accounts::get(c, s.liabilities)).unwrap();
+    let del = b.write(&me(), |w| accounts::delete(w, s.liabilities, acct.edit_seq));
+    assert!(matches!(del, Err(StoreError::InUse { .. })), "{del:?}");
+}
