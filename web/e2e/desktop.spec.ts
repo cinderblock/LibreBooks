@@ -682,7 +682,7 @@ test('a new bank account opens with its balance in one request; a new inventory 
   expect(await openingEntries()).toBe(before + 1);
   // An inventory part: On hand, Total value and as of ride with the create; the toast says what the store now holds.
   await page.getByRole('menubar').getByText('Lists', { exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Item List' }).click();
+  await page.getByRole('menuitem', { name: 'Item List', exact: true }).click();
   await expect(page.getByTestId('item-list')).toBeVisible();
   await page.keyboard.press('Alt+Shift+N');
   const item = page.getByTestId('record-item');
