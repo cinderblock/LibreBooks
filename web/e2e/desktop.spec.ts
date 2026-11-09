@@ -1159,6 +1159,49 @@ test('a bill is entered for received items: Select receipt brings the receipt in
   await expect(page.getByRole('dialog', { name: 'Item Receipts to Bill' })).toContainText('Every item receipt for this vendor has been billed.');
 });
 
+test('purchase tabs: a tab is drawn when first shown and keeps its lines; a saved all-item check reopens on Items', async ({ page }) => {
+  await start(page, '/c/00000000-0000-4000-8000-00000000c0de/checks/new');
+  const form = page.getByTestId('write-checks');
+  const panel = (name: 'expenses' | 'items') => form.locator(`[role="tabpanel"][id$="-panel-${name}"]`);
+  // The Items grid isn't drawn until its tab is shown.
+  await expect(panel('expenses').getByRole('textbox', { name: 'Amount, line 1' })).toBeVisible();
+  await expect(panel('items').locator('input')).toHaveCount(0);
+  const payee = form.getByRole('combobox', { name: 'Payee' });
+  await payee.pressSequentially('Hardwood');
+  await expect(payee).toHaveValue('Hardwood Supply Co');
+  await page.keyboard.press('Tab');
+  // The vendor's last bill is recalled, all items: the label totals the undrawn tab.
+  await expect(form.getByRole('tab', { name: /Items/ })).not.toContainText('0.00');
+  await expect(panel('items').locator('input')).toHaveCount(0);
+  await form.getByRole('tab', { name: /Items/ }).click();
+  const item = form.getByRole('combobox', { name: 'Item, line 1' });
+  await expect(item).toHaveValue('Lumber:Walnut');
+  const qty = form.getByRole('textbox', { name: 'Qty, line 1' });
+  await qty.click();
+  await qty.fill('2');
+  await page.keyboard.press('Tab');
+  const cost = form.getByRole('textbox', { name: 'Cost, line 1' });
+  await cost.fill('10');
+  await page.keyboard.press('Tab');
+  await expect(form.getByRole('textbox', { name: 'Amount, line 1' })).toHaveValue('20.00');
+  const total = (await form.getByRole('tab', { name: /Items/ }).innerText()).replace(/^Items\s*/, '');
+  await expect(form.getByRole('textbox', { name: 'Check amount' })).toHaveValue(total);
+  // Away and back: the grid stayed, with its lines.
+  await form.getByRole('tab', { name: /Expenses/ }).click();
+  await expect(panel('items')).toBeHidden();
+  await form.getByRole('tab', { name: /Items/ }).click();
+  await expect(qty).toHaveValue('2');
+  await page.keyboard.press('Alt+A'); // Save & Close
+  await expect(page.getByText(`for $${total} saved`)).toBeVisible();
+  // Reopened, a check with only item lines shows Items, and its Expenses grid waits.
+  const hardwood = await page.evaluate(() => (window as unknown as { __librebooks: { find(k: string, n: string): string } }).__librebooks.find('entity', 'Hardwood Supply Co'));
+  await openTxn(page, await findTxn(page, { types: ['Check'], entity_id: hardwood, descending: true }));
+  const saved = page.getByTestId('write-checks');
+  await expect(saved.getByRole('tab', { name: /Items/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(saved.getByRole('combobox', { name: 'Item, line 1' })).toHaveValue('Lumber:Walnut');
+  await expect(saved.locator('[role="tabpanel"][id$="-panel-expenses"] input')).toHaveCount(0);
+});
+
 test('a sales order is created from an estimate: the lines are copied, unlinked, and the estimate keeps its progress', async ({ page }) => {
   await start(page);
   await openTxn(page, await findTxn(page, { types: ['Estimate'] }));

@@ -854,10 +854,25 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
   );
 }
 
-/** The Expenses / Items tabs with their totals; errors colour the tab that has them. */
-function PurchaseTabs({ errors, initial, expensesTotal: et, itemsTotal: it, expenses, items }: { errors: FormErrors; initial: 'expenses' | 'items'; expensesTotal: number; itemsTotal: number; expenses: ReactNode; items: ReactNode }) {
+type PurchaseTab = 'expenses' | 'items';
+
+/**
+ * The Expenses / Items tabs with their totals; errors colour the tab that has
+ * them. A tab's grid is drawn the first time it's shown, not when the form
+ * opens (most forms only ever use one), and stays mounted after that so its
+ * place, focus and scroll survive switching. The lines themselves live in the
+ * draft, so totals and errors are right for a tab never opened.
+ */
+function PurchaseTabs({ errors, initial, expensesTotal: et, itemsTotal: it, expenses, items }: { errors: FormErrors; initial: PurchaseTab; expensesTotal: number; itemsTotal: number; expenses: ReactNode; items: ReactNode }) {
+  const [tab, setTab] = useState<PurchaseTab>(initial);
+  const [shown, setShown] = useState<ReadonlySet<PurchaseTab>>(() => new Set([initial]));
+  const show = (v: string | null) => {
+    if (v !== 'expenses' && v !== 'items') return;
+    setTab(v);
+    setShown((s) => (s.has(v) ? s : new Set([...s, v])));
+  };
   return (
-    <Tabs defaultValue={initial} keepMounted>
+    <Tabs value={tab} onChange={show} keepMounted>
       <Tabs.List>
         <Tabs.Tab value="expenses" color={gridHasErrors(errors, 'expenses') ? 'red' : undefined}>
           Expenses <Text span fw={600}>{formatMoney(et)}</Text>
@@ -867,10 +882,10 @@ function PurchaseTabs({ errors, initial, expensesTotal: et, itemsTotal: it, expe
         </Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="expenses" pt="xs">
-        {expenses}
+        {shown.has('expenses') && expenses}
       </Tabs.Panel>
       <Tabs.Panel value="items" pt="xs">
-        {items}
+        {shown.has('items') && items}
       </Tabs.Panel>
     </Tabs>
   );
