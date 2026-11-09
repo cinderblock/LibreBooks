@@ -267,3 +267,22 @@ body {
   --mantine-color-orange-light-color: #b03a0a;
   --mantine-color-yellow-light-color: #8a5300;
 }
+
+/* The pages before a company opens (sign-in, enrolment, the company list): a soft wash of the brand behind the card. */
+.lb-welcome {
+  background:
+    radial-gradient(60% 50% at 20% 0%, light-dark(rgb(23 132 82 / 0.10), rgb(39 165 109 / 0.12)), transparent 70%),
+    radial-gradient(50% 45% at 100% 100%, light-dark(rgb(23 132 82 / 0.07), rgb(39 165 109 / 0.08)), transparent 70%),
+    var(--lb-canvas);
+}
+
+/* The command palette's chosen row: the accent tint, as a list's selection is, not a slab of green. */
+.mantine-Spotlight-action[data-selected] {
+  background: var(--lb-row-selected);
+  color: var(--lb-text);
+  box-shadow: inset 3px 0 0 var(--lb-accent);
+}
+
+.mantine-Spotlight-action[data-selected] .mantine-Spotlight-actionDescription {
+  color: var(--lb-text-secondary);
+}

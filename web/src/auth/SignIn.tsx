@@ -57,8 +57,8 @@ export function SignIn() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Center mih="100dvh" p="md">
-      <Paper withBorder p="xl" radius="md" w={400} maw="100%">
+    <Center mih="100dvh" p="md" className="lb-welcome">
+      <Paper withBorder p="xl" radius="lg" shadow="lg" w={420} maw="100%">
         <Stack>
           <AlphaTitle>LibreBooks</AlphaTitle>
           <Text c="dimmed">Sign in with the passkey you set up for these books.</Text>

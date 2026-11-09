@@ -5,7 +5,7 @@
 // either way it is a NEW company, nothing existing is replaced, and the picker
 // opens it.
 
-import { Alert, Anchor, Button, Card, Center, FileInput, Group, Loader, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Center, FileInput, Group, Loader, Modal, Stack, Text, TextInput, Paper } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAppWindow, IconBuildingStore, IconChevronRight, IconFolderOpen, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -68,8 +68,9 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
     navigate(`/c/${encodeURIComponent(company.id)}/home`);
   };
   return (
-    <Center h="100dvh" p="md">
-      <Stack w={460} maw="100%" data-testid="company-picker">
+    <Center h="100dvh" p="md" className="lb-welcome">
+      <Paper withBorder p="xl" radius="lg" shadow="lg" w={500} maw="100%">
+      <Stack data-testid="company-picker">
         <AlphaTitle>Open a company</AlphaTitle>
         {companies.length === 0 && (
           <Text c="dimmed">
@@ -118,6 +119,7 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
         <NewCompanyModal opened={creating} onClose={() => setCreating(false)} onCreated={openNew} />
         <ImportCompanyModal opened={importing} onClose={() => setImporting(false)} onCreated={openNew} />
       </Stack>
+      </Paper>
     </Center>
   );
 }

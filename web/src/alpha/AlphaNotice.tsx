@@ -133,7 +133,8 @@ export function AlphaBadge({ size = 'sm' }: { size?: 'xs' | 'sm' | 'md' }) {
 /** A page title with the badge beside it (sign-in, enrolment, the company list). */
 export function AlphaTitle({ children }: { children: ReactNode }) {
   return (
-    <Group gap="xs" align="center" wrap="nowrap">
+    <Group gap={10} align="center" wrap="nowrap">
+      <img src="/icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8, boxShadow: '0 1px 3px rgb(16 24 40 / 0.2)', flex: '0 0 auto' }} />
       <Title order={2}>{children}</Title>
       <AlphaBadge size="md" />
     </Group>
