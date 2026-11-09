@@ -316,10 +316,16 @@ Phases are ordered; each ends usable. **Current step is marked ▶.**
     4. Customer statements (Statement Charges exist; generating statements doesn't).
     5. 1099s: the 1099 Detail report, account-to-box mapping, 1099-NEC and 1096
        print. Wanted before January filing.
-    6. Payroll, step one (decision 15): import or enter pay runs; forms for
-       paychecks and liability checks (the types and posting rules exist; the
-       Pay Employees menu entry is a placeholder); payroll items
-       (`PayrollItemWage` is not imported yet).
+    6. ~~Payroll, step one (decision 15)~~ **done 2026-11-09**
+       (`plans/payroll.md`): the Payroll Item List; paychecks and liability
+       checks with payroll item lines and their posting rules; Pay Employees
+       (a whole run filled from each employee's last paycheck, saved in one
+       write), Pay Liabilities, the paycheck and liability check forms; a
+       provider-CSV import with column mapping; Payroll Summary, Payroll
+       Detail, Payroll Liability Balances, Employee Earnings Summary; QBD
+       import of payroll items, and of paychecks and liability checks through
+       the Journal report (not yet seen live). Step two, the calculation
+       engine, is 8d.
   - **8b: QBD features planned, not built**: forms for Pay Sales Tax, Adjust
     Inventory, Build Assemblies and Weekly Timesheet (all four are types in
     lb-core already); budgets and budget-vs-actual; multi-currency (only a
@@ -333,7 +339,7 @@ Phases are ordered; each ends usable. **Current step is marked ▶.**
   - **8c: reports QBD has that we don't** (46 in the catalog today):
     Reconciliation and Discrepancy, Open Sales Orders / Open Purchase Orders,
     Inventory Stock Status and Valuation Detail, Sales by Rep, 1099 Detail,
-    budget reports, time and payroll reports, Unbilled Costs by Job, Estimates
+    budget reports, time reports, Unbilled Costs by Job, Estimates
     by Job.
   - **8d: beyond QBD, worth adding** (from `plans/landscape.md`): payroll
     calculation (decision 15, step two); migration in from QuickBooks Online's

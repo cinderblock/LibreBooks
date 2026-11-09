@@ -98,17 +98,22 @@ Built here:
    `/payroll/liabilities`, `/payroll/pay-run`, preview context; api tests;
    `plans/api.md`.
 4. [x] Generated types (`c468f10`, steps 1–4).
-5. [ ] lb-reports: the four payroll reports + tests, and their fixture-mode
-   mirrors in `web/src/api/fixtures/reports.ts`. **Delegated** to a background
-   agent in its own worktree (ids `PayrollSummary`, `PayrollDetail`,
-   `PayrollLiabilityBalances`, `EmployeeEarningsSummary`); merge its branch.
-6. [ ] lb-qbd: `PayrollItemWage` / `PayrollItemNonWage` lists; paychecks and
-   liability checks from the Journal report; fake QuickBooks; tests.
-   **Delegated** to a background agent in its own worktree; merge its branch.
-7. [ ] **Current:** Web: payroll item list + editor; paycheck form; pay run; pay
-   liabilities; CSV import with mapping; fixture API; menus, Home, palette,
-   Employee Center; e2e + axe.
-8. [ ] README, `plans/librebooks.md` roadmap, this plan closed.
+5. [x] lb-reports: the four payroll reports + tests, and their fixture-mode
+   mirrors (`ff147ed`, `4d6bc1c`, merged `22e7140`; menu `6813d90`). Ids
+   `PayrollSummary`, `PayrollDetail`, `PayrollLiabilityBalances`,
+   `EmployeeEarningsSummary`, category Employees & Payroll, default dates
+   this calendar year to date. Details in `plans/reports.md`.
+6. [x] lb-qbd: `PayrollItemWage` / `PayrollItemNonWage` lists; paychecks and
+   liability checks from the Journal report, each tied back to the journal's
+   postings or refused; fake QuickBooks; tests (`50ee4de`, `9451a50`, merged
+   `e09490c`). **Not seen live**: the qbXML request is from Intuit's schema
+   as remembered; `plans/qbd-import.md` "Payroll over qbXML" lists what to
+   confirm on a real QuickBooks.
+7. [x] Web: payroll item list + editor; paycheck form; pay run; pay
+   liabilities and the liability check form; CSV import with column mapping;
+   fixture API and seed; menus, Home, palette, Employee Center; unit tests,
+   e2e + axe (`198a858`, `c4166a5`, `2b9aa41`).
+8. [x] README, `plans/librebooks.md` roadmap, this plan.
 
 ## Findings / gotchas
 
@@ -119,24 +124,59 @@ Built here:
   general detail reports are the route.
 - qbXML's `PayrollItemNonWageRet` has no "paid by" or agency: a tax item with an
   expense account is company-paid, one without is withheld from the employee.
+- A file "older than" a migration in tests must drop every later table:
+  `older_files_get_their_orders_open_balances_on_open` drops `payroll_line`
+  too now (it fakes a version-3 file).
+- `payroll_line.entity_id` is a foreign key: merging names must repoint it
+  (`e275b22`). And `hier::is_referenced` only searched transactions, so a
+  vendor or account a payroll item (or sales rep) used could be deleted; it
+  now searches the small lists' JSON too (`e70832d`).
+- `forms/payRun.ts` and `forms/PayRun.tsx` collide on Windows (case-
+  insensitive): the model is `payRunDraft.ts`.
+- Mantine 9's `Collapse` takes `expanded`, not `in`.
+- A menu label containing another ("Payroll Item List" ⊃ "Item List") breaks
+  e2e locators that match by substring; the Item List test now matches exactly.
+- The CSV import parses in the browser (the mapping needs the company's items
+  and names anyway) and saves through `POST /payroll/pay-run`, so fixture mode
+  and the server behave alike. Withholding columns are taken as their size
+  (providers print them both signs); earnings keep their sign.
+- The Bash tool rejects heredocs with some quote mixes; write Python edit
+  scripts to the scratchpad and run them.
 
 ## Progress log
 
 - [x] Read the plans; designed the model (above)
 - [x] Core, store, server, API tests, generated types (`c468f10`)
-- [ ] Web (in progress: drafts and forms written, not yet wired or checked)
-- [ ] Reports branch merged
-- [ ] QBD import branch merged
+- [x] Web: forms, lists, import, fixtures, menus, Home, e2e (`198a858`,
+      `c4166a5`, `2b9aa41`); merge/delete reference fixes (`e275b22`,
+      `e70832d`)
+- [x] Reports branch merged (`22e7140`), wired into fixture mode and the
+      Reports menu (`6813d90`)
+- [x] QBD import branch merged (`e09490c`)
+- [x] Merged tree: cargo test (core, store, reports, qbd, server), workspace
+      clippy, web check (311 unit tests), e2e 72/72 (desktop + 375px, axe light and dark)
 
 ## Open questions for the user
 
 (none)
 
-- A file "older than" a migration in tests must drop every later table:
-  `older_files_get_their_orders_open_balances_on_open` drops `payroll_line`
-  too now (it fakes a version-3 file).
-- The Bash tool rejects heredocs with some quote mixes; write Python edit
-  scripts to the scratchpad and run them.
+## Known leftovers (not blocking step one)
+
+- Earnings lines have no Customer:Job or class column yet (QBD's job costing
+  of wages); `TxnLine.class_id` is carried but not shown.
+- Direct deposit items aren't modelled (QBD's Direct Deposit non-wage type).
+- Liability adjustments (QBD's `LiabilityAdjustment`) and year-to-date
+  opening amounts (`YTDAdjustment`) aren't types yet.
+- Paychecks don't print yet (the document pipeline, 8a item 1).
+- QBD import: the Journal report carries no pay period, rate or line ids, so
+  imported paychecks have none; direct-deposit paychecks, and a company item
+  whose liability side QuickBooks posted to another account, won't tie and
+  are refused with an error (see `plans/qbd-import.md`).
+- Reports: the Payroll Summary has no Rate sub-column; Payroll Detail sorts
+  by date only.
+- A unit test failed once in `bun run check` right after the reports merge
+  and didn't reproduce in seven reruns; the output wasn't kept, so which one
+  is unknown.
 
 ## Things not to do
 
