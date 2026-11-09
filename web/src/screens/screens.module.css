@@ -775,3 +775,30 @@
 .negativeText {
   color: var(--lb-negative);
 }
+
+/* A card or tile whose name is its button: the button's ::after covers the card, so all of it clicks. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.rcCard,
+.action {
+  position: relative;
+}
+
+.rcCard:has(.stretch:focus-visible),
+.action:has(.stretch:focus-visible) {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.action {
+  cursor: pointer;
+}

@@ -147,13 +147,15 @@ export function ReportCenter() {
               <div className={classes.rcGrid}>
                 {memo.map((m) => (
                   <div key={m.id} className={classes.rcCardWrap}>
-                    <UnstyledButton className={classes.rcCard} onClick={() => open(memorizedPath(m))} aria-label={m.name}>
+                    <div className={classes.rcCard}>
                       <span className={classes.rcThumb} data-memorized aria-hidden />
                       <span className={classes.rcText}>
-                        <span className={classes.rcName}>{m.name}</span>
+                        <UnstyledButton className={`${classes.rcName} ${classes.stretch}`} onClick={() => open(memorizedPath(m))}>
+                          {m.name}
+                        </UnstyledButton>
                         <span className={classes.rcDesc}>{catalog?.find((c) => c.id === (m.doc as ReportRequest).report)?.name ?? (m.doc as ReportRequest).report}</span>
                       </span>
-                    </UnstyledButton>
+                    </div>
                     <ActionIcon
                       className={classes.rcDelete}
                       variant="subtle"
@@ -175,14 +177,17 @@ export function ReportCenter() {
                 {(cat === null || query) && <h3 className={classes.rcSection}>{category}</h3>}
                 <div className={classes.rcGrid}>
                   {reports.map((r) => (
-                    <UnstyledButton key={r.id} className={classes.rcCard} onClick={() => open(paths.report(r.id))} aria-label={r.name}>
+                    // The whole card answers the pointer; the report's name is the button (its ::after covers the card).
+                    <div key={r.id} className={classes.rcCard}>
                       <span className={classes.rcThumb} data-kind={r.params.dates === 'AsOf' ? 'asof' : r.params.columns.length > 1 ? 'columns' : 'list'} aria-hidden />
                       <span className={classes.rcText}>
-                        <span className={classes.rcName}>{r.name}</span>
-                        <span className={classes.rcDesc}>{r.description}</span>
+                        <UnstyledButton className={`${classes.rcName} ${classes.stretch}`} onClick={() => open(paths.report(r.id))} aria-describedby={`rc-${r.id}-d`}>
+                          {r.name}
+                        </UnstyledButton>
+                        <span className={classes.rcDesc} id={`rc-${r.id}-d`}>{r.description}</span>
                         {r.params.default_dates && <span className={classes.rcDates}>{MACRO_LABELS.find(([m]) => m === r.params.default_dates)?.[1]}</span>}
                       </span>
-                    </UnstyledButton>
+                    </div>
                   ))}
                 </div>
               </section>

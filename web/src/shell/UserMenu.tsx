@@ -46,7 +46,7 @@ export function UserMenu() {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <UnstyledButton aria-label={`Signed in as ${user.display_name}`}>
+        <UnstyledButton aria-label={`${initials(user.display_name)}: signed in as ${user.display_name}`}>
           <Avatar size={26} radius="xl" color="teal">
             {initials(user.display_name)}
           </Avatar>

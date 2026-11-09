@@ -670,7 +670,7 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
             <div style={{ gridArea: '1 / 3' }}>{dateField}</div>
             <div style={{ gridArea: '2 / 3' }}>{amountField('$ Amount', 'Check amount')}</div>
             <div className={`${classes.full} ${classes.wordsLine}`}>
-              <div className={classes.words} aria-label="Amount in words">
+              <div className={classes.words} role="note" aria-label="Amount in words">
                 {total > 0 ? `${amountInWords(total)} ${'*'.repeat(Math.max(0, 60 - amountInWords(total).length))}` : ''}
               </div>
               <span className={classes.dollars}>DOLLARS</span>

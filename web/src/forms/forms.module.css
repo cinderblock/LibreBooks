@@ -407,11 +407,11 @@
 }
 
 .balanced {
-  color: var(--mantine-color-teal-7);
+  color: var(--lb-accent-text);
 }
 
 .unbalanced {
-  color: var(--mantine-color-red-7);
+  color: var(--lb-negative);
 }
 
 .words {

@@ -135,7 +135,7 @@ export function MoneyField(props: MoneyFieldProps) {
     ) : null;
 
   return (
-    <Popover opened={!!tape} position="bottom-end" withinPortal trapFocus={false} returnFocus={false} offset={2} shadow="sm">
+    <Popover withRoles={false} opened={!!tape} position="bottom-end" withinPortal trapFocus={false} returnFocus={false} offset={2} shadow="sm">
       <Popover.Target>
         <TextInput
           ref={ref}

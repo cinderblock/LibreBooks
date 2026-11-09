@@ -36,7 +36,7 @@ export const slate: MantineColorsTuple = [
 export const ink: MantineColorsTuple = [
   '#e4e7ed',
   '#bcc2cc',
-  '#949cab',
+  '#9ca4b2',
   '#6a7281',
   '#3d4451',
   '#2f3541',

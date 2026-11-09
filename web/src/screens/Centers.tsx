@@ -342,7 +342,7 @@ function NameDetail({ entity, balance, cfg, onEdit, onAddJob, phone }: { entity:
             {all.length === 0 ? 'No transactions yet.' : 'None match.'}
           </Text>
         ) : (
-          <div className={classes.txnScroll}>
+          <div className={classes.txnScroll} tabIndex={0} role="region" aria-label="Transactions">
             <Table highlightOnHover fz="sm" verticalSpacing={5} stickyHeader miw={phone ? 0 : 520}>
               <Table.Thead>
                 <Table.Tr>

@@ -176,7 +176,8 @@ function DesktopRegister({ account, lines, onOpen, onToggleCleared, onRecord, ed
   const r1 = oneLine ? classes.one : classes.r1;
   return (
     <div className={classes.wrap} data-one-line={oneLine || undefined}>
-      <div className={classes.head} role="row">
+      {/* The column names, for the eye; the grid below carries its own label, and each row reads as one cell. */}
+      <div className={classes.head} aria-hidden>
         <div className={r1}>
           <span>Date</span>
           <span>Number</span>
@@ -213,16 +214,20 @@ function DesktopRegister({ account, lines, onOpen, onToggleCleared, onRecord, ed
             const style = { position: 'absolute' as const, top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)`, height: vi.size };
             if (hasEntry && vi.index === lines.length) {
               return (
-                <div key="entry" style={style} className={classes.entry} data-entry id={`reg-row-${vi.index}`}>
-                  <EntryRow account={account} onRecord={onRecord!} onFocus={() => setSelected(vi.index)} />
+                <div key="entry" style={style} className={classes.entry} data-entry id={`reg-row-${vi.index}`} role="row" aria-label="New transaction">
+                  <div role="gridcell">
+                    <EntryRow account={account} onRecord={onRecord!} onFocus={() => setSelected(vi.index)} />
+                  </div>
                 </div>
               );
             }
             const l = lines[vi.index]! as Line;
             if (editing && vi.index === editingIndex && onSaveEdit && onCancelEdit) {
               return (
-                <div key={`edit-${l.txn_id}`} style={style} className={classes.entry} data-entry data-editing id={`reg-row-${vi.index}`}>
-                  <EntryRow account={account} initial={editing.entry} onRecord={onSaveEdit} onCancel={onCancelEdit} onFocus={() => setSelected(vi.index)} />
+                <div key={`edit-${l.txn_id}`} style={style} className={classes.entry} data-entry data-editing id={`reg-row-${vi.index}`} role="row" aria-label="Editing transaction">
+                  <div role="gridcell">
+                    <EntryRow account={account} initial={editing.entry} onRecord={onSaveEdit} onCancel={onCancelEdit} onFocus={() => setSelected(vi.index)} />
+                  </div>
                 </div>
               );
             }
@@ -244,6 +249,7 @@ function DesktopRegister({ account, lines, onOpen, onToggleCleared, onRecord, ed
                 }}
                 onDoubleClick={() => onOpen(l)}
               >
+                <div role="gridcell">
                 <div className={r1}>
                   <span>{formatDateShort(l.date)}</span>
                   <span>
@@ -278,6 +284,7 @@ function DesktopRegister({ account, lines, onOpen, onToggleCleared, onRecord, ed
                     <span className={`${classes.memo} ${classes.ellipsis}`}>{l.is_void ? `VOID: ${l.memo ?? ''}` : l.memo}</span>
                   </div>
                 )}
+                </div>
               </div>
             );
           })}

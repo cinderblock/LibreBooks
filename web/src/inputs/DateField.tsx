@@ -123,7 +123,7 @@ export function DateField(props: DateFieldProps) {
   const error = props.error ?? (invalid ? 'Not a date (try 10/19 or 101926)' : undefined);
 
   return (
-    <Popover opened={calendar} onChange={setCalendar} position="bottom-start" trapFocus returnFocus withinPortal shadow="md">
+    <Popover withRoles={false} opened={calendar} onChange={setCalendar} position="bottom-start" trapFocus returnFocus withinPortal shadow="md">
       <Popover.Target>
         <TextInput
           ref={ref}

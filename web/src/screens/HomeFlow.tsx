@@ -51,7 +51,7 @@ function Node({ step, i }: { step: Step; i: number }) {
   const open = useOpenWindow();
   const hint = useComboHint(step.command ?? 'palette.open');
   const tile = (
-    <UnstyledButton className={classes.node} onClick={() => open(step.path)} data-todo={step.todo || undefined} style={{ '--i': i } as CSSProperties} aria-label={step.label}>
+    <UnstyledButton className={classes.node} onClick={() => open(step.path)} data-todo={step.todo || undefined} style={{ '--i': i } as CSSProperties}>
       <span className={classes.nodeIcon}>
         {step.icon}
         {!!step.count && (
@@ -60,7 +60,10 @@ function Node({ step, i }: { step: Step; i: number }) {
           </Badge>
         )}
       </span>
-      <span className={classes.nodeLabel}>{step.label}</span>
+      <span className={classes.nodeLabel}>
+        {step.label}
+        {step.todo && <span className={classes.soon}>Coming soon</span>}
+      </span>
     </UnstyledButton>
   );
   const tip = step.todo ? 'Not built yet' : step.command && hint ? hint : null;

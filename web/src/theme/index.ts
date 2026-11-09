@@ -55,6 +55,8 @@ export const theme = createTheme({
   },
   cursorType: 'pointer',
   respectReducedMotion: true,
+  // A filled yellow or lime badge gets dark text, not white it can't carry.
+  autoContrast: true,
   // Inter (self-hosted, `@fontsource-variable/inter`) with optical sizing; sans-serif all the way down.
   fontFamily: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   fontFamilyMonospace: 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',

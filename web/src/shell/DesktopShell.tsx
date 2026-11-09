@@ -200,9 +200,7 @@ function WindowTabs() {
       <div
         key={w.key}
         ref={ref(w.key)}
-        role="tab"
-        aria-selected={active}
-        tabIndex={-1}
+        role="presentation"
         className={classes.tab}
         data-active={active || undefined}
         data-new={isNew(w.key) || undefined}
@@ -213,10 +211,16 @@ function WindowTabs() {
         }}
       >
         {state.dirty[w.key] && <span className={classes.dirtyDot} aria-label="Unsaved changes" />}
-        <span className={classes.tabTitle}>{title}</span>
+        {/* The tab itself is the title; the close button sits beside it, not inside it. */}
+        <span className={classes.tabTitle} role="tab" aria-selected={active} tabIndex={-1}>
+          {title}
+        </span>
         <CloseButton
           size="xs"
           className={classes.tabClose}
+          // A tab strip may hold only tabs: the close button is for the pointer; keys close a window with Ctrl+F4 or the Window menu.
+          tabIndex={-1}
+          aria-hidden
           aria-label={`Close ${title}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -264,7 +268,7 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
         <TopMenu run={run} onShortcuts={onShortcuts} />
         <span className={classes.spacer} />
         <Tooltip label="Search and go to anything">
-          <UnstyledButton className={classes.searchButton} onClick={() => spotlight.open()} aria-label="Search">
+          <UnstyledButton className={classes.searchButton} onClick={() => spotlight.open()}>
             <IconSearch size={14} />
             <span style={{ flex: 1 }}>Search…</span>
             {paletteHint && <Kbd size="xs">{paletteHint}</Kbd>}

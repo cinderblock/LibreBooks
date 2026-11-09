@@ -282,8 +282,21 @@
   outline-offset: -2px;
 }
 
-.node[data-todo] {
-  opacity: 0.5;
+.node[data-todo] .nodeIcon {
+  opacity: 0.45;
+}
+
+.node[data-todo] .nodeLabel {
+  color: var(--lb-text-muted);
+}
+
+.soon {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--lb-text-muted);
 }
 
 .side {

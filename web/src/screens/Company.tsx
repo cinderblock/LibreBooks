@@ -6,7 +6,7 @@ import { Alert, Button, Card, Group, Modal, SegmentedControl, SimpleGrid, Skelet
 import { notifications } from '@mantine/notifications';
 import { IconArrowsJoin, IconCloudUpload, IconDatabaseExport, IconFileImport, IconLink, IconLock, IconPaperclip, IconPencil, IconServer, IconUsers } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, useId } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError, isApiError } from '~/api/errors';
 import { useClosingDate, useCompanyInfo, useInvalidate, useIsAdmin } from '~/api/hooks';
@@ -217,16 +217,18 @@ function ClosingDateCard({ admin }: { admin: boolean }) {
 
 function AdminLink({ icon, label, hint, path }: { icon: ReactNode; label: string; hint: string; path: string }) {
   const open = useOpenWindow();
+  const id = useId();
   return (
-    <UnstyledButton className={classes.action} onClick={() => open(path)} aria-label={label}>
+    // The tile answers the pointer; its label is the button (the ::after covers the tile).
+    <div className={classes.action}>
       <div className={classes.actionIcon}>{icon}</div>
-      <Text size="sm" fw={500}>
+      <UnstyledButton className={classes.stretch} onClick={() => open(path)} aria-describedby={`${id}-h`} fz="sm" fw={500}>
         {label}
-      </Text>
-      <Text size="xs" c="dimmed" ta="center">
+      </UnstyledButton>
+      <Text size="xs" c="dimmed" ta="center" id={`${id}-h`}>
         {hint}
       </Text>
-    </UnstyledButton>
+    </div>
   );
 }
 

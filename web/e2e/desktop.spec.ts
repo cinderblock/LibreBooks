@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
 
 // Fixture mode with no simulated latency; the browser keymap (a plain browser).
 async function start(page: Page, path = '/') {
@@ -9,7 +10,8 @@ async function start(page: Page, path = '/') {
 
 test('home shows balances, the menu bar and the window tabs', async ({ page }) => {
   await start(page);
-  await expect(page.getByText('Bank and credit card accounts')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account balances' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Workflow' }).getByRole('button', { name: 'Enter Bills' })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Home/ })).toBeVisible();
   for (const m of ['Company', 'Customers', 'Vendors', 'Banking', 'Reports', 'Lists', 'Window', 'Help']) {
     await expect(page.getByRole('menubar').getByText(m, { exact: true })).toBeVisible();
@@ -1336,3 +1338,33 @@ test.describe('the alpha notice', () => {
     await expect(notice).toBeHidden();
   });
 });
+
+// Accessibility: every main window passes axe's WCAG 2.2 AA rules, light and dark.
+const AXE_SCREENS = [
+  '/home',
+  '/accounts',
+  '/accounts/00000000-0000-4000-8000-000000000001/register',
+  '/customers',
+  '/checks/new',
+  '/forms/invoice/new',
+  '/forms/bill/new',
+  '/forms/journal/new',
+  '/reports',
+  '/reports/ProfitAndLoss',
+  '/lists/items',
+  '/company',
+];
+for (const scheme of ['light', 'dark'] as const) {
+  test(`every main window passes axe (WCAG 2.2 AA), ${scheme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    const failures: string[] = [];
+    for (const path of AXE_SCREENS) {
+      await start(page, `/c/00000000-0000-4000-8000-00000000c0de${path}`);
+      await page.waitForTimeout(400);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      for (const v of r.violations) failures.push(`${path}: ${v.id} — ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`);
+    }
+    expect(failures).toEqual([]);
+  });
+}
