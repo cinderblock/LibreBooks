@@ -1563,3 +1563,24 @@ test('every Mantine component on screen has its stylesheet', async ({ page }) =>
   await check('command palette');
   expect(failures).toEqual([]);
 });
+
+test("Esc in a date field's calendar closes the calendar, not the window", async ({ page }) => {
+  await start(page, '/c/00000000-0000-4000-8000-00000000c0de/forms/bill/new');
+  const form = page.getByTestId('form-bill');
+  await form.getByRole('textbox', { name: 'Memo', exact: true }).fill('unsaved');
+  // Opened from its button: Esc inside the calendar.
+  await form.getByRole('button', { name: 'Open calendar' }).first().click();
+  await expect(page.locator('.mantine-DatePicker-calendar, .mantine-DatePicker-levelsGroup').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mantine-DatePicker-levelsGroup')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toHaveCount(0);
+  // Opened from the keyboard (Alt+↓) with the caret in the field.
+  const date = form.getByRole('textbox', { name: 'Date', exact: true });
+  await date.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(page.locator('.mantine-DatePicker-levelsGroup')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mantine-DatePicker-levelsGroup')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toHaveCount(0);
+  await expect(form).toBeVisible();
+});

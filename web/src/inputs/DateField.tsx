@@ -108,6 +108,13 @@ export function DateField(props: DateFieldProps) {
       }
     }
     if (e.key === 'Enter') commit();
+    if (e.key === 'Escape' && calendar) {
+      // An open calendar takes the Esc; the window's close never sees it.
+      e.preventDefault();
+      e.stopPropagation();
+      setCalendar(false);
+      return;
+    }
     if (e.key === 'Escape' && text !== formatDate(value)) {
       // First Esc undoes the typing; the next one reaches the window.
       e.preventDefault();
@@ -123,7 +130,7 @@ export function DateField(props: DateFieldProps) {
   const error = props.error ?? (invalid ? 'Not a date (try 10/19 or 101926)' : undefined);
 
   return (
-    <Popover withRoles={false} opened={calendar} onChange={setCalendar} position="bottom-start" trapFocus returnFocus withinPortal shadow="md">
+    <Popover withRoles={false} opened={calendar} onChange={setCalendar} position="bottom-start" trapFocus returnFocus withinPortal shadow="md" closeOnEscape={false}>
       <Popover.Target>
         <TextInput
           ref={ref}
@@ -173,7 +180,16 @@ export function DateField(props: DateFieldProps) {
           {...props.inputProps}
         />
       </Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown
+        // Esc closes the calendar only (Mantine's own Esc handling is off so the window's close shortcut can't see it too).
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          e.stopPropagation();
+          setCalendar(false);
+          inputEl.current?.focus();
+        }}
+      >
         <DatePicker
           value={parseTypedDate(text, today) ?? value}
           defaultDate={parseTypedDate(text, today) ?? value ?? today}
