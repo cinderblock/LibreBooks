@@ -55,12 +55,13 @@ describe('fixture books', () => {
   test('the catalog lists every report once with its options', async () => {
     const api = make();
     const c = await api.reportCatalog(co);
-    expect(c.length).toBe(46);
-    expect(new Set(c.map((e) => e.id)).size).toBe(46);
+    expect(c.length).toBe(50);
+    expect(new Set(c.map((e) => e.id)).size).toBe(50);
     const pl = c.find((e) => e.id === 'ProfitAndLoss')!;
     expect(pl.params.basis && pl.params.comparisons && pl.params.percent_of_income).toBe(true);
     expect(c.find((e) => e.id === 'BalanceSheet')!.params.dates).toBe('AsOf');
     expect(c.filter((e) => e.category === 'Lists').length).toBe(4);
+    expect(c.filter((e) => e.category === 'EmployeesAndPayroll').map((e) => e.id)).toEqual(['PayrollSummary', 'PayrollDetail', 'PayrollLiabilityBalances', 'EmployeeEarningsSummary']);
     // Every report in the catalog runs in fixture mode.
     for (const e of c) {
       const req = e.id === 'AccountQuickReport' ? { ...defaultRequest(e.id), filters: { ...defaultRequest(e.id).filters, accounts: [api.find('account', 'Checking')!] } } : e.id === 'JobProfitabilityDetail' ? { ...defaultRequest(e.id), filters: { ...defaultRequest(e.id).filters, names: [api.find('entity', 'Acme Corp')!] } } : defaultRequest(e.id);

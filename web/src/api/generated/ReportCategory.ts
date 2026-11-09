@@ -3,4 +3,4 @@
 /**
  * QBD's Reports menu sections.
  */
-export type ReportCategory = "CompanyAndFinancial" | "CustomersAndReceivables" | "Sales" | "Jobs" | "VendorsAndPayables" | "Purchases" | "Inventory" | "Banking" | "AccountantAndTaxes" | "Lists";
+export type ReportCategory = "CompanyAndFinancial" | "CustomersAndReceivables" | "Sales" | "Jobs" | "VendorsAndPayables" | "Purchases" | "Inventory" | "EmployeesAndPayroll" | "Banking" | "AccountantAndTaxes" | "Lists";
