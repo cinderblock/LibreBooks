@@ -1339,6 +1339,121 @@ test.describe('the alpha notice', () => {
   });
 });
 
+// ---- Payroll (plans/payroll.md) -----------------------------------------------
+
+const PAYROLL_CO = '/c/00000000-0000-4000-8000-00000000c0de';
+
+test("pay one employee: the paycheck fills in from their last one", async ({ page }) => {
+  await start(page, `${PAYROLL_CO}/forms/paycheck/new`);
+  const form = page.getByTestId('form-paycheck');
+  await expect(form.getByRole('combobox', { name: 'Bank account' })).toHaveValue('Checking');
+  const employee = form.getByRole('combobox', { name: 'Employee' });
+  await expect(employee).toBeFocused();
+  await employee.pressSequentially('Lee, J');
+  await page.keyboard.press('Tab');
+  await expect(form.getByTestId('paycheck-from-last')).toBeVisible();
+  // Last paycheck: 2,400.00 salary less 547.60 taxes and 85.00 health.
+  await expect(form.getByTestId('paycheck-net')).toHaveText('$1,767.40');
+  await expect(form.getByRole('combobox', { name: 'Item Name, line 1' }).first()).toHaveValue('Salary');
+  // A bonus this time: the percent taxes follow the wages.
+  const earnings = form.getByRole('table', { name: 'Earnings' });
+  await earnings.getByRole('combobox', { name: 'Item Name, line 2' }).pressSequentially('Bonus');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await earnings.getByRole('textbox', { name: 'Amount, line 2' }).fill('100.00');
+  await earnings.getByRole('textbox', { name: 'Amount, line 2' }).press('Tab');
+  // 2,500.00 wages: Social Security employee 6.2% is now 155.00.
+  await expect(form.getByRole('table', { name: 'Employee Taxes' }).getByRole('textbox', { name: 'Amount, line 2' })).toHaveValue('155.00');
+  await page.keyboard.press('Alt+A');
+  await expect(page.getByText(/Paycheck \d+ for \$1,8\d\d\.\d\d net saved/)).toBeVisible();
+  await expect(form).toBeHidden();
+});
+
+test('a pay run: hours typed in the row, every paycheck saved together', async ({ page }) => {
+  await start(page, `${PAYROLL_CO}/forms/pay-employees/new`);
+  const run = page.getByTestId('form-pay-employees');
+  await expect(run.getByTestId('pay-run-row-Lee, Jordan')).toBeVisible();
+  await expect(run.getByRole('checkbox', { name: 'Pay Lee, Jordan' })).toBeChecked();
+  await expect(run.getByRole('checkbox', { name: 'Pay Rivera, Sam' })).toBeChecked();
+  const before = await run.getByTestId('pay-run-net').textContent();
+  // Sam worked 72 hours this time.
+  await run.getByRole('textbox', { name: 'Hours for Rivera, Sam' }).fill('72');
+  await expect(run.getByTestId('pay-run-net')).not.toHaveText(before ?? '');
+  // Review Jordan's paycheck in place.
+  await run.getByRole('button', { name: "Review Lee, Jordan's paycheck" }).click();
+  await expect(run.getByTestId('pay-run-review-Lee, Jordan')).toBeVisible();
+  await page.getByRole('button', { name: /Create Paychecks/ }).click();
+  const done = page.getByRole('dialog', { name: 'Paychecks created' });
+  await expect(done).toBeVisible();
+  await expect(done.getByRole('row')).toHaveCount(2);
+  await done.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('2 paycheck(s) saved.')).toBeVisible();
+});
+
+test('pay payroll liabilities: one check per agency for what is owed', async ({ page }) => {
+  await start(page, `${PAYROLL_CO}/forms/pay-liabilities/new`);
+  const pay = page.getByTestId('form-pay-liabilities');
+  await expect(pay.getByRole('table', { name: 'Payroll liabilities' })).toBeVisible();
+  await pay.getByRole('checkbox', { name: 'Pay Federal Withholding' }).check();
+  await pay.getByRole('checkbox', { name: 'Pay Social Security Employee' }).check();
+  await pay.getByRole('checkbox', { name: 'Pay OR - Withholding' }).check();
+  await expect(pay.getByText('3 selected · 2 checks')).toBeVisible();
+  await page.getByRole('button', { name: /Create Liability Checks/ }).click();
+  const done = page.getByRole('dialog', { name: 'Liability checks written' });
+  await expect(done).toBeVisible();
+  await expect(done.getByText('EFTPS (US Treasury)')).toBeVisible();
+  await expect(done.getByText('Oregon Department of Revenue')).toBeVisible();
+  // Open one: it's a liability check with the items as lines.
+  await done.getByText('EFTPS (US Treasury)').click();
+  const check = page.getByTestId('form-liability-check');
+  await expect(check).toBeVisible();
+  await expect(check.getByRole('combobox', { name: 'Payroll Item, line 1' })).toHaveValue('Federal Withholding');
+  await expect(check.getByRole('combobox', { name: 'Payee' })).toHaveValue('EFTPS (US Treasury)');
+});
+
+test('the payroll item list: add an item; Home walks Pay Employees to Pay Liabilities', async ({ page }) => {
+  await start(page, `${PAYROLL_CO}/home`);
+  const flow = page.getByRole('region', { name: 'Workflow' });
+  await expect(flow.getByRole('button', { name: /Pay Employees/ })).toBeVisible();
+  await expect(flow.getByText('Coming soon')).toHaveCount(0);
+  await flow.getByRole('button', { name: /Payroll items/ }).click();
+  const list = page.getByTestId('payroll-items-list');
+  await expect(list.getByText('Federal Withholding')).toBeVisible();
+  await list.getByRole('button', { name: 'New' }).click();
+  const editor = page.getByTestId('record-payroll-item');
+  await editor.getByRole('textbox', { name: 'Item name' }).fill('Dental');
+  await editor.getByRole('textbox', { name: 'Item name' }).press('Tab');
+  await editor.getByRole('textbox', { name: 'Item name' }).focus();
+  await editor.getByLabel('Payroll item type').click();
+  await page.getByRole('option', { name: 'Deduction' }).click();
+  await expect(editor.getByRole('combobox', { name: 'Liability account' })).toBeVisible();
+  await expect(editor.getByRole('combobox', { name: 'Expense account' })).toHaveCount(0);
+  await page.keyboard.press('Alt+A');
+  await expect(page.getByText('Payroll item "Dental" saved.')).toBeVisible();
+  await expect(list.getByText('Dental')).toBeVisible();
+});
+
+test("import a provider's pay run from CSV: columns mapped, paychecks saved", async ({ page }) => {
+  await start(page, `${PAYROLL_CO}/forms/payroll-import/new`);
+  const form = page.getByTestId('form-payroll-import');
+  const csv = [
+    'Gusto Payroll Journal',
+    'Check Date,Employee,Regular Hours,Regular,Federal Income Tax,Social Security,Medicare,Employer Social Security,Employer Medicare,Net Pay',
+    '11/06/2026,"Rivera, Sam",80,"2,240.00",175.00,138.88,32.48,138.88,32.48,"1,893.64"',
+    'Totals,,80,"2,240.00",175.00,138.88,32.48,138.88,32.48,"1,893.64"',
+  ].join('\n');
+  await form.locator('input[type=file]').setInputFiles({ name: 'gusto-journal.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(form.getByText('gusto-journal.csv')).toBeVisible();
+  await expect(form.getByLabel('Import column Federal Income Tax as')).toHaveValue('Federal Withholding');
+  await expect(form.getByLabel('Import column Employer Social Security as')).toHaveValue('Social Security Company');
+  await expect(form.getByLabel('Import column Regular Hours as')).toHaveValue('Hourly Rate (hours)');
+  await expect(form.getByLabel('Import column Regular as')).toHaveValue('Hourly Rate');
+  await expect(form.getByTestId('payroll-import-row')).toHaveCount(1);
+  await expect(form.getByTestId('payroll-import-row').getByText('Ready')).toBeVisible();
+  await page.getByRole('button', { name: /Import 1 paycheck \(1,893\.64 net\)/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Pay run imported' })).toBeVisible();
+});
+
 // Accessibility: every main window passes axe's WCAG 2.2 AA rules, light and dark.
 const AXE_SCREENS = [
   '/home',
@@ -1353,10 +1468,16 @@ const AXE_SCREENS = [
   '/reports/ProfitAndLoss',
   '/lists/items',
   '/company',
+  '/forms/paycheck/new',
+  '/forms/pay-employees/new',
+  '/forms/pay-liabilities/new',
+  '/forms/payroll-import/new',
+  '/lists/payroll-items',
+  '/lists/payroll-items/new',
 ];
 for (const scheme of ['light', 'dark'] as const) {
   test(`every main window passes axe (WCAG 2.2 AA), ${scheme}`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await page.emulateMedia({ colorScheme: scheme });
     const failures: string[] = [];
     for (const path of AXE_SCREENS) {

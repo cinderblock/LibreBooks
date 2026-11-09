@@ -10,15 +10,18 @@ import {
   IconBuildingBank,
   IconBuildingStore,
   IconCash,
+  IconCashBanknote,
   IconChecklist,
   IconChecks,
   IconCreditCard,
   IconFileDollar,
   IconFileInvoice,
   IconFilePencil,
+  IconFileUpload,
   IconId,
   IconListDetails,
   IconListTree,
+  IconListNumbers,
   IconPackageImport,
   IconPackages,
   IconReceipt,
@@ -127,6 +130,8 @@ export interface FlowCounts {
   billsDue: number;
   toDeposit: number;
   overdueInvoices: number;
+  /** Payroll items with something still owed through today. */
+  liabilitiesOwed: number;
 }
 
 export function HomeFlow({ prefs, counts, registerPath }: { prefs: MenuPrefs; counts: FlowCounts; registerPath: string }) {
@@ -176,9 +181,15 @@ export function HomeFlow({ prefs, counts, registerPath }: { prefs: MenuPrefs; co
         icon={<IconId size={18} />}
         centerPath={paths.employees()}
         start={9}
-        loose
-        chain={[{ label: 'Pay Employees', icon: <IconCash size={I} />, path: paths.form('pay-employees'), todo: true }]}
-        side={[{ label: 'Employee Center', icon: <IconUsers size={16} />, path: paths.employees() }]}
+        chain={[
+          { label: 'Pay Employees', icon: <IconCash size={I} />, path: paths.form('pay-employees') },
+          { label: 'Pay Liabilities', icon: <IconCashBanknote size={I} />, path: paths.form('pay-liabilities'), count: counts.liabilitiesOwed },
+        ]}
+        side={[
+          { label: 'Payroll items', icon: <IconListNumbers size={16} />, path: paths.list('payroll-items') },
+          { label: 'Import pay runs', icon: <IconFileUpload size={16} />, path: paths.form('payroll-import') },
+          { label: 'Employee Center', icon: <IconUsers size={16} />, path: paths.employees() },
+        ]}
       />
       <Lane
         title="Banking"

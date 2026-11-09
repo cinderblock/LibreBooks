@@ -54,6 +54,10 @@ export const FORM_LABELS: Record<string, string> = {
   reconcile: 'Reconcile',
   'bank-feeds': 'Bank Feeds',
   'pay-employees': 'Pay Employees',
+  paycheck: 'Write a Paycheck',
+  'pay-liabilities': 'Pay Payroll Liabilities',
+  'liability-check': 'Liability Check',
+  'payroll-import': 'Import Pay Runs (CSV)',
   memorized: 'Memorized Transaction List',
 };
 
@@ -76,6 +80,11 @@ const BUILT_FORMS = new Set([
   'deposit',
   'transfer',
   'journal',
+  'pay-employees',
+  'paycheck',
+  'pay-liabilities',
+  'liability-check',
+  'payroll-import',
 ]);
 
 const form = (key: keyof typeof FORM_LABELS & string, extra: Partial<MenuItem> = {}): MenuItem => ({
@@ -143,7 +152,16 @@ export const MENUS: Menu[] = [
   },
   {
     label: 'Employees',
-    entries: [{ label: 'Employee Center', path: paths.employees() }, { divider: true }, form('pay-employees')],
+    entries: [
+      { label: 'Employee Center', path: paths.employees(), keywords: ['staff', 'people'] },
+      { divider: true },
+      form('pay-employees', { keywords: ['payroll', 'pay run', 'paychecks', 'wages'] }),
+      form('paycheck', { keywords: ['payroll', 'paycheck', 'wages'] }),
+      form('pay-liabilities', { keywords: ['payroll taxes', 'withholding', '941', 'eftps', 'liability check'] }),
+      form('payroll-import', { keywords: ['gusto', 'adp', 'paychex', 'csv', 'payroll journal', 'import'] }),
+      { divider: true },
+      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll'] },
+    ],
   },
   {
     label: 'Banking',
@@ -221,6 +239,7 @@ export const MENUS: Menu[] = [
       { label: 'Payment Method List', path: paths.list('payment-methods') },
       { label: 'Sales Tax Code List', path: paths.list('sales-tax-codes'), keywords: ['taxable', 'non'] },
       { label: 'Other Names List', path: paths.list('other-names') },
+      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll'] },
       { divider: true },
       { label: FORM_LABELS.memorized!, command: 'nav.memorizedTxns', path: paths.memorized(), keywords: ['recurring', 'scheduled'] },
     ],
