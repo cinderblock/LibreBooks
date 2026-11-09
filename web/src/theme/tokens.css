@@ -245,3 +245,19 @@ body {
 ::selection {
   background: light-dark(#bfe8d2, rgb(39 165 109 / 0.45));
 }
+
+/* ---- Page titles --------------------------------------------------------------------- */
+
+/* A window's own title (Title order 3 is only used for those): large and tight, as the Home and Report Center headings are. */
+.mantine-Title-root[data-order='3'] {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* A title's line of explanation under it reads as a subtitle, not as body text. */
+.mantine-Title-root[data-order='3'] + .mantine-Text-root {
+  margin-top: 2px;
+  max-width: 72ch;
+}
