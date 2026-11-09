@@ -16,7 +16,7 @@ use super::{ListImport, NormaliseError, Resolver, require};
 
 /// Fields every list record carries that the sync engine reads itself (ids, edit
 /// sequence, times) or that LibreBooks derives (full names, levels, balances).
-const BOOKKEEPING: &[&str] = &[
+pub(crate) const BOOKKEEPING: &[&str] = &[
     "ListID",
     "TimeCreated",
     "TimeModified",
@@ -27,7 +27,7 @@ const BOOKKEEPING: &[&str] = &[
     "TotalBalance",
 ];
 
-fn unmapped(r: &Record<'_>, out: &mut Vec<String>) {
+pub(crate) fn unmapped(r: &Record<'_>, out: &mut Vec<String>) {
     for k in r.leftover_keys() {
         out.push(format!("{}.{k}", r.path));
     }

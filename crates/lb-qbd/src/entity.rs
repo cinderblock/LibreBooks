@@ -32,6 +32,8 @@ pub enum QbdEntity {
     ItemNonInventory,
     ItemInventory,
     PayrollItemWage,
+    /// Deductions, additions, company contributions and taxes (qbXML only).
+    PayrollItemNonWage,
     // Transactions
     JournalEntry,
     Invoice,
@@ -57,10 +59,14 @@ pub enum QbdEntity {
     InventoryAdjustment,
     /// A statement charge.
     Charge,
+    /// Paychecks and payroll liability checks have no qbXML query of their own:
+    /// they are rebuilt from the general detail Journal report.
+    Paycheck,
+    PayrollLiabilityCheck,
 }
 
 impl QbdEntity {
-    pub const ALL: [QbdEntity; 36] = [
+    pub const ALL: [QbdEntity; 39] = [
         QbdEntity::Account,
         QbdEntity::Class,
         QbdEntity::Terms,
@@ -75,6 +81,7 @@ impl QbdEntity {
         QbdEntity::ItemNonInventory,
         QbdEntity::ItemInventory,
         QbdEntity::PayrollItemWage,
+        QbdEntity::PayrollItemNonWage,
         QbdEntity::JournalEntry,
         QbdEntity::Invoice,
         QbdEntity::CreditMemo,
@@ -97,16 +104,19 @@ impl QbdEntity {
         QbdEntity::SalesTaxPaymentCheck,
         QbdEntity::InventoryAdjustment,
         QbdEntity::Charge,
+        QbdEntity::Paycheck,
+        QbdEntity::PayrollLiabilityCheck,
     ];
 
     /// The order a sync imports in, so that everything a record points at is
     /// already there: accounts before anything that posts to them; vendors,
     /// employees and other names before sales reps (a rep *is* one of those);
     /// sales reps before customers (customers name their rep); items after the
-    /// accounts and vendors they use; transactions that can be paid before the
-    /// payments; receipts before the bills that bill them; payments before the
-    /// deposits that bank them.
-    pub const SYNC_ORDER: [QbdEntity; 32] = [
+    /// accounts and vendors they use; payroll items after the accounts they post
+    /// to and before the paychecks that name them; transactions that can be paid
+    /// before the payments; receipts before the bills that bill them; payments
+    /// before the deposits that bank them.
+    pub const SYNC_ORDER: [QbdEntity; 36] = [
         QbdEntity::Account,
         QbdEntity::Class,
         QbdEntity::Terms,
@@ -117,6 +127,8 @@ impl QbdEntity {
         QbdEntity::SalesRep,
         QbdEntity::Customer,
         QbdEntity::Item,
+        QbdEntity::PayrollItemWage,
+        QbdEntity::PayrollItemNonWage,
         QbdEntity::JournalEntry,
         QbdEntity::Invoice,
         QbdEntity::Charge,
@@ -132,6 +144,8 @@ impl QbdEntity {
         QbdEntity::CreditCardCharge,
         QbdEntity::CreditCardCredit,
         QbdEntity::Transfer,
+        QbdEntity::Paycheck,
+        QbdEntity::PayrollLiabilityCheck,
         QbdEntity::TimeTracking,
         QbdEntity::ReceivePayment,
         QbdEntity::BillPaymentCheck,
@@ -159,6 +173,7 @@ impl QbdEntity {
             QbdEntity::ItemNonInventory => "ItemNonInventory",
             QbdEntity::ItemInventory => "ItemInventory",
             QbdEntity::PayrollItemWage => "PayrollItemWage",
+            QbdEntity::PayrollItemNonWage => "PayrollItemNonWage",
             QbdEntity::JournalEntry => "JournalEntry",
             QbdEntity::Invoice => "Invoice",
             QbdEntity::CreditMemo => "CreditMemo",
@@ -181,6 +196,8 @@ impl QbdEntity {
             QbdEntity::SalesTaxPaymentCheck => "SalesTaxPaymentCheck",
             QbdEntity::InventoryAdjustment => "InventoryAdjustment",
             QbdEntity::Charge => "Charge",
+            QbdEntity::Paycheck => "Paycheck",
+            QbdEntity::PayrollLiabilityCheck => "PayrollLiabilityCheck",
         }
     }
 
@@ -259,6 +276,8 @@ impl QbdEntity {
             QbdEntity::SalesTaxPaymentCheck => TxnType::SalesTaxPaymentCheck,
             QbdEntity::InventoryAdjustment => TxnType::InventoryAdjustment,
             QbdEntity::Charge => TxnType::StatementCharge,
+            QbdEntity::Paycheck => TxnType::Paycheck,
+            QbdEntity::PayrollLiabilityCheck => TxnType::LiabilityCheck,
             _ => return None,
         })
     }
@@ -287,15 +306,27 @@ impl QbdEntity {
                 | QbdEntity::OtherName
                 | QbdEntity::SalesRep
                 | QbdEntity::PayrollItemWage
+                | QbdEntity::PayrollItemNonWage
                 | QbdEntity::TimeTracking
+                | QbdEntity::Paycheck
+                | QbdEntity::PayrollLiabilityCheck
         )
+    }
+
+    /// Transactions that only the general detail Journal report holds, one row
+    /// per posting (paychecks and liability checks): see
+    /// [`crate::qbxml::journal`].
+    pub const fn from_journal_report(self) -> bool {
+        matches!(self, QbdEntity::Paycheck | QbdEntity::PayrollLiabilityCheck)
     }
 
     /// Transactions whose list rows leave out their lines (and, for payments,
     /// what they pay), so each one needs `GET {path}/{id}`. A time entry, transfer
-    /// or statement charge has no lines to leave out.
+    /// or statement charge has no lines to leave out, and a transaction rebuilt
+    /// from the Journal report arrives with all its rows.
     pub const fn needs_detail(self) -> bool {
         self.is_transaction()
+            && !self.from_journal_report()
             && !matches!(
                 self,
                 QbdEntity::TimeTracking | QbdEntity::Transfer | QbdEntity::Charge
@@ -321,6 +352,7 @@ impl QbdEntity {
             QbdEntity::ItemNonInventory => "ItemNonInventoryRet",
             QbdEntity::ItemInventory => "ItemInventoryRet",
             QbdEntity::PayrollItemWage => "PayrollItemWageRet",
+            QbdEntity::PayrollItemNonWage => "PayrollItemNonWageRet",
             QbdEntity::JournalEntry => "JournalEntryRet",
             QbdEntity::Invoice => "InvoiceRet",
             QbdEntity::CreditMemo => "CreditMemoRet",
@@ -343,6 +375,8 @@ impl QbdEntity {
             QbdEntity::SalesTaxPaymentCheck => "SalesTaxPaymentCheckRet",
             QbdEntity::InventoryAdjustment => "InventoryAdjustmentRet",
             QbdEntity::Charge => "ChargeRet",
+            // No element of their own: their rows are in a report.
+            QbdEntity::Paycheck | QbdEntity::PayrollLiabilityCheck => "ReportRet",
         }
     }
 
@@ -364,16 +398,15 @@ impl QbdEntity {
     }
 }
 
-/// qbXML `TxnType`s no transport imports yet. Paychecks and liability checks have
-/// no query of their own, only `TransactionQueryRq` rows; a build's record carries
-/// no amounts; LibreBooks has no card refund type. Links to them can't be imported,
-/// and their postings are missing from the parity comparison.
-pub const UNIMPORTED_TXN_TYPES: [&str; 6] = [
+/// qbXML `TxnType`s no transport imports yet. A build's record carries no
+/// amounts; LibreBooks has no card refund type, and no payroll liability or
+/// year-to-date adjustment. Links to them can't be imported, and their postings
+/// are missing from the parity comparison. (Paychecks and liability checks are
+/// imported over qbXML, from the Journal report.)
+pub const UNIMPORTED_TXN_TYPES: [&str; 4] = [
     "ARRefundCreditCard",
     "BuildAssembly",
     "LiabilityAdjustment",
-    "Paycheck",
-    "PayrollLiabilityCheck",
     "YTDAdjustment",
 ];
 
@@ -406,6 +439,12 @@ mod tests {
         assert!(pos(QbdEntity::ItemReceipt) < pos(QbdEntity::Bill));
         assert!(pos(QbdEntity::VendorCredit) < pos(QbdEntity::BillPaymentCheck));
         assert!(pos(QbdEntity::Bill) < pos(QbdEntity::BillPaymentCreditCard));
+        assert!(pos(QbdEntity::Account) < pos(QbdEntity::PayrollItemNonWage));
+        assert!(pos(QbdEntity::Vendor) < pos(QbdEntity::PayrollItemWage));
+        assert!(pos(QbdEntity::PayrollItemWage) < pos(QbdEntity::Paycheck));
+        assert!(pos(QbdEntity::PayrollItemNonWage) < pos(QbdEntity::Paycheck));
+        assert!(pos(QbdEntity::PayrollItemNonWage) < pos(QbdEntity::PayrollLiabilityCheck));
+        assert!(pos(QbdEntity::PayrollItemNonWage) < pos(QbdEntity::JournalEntry));
         // Every transaction type is synced.
         for e in QbdEntity::ALL {
             if e.is_transaction() {
@@ -424,7 +463,15 @@ mod tests {
             QbdEntity::for_qbxml_txn_type("CreditCardCharge"),
             Some(QbdEntity::CreditCardCharge)
         );
-        assert_eq!(QbdEntity::for_qbxml_txn_type("Paycheck"), None);
+        assert_eq!(
+            QbdEntity::for_qbxml_txn_type("Paycheck"),
+            Some(QbdEntity::Paycheck)
+        );
+        assert_eq!(
+            QbdEntity::for_qbxml_txn_type("PayrollLiabilityCheck"),
+            Some(QbdEntity::PayrollLiabilityCheck)
+        );
+        assert_eq!(QbdEntity::for_qbxml_txn_type("BuildAssembly"), None);
         assert_eq!(QbdEntity::for_qbxml_txn_type("Account"), None);
     }
 }

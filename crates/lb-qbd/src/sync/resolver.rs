@@ -4,12 +4,12 @@
 //! items, customer/vendor/job types) are created the first time a record names
 //! them, and roll back with that record if it fails.
 
-use lb_core::lists::{SalesTaxCode, TypeEntry, TypeListKind};
+use lb_core::lists::{Class, SalesTaxCode, TypeEntry, TypeListKind};
 use lb_core::{
-    AccountId, ClassId, EntityId, EntityKind, Item, ItemId, ItemType, PaymentMethodId, SalesRepId,
-    SalesTaxCodeId, TermsId, TxnId, TypeId,
+    AccountId, AccountType, ClassId, EntityId, EntityKind, Item, ItemId, ItemType, PaymentMethodId,
+    PayrollItem, SalesRepId, SalesTaxCodeId, TermsId, TxnId, TypeId,
 };
-use lb_store::{StoreError, Writer, codec, entities, extref, items, lists};
+use lb_store::{StoreError, Writer, accounts, codec, entities, extref, items, lists};
 use rust_decimal::Decimal;
 
 use crate::entity::QbdEntity;
@@ -359,5 +359,68 @@ impl Resolver for StoreResolver<'_, '_> {
 
     fn imports(&self, txn_type: &str) -> bool {
         QbdEntity::for_qbxml_txn_type(txn_type).is_some_and(|e| !self.state.unserved.contains(&e))
+    }
+
+    /// Wage and non-wage items are separate qbXML lists, whose `ListID`s may
+    /// coincide (as Terms' and Payment Methods' do): if both have the id, the
+    /// name decides. Without an id, the name alone (unique across both).
+    fn payroll_item(&mut self, r: &QbRef) -> Result<Option<PayrollItem>, NormaliseError> {
+        let find = |id: &str| -> Result<Option<PayrollItem>, NormaliseError> {
+            lists::find(&self.w.tx, id).map_err(|e| store_err(&e))
+        };
+        if r.list_id.is_some() {
+            let mut found = Vec::new();
+            for kind in [QbdEntity::PayrollItemWage, QbdEntity::PayrollItemNonWage] {
+                if let Some(id) = self.local::<lb_core::PayrollItemId>(kind.name(), r)?
+                    && let Some(item) = find(&id.to_string())?
+                {
+                    found.push(item);
+                }
+            }
+            if found.len() > 1 {
+                found.retain(|i| Some(&i.name) == r.full_name.as_ref());
+            }
+            if found.len() == 1 {
+                return Ok(found.pop());
+            }
+        }
+        match &r.full_name {
+            Some(name) => lists::by_name(&self.w.tx, name).map_err(|e| store_err(&e)),
+            None => Ok(None),
+        }
+    }
+
+    /// With account numbers on, QuickBooks' reports show `6560 · Payroll
+    /// Expenses:6565 · Wages`; the number before each ` · ` is left off if the
+    /// full name doesn't match as it is.
+    fn account_named(
+        &mut self,
+        full_name: &str,
+    ) -> Result<Option<(AccountId, AccountType)>, NormaliseError> {
+        let find = |n: &str| accounts::by_full_name(&self.w.tx, n).map_err(|e| store_err(&e));
+        let found = match find(full_name)? {
+            Some(a) => Some(a),
+            None if full_name.contains(" · ") => {
+                let bare: Vec<&str> = full_name
+                    .split(':')
+                    .map(|part| part.split_once(" · ").map_or(part, |(_, name)| name))
+                    .collect();
+                find(&bare.join(":"))?
+            }
+            None => None,
+        };
+        Ok(found.map(|a| (a.id, a.account_type)))
+    }
+
+    fn entity_named(&mut self, full_name: &str) -> Result<Option<EntityId>, NormaliseError> {
+        Ok(entities::by_full_name(&self.w.tx, full_name)
+            .map_err(|e| store_err(&e))?
+            .map(|e| e.id))
+    }
+
+    fn class_named(&mut self, full_name: &str) -> Result<Option<ClassId>, NormaliseError> {
+        Ok(lists::by_name::<Class>(&self.w.tx, full_name)
+            .map_err(|e| store_err(&e))?
+            .map(|c| c.id))
     }
 }

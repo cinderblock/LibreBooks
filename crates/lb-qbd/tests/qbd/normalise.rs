@@ -384,3 +384,79 @@ fn orders_carry_qbds_closed_and_received_marks() {
     assert!(imp.txn.is_manually_closed);
     assert!(!imp.txn.lines[0].is_closed);
 }
+
+#[test]
+fn payroll_items_from_qbxml() {
+    use lb_core::{PaidBy, PayrollItemKind, TaxType, WageType};
+    let r = |id: &str| json!({ "ListID": id, "FullName": id });
+    let mut map = Map::default();
+    let wage = json!({"ListID": "W1", "EditSequence": "1", "Name": "Hourly Rate", "IsActive": "true",
+        "WageType": "HourlyRegular", "ExpenseAccountRef": r("Payroll Expenses:Wages")});
+    let imp = qbxml::payroll::payroll_item(QbdEntity::PayrollItemWage, &wage, &mut map).unwrap();
+    assert_eq!(imp.record.kind, PayrollItemKind::Wage);
+    assert_eq!(imp.record.wage_type, Some(WageType::Hourly));
+    assert!(imp.record.expense_account_id.is_some());
+    assert!(imp.unmapped.is_empty(), "{:?}", imp.unmapped);
+
+    // A tax with an expense account costs the company; one without is withheld.
+    let tax = |name: &str, expense: bool| {
+        let mut v = json!({"ListID": "N1", "Name": name, "NonWageType": "Tax",
+            "LiabilityAccountRef": r("Payroll Liabilities")});
+        if expense {
+            v["ExpenseAccountRef"] = r("Payroll Expenses:Taxes");
+        }
+        v
+    };
+    let co = qbxml::payroll::payroll_item(
+        QbdEntity::PayrollItemNonWage,
+        &tax("CA - Unemployment Company", true),
+        &mut map,
+    )
+    .unwrap()
+    .record;
+    assert_eq!(
+        (co.kind, co.tax_type, co.paid_by),
+        (
+            PayrollItemKind::StateTax,
+            Some(TaxType::StateUnemployment),
+            PaidBy::Company
+        )
+    );
+    assert!(co.expense_account_id.is_some() && co.liability_account_id.is_some());
+    let emp = qbxml::payroll::payroll_item(
+        QbdEntity::PayrollItemNonWage,
+        &tax("Medicare Employee", false),
+        &mut map,
+    )
+    .unwrap();
+    assert_eq!(
+        (emp.record.kind, emp.record.paid_by),
+        (PayrollItemKind::FederalTax, PaidBy::Employee)
+    );
+    assert_eq!(emp.notes, Vec::<String>::new());
+    let odd = qbxml::payroll::payroll_item(
+        QbdEntity::PayrollItemNonWage,
+        &tax("Head Tax", false),
+        &mut map,
+    )
+    .unwrap();
+    assert_eq!(odd.record.kind, PayrollItemKind::OtherTax);
+    assert_eq!(odd.notes.len(), 1);
+
+    // A deduction has no expense side: one QBD sent is left out, with a note.
+    let ded = json!({"ListID": "N2", "Name": "Garnishment", "NonWageType": "Deduction",
+        "ExpenseAccountRef": r("Misc"), "LiabilityAccountRef": r("Payroll Liabilities")});
+    let imp = qbxml::payroll::payroll_item(QbdEntity::PayrollItemNonWage, &ded, &mut map).unwrap();
+    assert_eq!(imp.record.kind, PayrollItemKind::Deduction);
+    assert_eq!(imp.record.expense_account_id, None);
+    assert!(imp.notes[0].contains("expense account"), "{:?}", imp.notes);
+
+    // Direct deposit: skipped, saying why.
+    let dd = json!({"ListID": "N3", "Name": "Direct Deposit", "NonWageType": "DirectDeposit"});
+    let err =
+        qbxml::payroll::payroll_item(QbdEntity::PayrollItemNonWage, &dd, &mut map).unwrap_err();
+    assert!(
+        matches!(&err, NormaliseError::Unsupported(m) if m.contains("direct deposit")),
+        "{err}"
+    );
+}

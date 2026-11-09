@@ -25,13 +25,27 @@
 //!   `QuantityDifference` its quantity change.
 //! - **Time.** A `TimeTrackingRet` is a non-posting transaction with one line: the
 //!   service item, hours as the quantity, the customer:job as the line's name.
+//! - **Paychecks and liability checks** come from the Journal report's rows
+//!   ([`super::journal`]), each a posting: the bank row (no payroll item, a bank
+//!   or credit card account) is the header and its amount the net pay; every
+//!   other row with a payroll item is a [`LineKind::Payroll`] line on it, in the
+//!   item's own sense (a company item's expense and liability rows are one
+//!   line); the rest are [`LineKind::Account`] lines. Where QuickBooks posted to
+//!   another account than the item's, the line keeps it (`account_id`, the
+//!   override). The rows are also returned as the postings LibreBooks must
+//!   reproduce, which the sync engine checks.
 //!
 //! QBD's totals (`Amount`, `Subtotal` + `SalesTaxTotal`, `DepositTotal`…) and
 //! open amounts (`BalanceRemaining`, `CreditRemaining`, `OpenAmount`,
 //! `UnusedPayment`) are returned beside the transaction so the sync engine can
 //! compare them with what LibreBooks' own posting rules compute.
 
-use lb_core::{Application, BillableStatus, LineKind, Money, Txn, TxnLine, TxnType};
+use std::collections::HashMap;
+
+use lb_core::{
+    AccountClass, AccountId, AccountType, Application, BillableStatus, ClassId, EntityId, LineKind,
+    Money, PayrollEffect, PayrollItem, PayrollItemId, Txn, TxnLine, TxnType,
+};
 use rust_decimal::Decimal;
 use serde_json::{Map, Value};
 
@@ -52,6 +66,10 @@ pub struct TxnImport {
     pub qbd_open_balance: Option<Money>,
     /// Links to transactions that aren't in LibreBooks.
     pub missing_links: Vec<MissingLink>,
+    /// The postings QuickBooks made, debit-positive, where the record lists
+    /// them (paychecks and liability checks, from the Journal report). What
+    /// LibreBooks posts must come to the same per account.
+    pub qbd_postings: Option<Vec<(AccountId, Money)>>,
     /// Sub-record fields with nowhere to go (address parts, applied-to details).
     pub unmapped: Vec<String>,
     pub notes: Vec<String>,
@@ -105,6 +123,7 @@ pub fn txn(
             qbd_sales_tax: None,
             qbd_open_balance: None,
             missing_links: Vec::new(),
+            qbd_postings: None,
             unmapped: Vec::new(),
             notes: Vec::new(),
         },
@@ -133,6 +152,9 @@ pub fn txn(
         QbdEntity::InventoryAdjustment => n.inventory_adjustment(&mut r)?,
         QbdEntity::Charge => n.charge(&mut r)?,
         QbdEntity::TimeTracking => n.time(&mut r)?,
+        QbdEntity::Paycheck | QbdEntity::PayrollLiabilityCheck => {
+            n.payroll_check(entity, &mut r)?;
+        }
         other => {
             return Err(NormaliseError::Unsupported(format!(
                 "{} isn't a transaction",
@@ -165,6 +187,58 @@ pub fn txn(
 
 fn object_or_none(m: Map<String, Value>) -> Option<Value> {
     (!m.is_empty()).then_some(Value::Object(m))
+}
+
+/// A Journal report row of a paycheck or liability check, its names resolved.
+struct JournalRow {
+    account: AccountId,
+    account_type: AccountType,
+    /// Debit-positive.
+    amount: Money,
+    item: Option<PayrollItem>,
+    entity: Option<EntityId>,
+    class: Option<ClassId>,
+    memo: Option<String>,
+    quantity: Option<Decimal>,
+    extra: Option<Value>,
+}
+
+/// The row a payroll check was drawn on, among rows with no payroll item on an
+/// account of these types: the only one, or the only credited one.
+fn bank_row(rows: &[JournalRow], types: &[AccountType]) -> Option<usize> {
+    let candidates: Vec<usize> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.item.is_none() && types.contains(&r.account_type))
+        .map(|(i, _)| i)
+        .collect();
+    match candidates.as_slice() {
+        [one] => Some(*one),
+        [] => None,
+        many => {
+            let credited: Vec<usize> = many
+                .iter()
+                .copied()
+                .filter(|i| rows[*i].amount.is_negative())
+                .collect();
+            match credited.as_slice() {
+                [one] => Some(*one),
+                _ => None,
+            }
+        }
+    }
+}
+
+/// A name a report row gives that must resolve.
+fn named<T>(
+    what: &'static str,
+    name: &str,
+    found: Result<Option<T>, NormaliseError>,
+) -> Result<T, NormaliseError> {
+    found?.ok_or_else(|| NormaliseError::Unresolved {
+        what,
+        reference: format!("\"{name}\""),
+    })
 }
 
 /// Fields every transaction has.
@@ -551,6 +625,198 @@ impl Normaliser<'_> {
         t.entity_id = vendor;
         t.ar_ap_account_id = ap;
         self.purchase_lines(r)
+    }
+
+    /// One Journal report row, resolved.
+    fn journal_row(&mut self, l: &mut Record<'_>) -> Result<JournalRow, NormaliseError> {
+        let account_name = l.required_text("Account")?;
+        let Some((account, account_type)) = self.res.account_named(&account_name)? else {
+            return Err(NormaliseError::Unresolved {
+                what: "account",
+                reference: format!("\"{account_name}\""),
+            });
+        };
+        let debit = l.money("Debit")?.unwrap_or(Money::ZERO);
+        let credit = l.money("Credit")?.unwrap_or(Money::ZERO);
+        let amount = debit.checked_sub(credit).ok_or_else(|| {
+            NormaliseError::Unsupported("its amounts are too large to add up".into())
+        })?;
+        let item = match l.text("PayrollItem") {
+            Some(name) => {
+                let r = QbRef {
+                    list_id: None,
+                    full_name: Some(name),
+                };
+                Some(require("payroll item", &r, self.res.payroll_item(&r))?)
+            }
+            None => None,
+        };
+        let entity = match l.text("Name") {
+            Some(name) => Some(named("name", &name, self.res.entity_named(&name))?),
+            None => None,
+        };
+        let class = match l.text("Class") {
+            Some(name) => Some(named("class", &name, self.res.class_named(&name))?),
+            None => None,
+        };
+        Ok(JournalRow {
+            account,
+            account_type,
+            amount,
+            item,
+            entity,
+            class,
+            memo: l.text("Memo"),
+            quantity: l.decimal("Quantity")?,
+            extra: object_or_none(l.leftovers()),
+        })
+    }
+
+    /// A paycheck or liability check from its Journal report rows. See the
+    /// module docs.
+    fn payroll_check(
+        &mut self,
+        entity: QbdEntity,
+        r: &mut Record<'_>,
+    ) -> Result<(), NormaliseError> {
+        // The type the report shows; the entity says which it is.
+        r.ignore(&["TxnType"]);
+        let mut rows = Vec::new();
+        for mut l in r.children(super::journal::ROW_KEY)? {
+            rows.push(self.journal_row(&mut l)?);
+        }
+        self.imp.qbd_postings = Some(rows.iter().map(|x| (x.account, x.amount)).collect());
+
+        // The account it was drawn on: the one row with no payroll item on a
+        // bank or credit card account (else another current asset), the
+        // credited one if there are several.
+        let bank = bank_row(&rows, &[AccountType::Bank, AccountType::CreditCard])
+            .or_else(|| bank_row(&rows, &[AccountType::OtherCurrentAsset]))
+            .ok_or_else(|| {
+                NormaliseError::Unsupported(
+                    "its Journal rows don't say which bank or credit card account it was drawn on"
+                        .into(),
+                )
+            })?;
+        let header_entity = rows[bank]
+            .entity
+            .or_else(|| rows.iter().find_map(|x| x.entity));
+        let header_memo = rows[bank]
+            .memo
+            .clone()
+            .or_else(|| rows.iter().find_map(|x| x.memo.clone()));
+        let net = -rows[bank].amount;
+        self.imp.qbd_total = Some(net);
+        {
+            let t = self.txn();
+            t.account_id = Some(rows[bank].account);
+            t.entity_id = header_entity;
+            t.memo.clone_from(&header_memo);
+            t.class_id = rows[bank].class;
+            t.amount = net;
+        }
+
+        let line = |row: &JournalRow, kind: LineKind, amount: Money| {
+            let mut l = TxnLine::new(kind);
+            l.amount = amount;
+            l.entity_id = row.entity.filter(|e| Some(*e) != header_entity);
+            l.class_id = row.class;
+            l.quantity = row.quantity;
+            l.description = row.memo.clone().filter(|m| Some(m) != header_memo.as_ref());
+            l.extra.clone_from(&row.extra);
+            l
+        };
+        let payroll_line =
+            |row: &JournalRow, item: &PayrollItem, amount: Money, own: Option<AccountId>| {
+                let mut l = line(row, LineKind::Payroll, amount);
+                l.payroll_item_id = Some(item.id);
+                // The override: where QuickBooks actually posted, when that isn't
+                // the item's account now.
+                l.account_id = (own != Some(row.account)).then_some(row.account);
+                l
+            };
+
+        let mut lines: Vec<(usize, TxnLine)> = Vec::new();
+        // A company item's two rows (expense debit, liability credit) are one
+        // line: an expense row waits here for its liability row, and the other
+        // way round.
+        let mut waiting_expense: HashMap<PayrollItemId, usize> = HashMap::new();
+        let mut waiting_liability: HashMap<PayrollItemId, Vec<usize>> = HashMap::new();
+        for (i, row) in rows.iter().enumerate() {
+            if i == bank {
+                continue;
+            }
+            let Some(item) = &row.item else {
+                let mut l = line(row, LineKind::Account, row.amount);
+                l.account_id = Some(row.account);
+                lines.push((i, l));
+                continue;
+            };
+            if entity == QbdEntity::PayrollLiabilityCheck {
+                // Paying a liability down: a debit, in the item's own sense.
+                lines.push((
+                    i,
+                    payroll_line(row, item, row.amount, item.liability_account_id),
+                ));
+                continue;
+            }
+            match item.effect() {
+                PayrollEffect::Earning => {
+                    lines.push((
+                        i,
+                        payroll_line(row, item, row.amount, item.expense_account_id),
+                    ));
+                }
+                PayrollEffect::Withholding => {
+                    lines.push((
+                        i,
+                        payroll_line(row, item, -row.amount, item.liability_account_id),
+                    ));
+                }
+                PayrollEffect::CompanyExpense => {
+                    let liability_side = Some(row.account) == item.liability_account_id
+                        || (Some(row.account) != item.expense_account_id
+                            && row.account_type.class() == AccountClass::Liability);
+                    if liability_side {
+                        match waiting_expense.get_mut(&item.id) {
+                            Some(n) if *n > 0 => *n -= 1,
+                            _ => waiting_liability.entry(item.id).or_default().push(i),
+                        }
+                    } else {
+                        let paired = waiting_liability.get_mut(&item.id).is_some_and(|w| {
+                            !w.is_empty() && {
+                                w.remove(0);
+                                true
+                            }
+                        });
+                        if !paired {
+                            *waiting_expense.entry(item.id).or_insert(0) += 1;
+                        }
+                        lines.push((
+                            i,
+                            payroll_line(row, item, row.amount, item.expense_account_id),
+                        ));
+                    }
+                }
+            }
+        }
+        // A liability row with no expense row beside it still becomes a line,
+        // so nothing QuickBooks posted is lost (its postings won't tie, which
+        // the sync reports).
+        for (id, rest) in waiting_liability {
+            for i in rest {
+                let row = &rows[i];
+                if let Some(item) = row.item.as_ref().filter(|it| it.id == id) {
+                    // No expense account seen, so no override either.
+                    lines.push((i, payroll_line(row, item, -row.amount, Some(row.account))));
+                }
+            }
+        }
+        lines.sort_by_key(|(i, _)| *i);
+        for (i, l) in lines {
+            self.push(i as u64, vec![l]);
+        }
+        Ok(())
     }
 
     fn transfer(&mut self, r: &mut Record<'_>) -> Result<(), NormaliseError> {
