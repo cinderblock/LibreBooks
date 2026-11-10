@@ -224,6 +224,24 @@ pub(crate) fn record_of(link: &Link, txn: Option<&Txn>) -> Result<HoursRecord> {
     Ok(r)
 }
 
+/// Who last changed a transaction, and when, from the audit trail, as the
+/// `detail` of a record going back to LibreHours ("Changed in LibreBooks by
+/// …"): `changed_at`, and `changed_by_user` (a user id, which the server
+/// turns into a name) or `changed_by` (the audit note, for a change no person
+/// made). Never in the notes.
+pub(crate) fn who_changed(c: &Connection, txn: TxnId) -> Result<Option<serde_json::Value>> {
+    let history = lb_store::audit::history(c, "txn", &txn.to_string())?;
+    Ok(history.last().map(|e| {
+        let mut d = serde_json::json!({ "changed_at": e.at });
+        if let Some(user) = &e.user_id {
+            d["changed_by_user"] = user.clone().into();
+        } else if let Some(note) = &e.note {
+            d["changed_by"] = note.clone().into();
+        }
+        d
+    }))
+}
+
 /// Hours already booked for `person` on `date` in time transactions other
 /// than `except`.
 pub(crate) fn hours_that_day(

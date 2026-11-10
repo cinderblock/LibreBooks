@@ -273,7 +273,8 @@ async fn get_changes(
 ) -> ApiResult<Json<Value>> {
     let ex = exchange(&state, &program, company, &headers).await?;
     let limit = q.limit.unwrap_or(MAX_BATCH);
-    let records = blocking(move || changes::pending(&ex.books, &ex.sender, limit)).await?;
+    let mut records = blocking(move || changes::pending(&ex.books, &ex.sender, limit)).await?;
+    crate::ops::hours::name_changers(&state, &mut records);
     Ok(Json(json!({ "records": records })))
 }
 

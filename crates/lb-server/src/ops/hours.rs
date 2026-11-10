@@ -225,6 +225,30 @@ struct OutcomesReply {
     outcomes: Vec<Outcome>,
 }
 
+/// Put a person's name on the books' changes going to LibreHours, for
+/// "Changed in LibreBooks by …": lb-hours names the user by id
+/// (`detail.changed_by_user`), and only the server knows names. Without
+/// sign-in there are no names to give, and the id is dropped either way.
+pub(crate) fn name_changers(state: &AppState, records: &mut [HoursRecord]) {
+    let store = state.sessions.as_ref().map(|s| &s.store);
+    for r in records {
+        let Some(detail) = r.detail.as_mut().and_then(|d| d.as_object_mut()) else {
+            continue;
+        };
+        let Some(user) = detail.remove("changed_by_user") else {
+            continue;
+        };
+        let name = user
+            .as_str()
+            .and_then(|u| u.parse::<lb_core::UserId>().ok())
+            .and_then(|id| store?.user(id).ok())
+            .map(|u| u.display_name);
+        if let Some(name) = name {
+            detail.insert("changed_by".to_owned(), name.into());
+        }
+    }
+}
+
 /// One conversation with `company`'s LibreHours, now. Records the result for
 /// the status page either way.
 pub async fn pull_once(state: &AppState, company: CompanyId) -> Result<PullReport, PullError> {
@@ -372,10 +396,11 @@ async fn converse(state: &AppState, company: CompanyId) -> Result<PullReport, Pu
     // 4. The books' own changes, delivered.
     for _ in 0..MAX_ROUNDS {
         let (b, s) = (books.clone(), sender.clone());
-        let records = blocking(move || changes::pending(&b, &s, MAX_BATCH)).await?;
+        let mut records = blocking(move || changes::pending(&b, &s, MAX_BATCH)).await?;
         if records.is_empty() {
             break;
         }
+        name_changers(state, &mut records);
         let n = records.len();
         let reply: OutcomesReply = peer
             .send(

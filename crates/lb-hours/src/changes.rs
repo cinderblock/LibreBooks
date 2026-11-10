@@ -22,7 +22,11 @@ pub fn pending(books: &Books, sender: &Sender, limit: usize) -> Result<Vec<Hours
             let txn = link::observe(&w.tx, &mut l)?;
             link::put(w, &l)?;
             if l.books_rev > l.acked_books_rev && out.len() < limit {
-                out.push(link::record_of(&l, txn.as_ref())?);
+                let mut r = link::record_of(&l, txn.as_ref())?;
+                if let Some(t) = &txn {
+                    r.detail = link::who_changed(&w.tx, t.id)?;
+                }
+                out.push(r);
             }
         }
         Ok(out)

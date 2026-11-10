@@ -436,6 +436,11 @@ fn a_bookkeepers_edit_goes_back_to_libre_hours() {
     assert_eq!(theirs.hours, Some(Decimal::new(175, 2)));
     assert_eq!(theirs.person, Some(co.dana));
     assert_eq!(theirs.notes, "Framing plans");
+    // Who changed it, for "Changed in LibreBooks by …" (the server puts the
+    // name on), and never in the notes.
+    let detail = theirs.detail.as_ref().expect("who changed it");
+    assert_eq!(detail["changed_by_user"], "bookkeeper");
+    assert!(detail["changed_at"].is_string());
     // Asking again doesn't count the same edit twice.
     assert_eq!(
         changes::pending(&co.books, &sender(), 50).unwrap()[0].books_rev,

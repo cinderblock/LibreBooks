@@ -383,6 +383,56 @@ Phase 2: LibreHours
    in LibreBooks by …", notification) and the conflict view. The QuickBooks-only dedupe is skipped for it.
 9. **Cutover**: relink through `aka`, and adopt sent QBD records.
 
+**Phase 2 design (LibreHours side, 2026-11-10)** ← current
+
+- *Backend choice* (step 6): `ACCOUNTING_BACKEND` becomes optional. When set
+  it pins the backend; otherwise the `accounting_backend` setting picks it,
+  default `none`. A new kind, `librebooks`. The page offers only backends
+  whose environment credentials exist (QB Bridge: URL + key; Web Connector:
+  password). `librebooks` is always offered, since pull needs nothing from the
+  environment. The sync loop starts at boot whatever the backend, and each
+  tick asks which backend is current, so a change takes effect without a
+  restart.
+- *Settings* (not secrets): `librebooks_mode` (push, pull or both; default
+  push), `librebooks_url` and `librebooks_company` (push: where to send),
+  `hours_instance` (a UUID made once), `librebooks_paired_company` (set by
+  the first caller), `librebooks_lists_etag`, `librebooks_send_detail`
+  (default on), `librebooks_cutover_at`.
+- *Environment* (secrets): `LIBREBOOKS_TOKEN`, plus optional
+  `LIBREBOOKS_ACCESS_CLIENT_ID` and `LIBREBOOKS_ACCESS_CLIENT_SECRET` (the
+  Cloudflare Access service token, sent as `CF-Access-Client-Id/-Secret`).
+- *Exchange keys* (step 7): table `exchange_keys` (`lhx_` + 32 random bytes,
+  stored as a SHA-256, prefix kept for display, at most two live, last used
+  at and from). Routes `/api/exchange/v1/{hello,lists,pending,outcomes,
+  books-changes}` take a bearer key and `X-LibreBooks-Company`, with no
+  session or Origin check. They answer 404 unless the backend is `librebooks`
+  and the mode pulls.
+- *Entry columns* (step 8), migration 015: `lb_hours_rev`, `lb_rev_hash`
+  (the fingerprint of the record at that revision), `lb_acked_rev`,
+  `lb_books_rev` (Books' counter as last seen), `lb_conflict` (Books' version
+  held for a person to settle, as JSON), `lb_billed`, `lb_changed` (who
+  changed it in Books, and when, as JSON), `lb_adopt` (`qbd:<TxnID>` during
+  cutover), `payroll_item_id` (Books can change the wage item).
+  `remote_txn_id`, `status`, `sync_error`, `sync_next_at` and
+  `remote_deleted_at` are reused as the QuickBooks backends use them, so the
+  day screen and the overview keep working.
+- *Revisions are computed, not hooked.* When an entry is gathered for
+  sending, the record it would become is fingerprinted. If the fingerprint
+  differs from `lb_rev_hash`, `lb_hours_rev` goes up by one and the new hash
+  is stored. A record is pending while `lb_hours_rev > lb_acked_rev`, or while
+  it is `sync_failed` and due for a retry. Not an outbox.
+- *Hours* go as minutes ÷ 60 to six decimal places (Books' limit). Coming
+  back, they are rounded to the nearest second.
+- *A Books edit* applies to the entry unless LibreHours has a change Books
+  hasn't seen: an unacknowledged revision, a sendable entry whose
+  fingerprint moved, or an entry reopened for editing. In those cases it is a
+  conflict and both sides hold. Applying an hours change turns the entry into
+  a plain duration (the segments go, as with Edit entry's conversion; the
+  audit keeps them). The fingerprint is then taken from the result, so the
+  books' version isn't echoed back.
+- *Who changed it*: lb-hours puts `detail.changed_by` and `changed_at` (from
+  the books' audit trail, with names resolved by lb-server) on records it
+  sends back.
 Phase 3: proof
 
 10. A fake-peer test on each side, with LibreHours' Playwright fake Books and
