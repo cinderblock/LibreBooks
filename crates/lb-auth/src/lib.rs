@@ -1,4 +1,5 @@
-//! Authentication: passkeys, enrolment tokens, device keys and sessions.
+//! Authentication: passkeys, enrolment tokens, device keys, sessions, and the
+//! integration tokens programs use.
 //!
 //! LibreBooks has no passwords. People sign in with **passkeys** (WebAuthn);
 //! desktop thin clients whose webview has no WebAuthn (WebKitGTK on Linux) sign
@@ -29,6 +30,7 @@ mod config;
 mod device;
 mod enrol;
 mod error;
+mod integration;
 mod model;
 mod passkey;
 mod perm;
@@ -43,12 +45,16 @@ pub use clock::Clock;
 pub use config::{AuthConfig, RateLimit, RelyingParty};
 pub use device::device_login_message;
 pub use error::{AuthError, Result};
+pub use integration::{
+    IntegrationPrincipal, IntegrationScope, IntegrationTokenInfo, MAX_LIVE_PER_SCOPE,
+    MintedIntegrationToken, NewIntegrationToken,
+};
 pub use model::{
     ClientInfo, CompanyAccess, DeviceChallenge, DeviceEnrol, DeviceKeyId, DeviceKeyInfo,
     DeviceLogin, EnrolFinish, EnrolStart, EnrolStartRequest, EnrolmentId, EnrolmentInfo,
-    EnrolmentPurpose, LoginFinish, LoginStart, MintedEnrolment, NewEnrolment, NewSession,
-    NoticeAcceptance, PasskeyId, PasskeyInfo, Principal, Role, SessionId, SessionInfo, SessionKind,
-    User, UserUpdate,
+    EnrolmentPurpose, IntegrationTokenId, LoginFinish, LoginStart, MintedEnrolment, NewEnrolment,
+    NewSession, NoticeAcceptance, PasskeyId, PasskeyInfo, Principal, Role, SessionId, SessionInfo,
+    SessionKind, User, UserUpdate,
 };
 pub use perm::Permission;
 pub use ratelimit::RateLimiter;

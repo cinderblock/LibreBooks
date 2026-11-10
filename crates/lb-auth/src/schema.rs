@@ -4,7 +4,8 @@
 //! files: auth compares times in SQL (`expires_at > now`), and RFC 3339 strings
 //! with different numbers of fractional digits do not sort as times do.
 //!
-//! Secrets (enrolment and session tokens) are stored only as SHA-256 hashes.
+//! Secrets (enrolment, session and integration tokens) are stored only as
+//! SHA-256 hashes.
 //!
 //! Migrations only ever append. Never edit one that has shipped.
 
@@ -101,5 +102,24 @@ CREATE TABLE company_access (
     r"
 ALTER TABLE user ADD COLUMN alpha_notice_version INTEGER;
 ALTER TABLE user ADD COLUMN alpha_notice_at INTEGER;
+",
+    // 3: integration tokens, a program's credential for one company and one
+    // scope (see integration.rs). Kept after revocation, for the record.
+    r"
+CREATE TABLE integration_token (
+    id            TEXT PRIMARY KEY,
+    token_hash    BLOB NOT NULL UNIQUE,
+    company_id    TEXT NOT NULL,
+    scope         TEXT NOT NULL CHECK (scope IN ('hours')),
+    name          TEXT NOT NULL,
+    created_by    TEXT REFERENCES user(id) ON DELETE SET NULL,
+    created_at    INTEGER NOT NULL,
+    expires_at    INTEGER,
+    last_used_at  INTEGER,
+    last_used_ip  TEXT,
+    revoked_at    INTEGER,
+    revoked_by    TEXT REFERENCES user(id) ON DELETE SET NULL
+) STRICT;
+CREATE INDEX integration_token_company ON integration_token(company_id, scope);
 ",
 ];

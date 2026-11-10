@@ -313,7 +313,7 @@ A company that used LibreHours with QBD, then moves its books into LibreBooks:
 
 ## Plan / steps
 
-Phase 0: design ← current
+Phase 0: design
 
 - [x] Map both codebases (2026-11-09).
 - [x] The user answered the open questions (decisions 13–16).
@@ -321,7 +321,7 @@ Phase 0: design ← current
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
 
-Phase 1: LibreBooks
+Phase 1: LibreBooks ← current (step 2 next)
 
 1. lb-auth **machine principals**: integration tokens scoped to (company,
    `HoursExchange`). They are minted, listed and revoked by an Admin, stored
@@ -404,3 +404,6 @@ edits made in Books, extra detail, and the default mode.
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
 - [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
   edits added.
+- [x] 2026-11-09: step 1, lb-auth integration tokens (`lbi_`, migration 3,
+  `src/integration.rs`, `tests/integration_tokens.rs`, 9 tests). lb-auth's
+  tests and clippy pass.

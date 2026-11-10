@@ -19,6 +19,8 @@ use subtle::ConstantTimeEq as _;
 pub const ENROLMENT_PREFIX: &str = "lbe_";
 /// Prefix of session tokens.
 pub const SESSION_PREFIX: &str = "lbs_";
+/// Prefix of integration tokens (a program's credential, not a person's).
+pub const INTEGRATION_PREFIX: &str = "lbi_";
 
 /// `N` bytes from the operating system's random number generator.
 ///

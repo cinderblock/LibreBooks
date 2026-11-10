@@ -48,6 +48,15 @@ WebAuthn binds to it, the request's `Origin`. Errors are `AuthError`, whose
 | companies | `grant_company_access`, `revoke_company_access`, `company_access(user)`, `company_role(p, company)`, `authorize_company(p, company, Permission)` |
 | CLI / desktop | `operator_enrolment(&NewEnrolment)`, `create_user(name, role)`, `create_local_session(user, label)` |
 | housekeeping | `prune()` (call now and then) |
+| integration tokens (`plans/librehours-integration.md`) | `create_integration_token(by, company, &NewIntegrationToken) -> MintedIntegrationToken`, `list_integration_tokens(by, company)`, `revoke_integration_token(by, company, id)` (all `AdminBooks`); `validate_integration_token(token, client) -> IntegrationPrincipal` (rate limited); `IntegrationPrincipal::require(company, scope)` |
+
+**Integration tokens** (`lbi_…`, migration 3) are a program's credential, not
+a person's. One belongs to one company and one scope (`hours` for now), and
+belongs to no user. Checking one gives an `IntegrationPrincipal`, which is a
+separate type from `Principal`, so the token can't reach any route that serves
+people. `validate_session` refuses the prefix. It has no role, so it never
+passes the closing date. A company may hold at most 5 live tokens per scope,
+which leaves room to rotate. Revoked tokens stay in the table as a record.
 
 Also `Principal::can/require(Permission)`, `Role::allows(Permission)`,
 `device_login_message(challenge, origin)` (the desktop app signs this),

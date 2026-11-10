@@ -66,6 +66,10 @@ id_type!(
     /// An enrolment token (not the secret token itself).
     EnrolmentId
 );
+id_type!(
+    /// An integration token (not the secret token itself).
+    IntegrationTokenId
+);
 
 /// What someone may do. Ordered by power: `Viewer < Bookkeeper < Admin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
