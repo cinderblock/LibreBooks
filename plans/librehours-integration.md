@@ -163,6 +163,19 @@ unchanged.
     LibreHours setting, on by default, turns it off.
 16. **New pairings default to push** (user, 2026-11-09). Pull and both are a
     choice away on the same screen.
+17. **Time that starts in Books goes to LibreHours too** (user, 2026-11-10:
+    "why not?"). A TimeTracking transaction a bookkeeper enters in Books for
+    someone LibreHours knows appears on that person's day, already
+    submitted, marked as entered in LibreBooks by whoever entered it. Books
+    mints the entry id, and from then on it is an ordinary two-way record.
+    Guards:
+    - **No backfill**: only transactions created after the pairing, so
+      imported QuickBooks history never floods LibreHours.
+    - **Only linked people**: time for someone LibreHours doesn't know stays
+      in Books.
+    - Nothing merges it with time the employee entered too; a duplicate
+      shows on their day, where they can see it.
+    Built after the edits flow works.
 
 ## Protocol (draft v1)
 
@@ -404,14 +417,11 @@ Phase 3: proof
 
 ## Open questions for the user
 
-Answered on 2026-11-09 and recorded as decisions 13–16: where the token lives,
-edits made in Books, extra detail, and the default mode.
+Answered and recorded as decisions 13–17: where the token lives, edits made
+in Books, extra detail, the default mode (2026-11-09), and time that starts
+in Books (2026-11-10).
 
-1. **Time entered in Books first.** A bookkeeper enters a TimeTracking
-   transaction directly in Books for someone LibreHours knows. Should it
-   appear in their LibreHours day? Recommendation: yes, as a "from LibreBooks"
-   entry that is already submitted. It uses the same two-way machinery, with
-   Books minting the entry id. It would come after the edits flow works.
+None open.
 
 ## Things not to do
 
