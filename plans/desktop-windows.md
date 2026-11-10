@@ -48,6 +48,16 @@ sends every popup to the system browser.
        clippy. README. Committed `d3f2804`.
 5. [x] Built and deployed to cad-3 `app\LibreBooks.exe` 2026-11-05 12:23 AM PST
        (9F72CEFE…; previous kept as `LibreBooks.prev.exe`).
+       2026-11-09 6:21 PM PST (11-10 02:21Z): replaced by the official
+       **v0.1.0-alpha.1** release. The desktop app is now installed by the
+       release's NSIS installer (`/S`, per user) in `%LOCALAPPDATA%\LibreBooks`,
+       so it self-updates; the Desktop and Start-menu shortcuts point there. The
+       hand-copied `LibreBooks-dogfood\app\` is left as a fallback, no longer
+       used. The CLI in `LibreBooks-dogfood\bin` is the release's too (old ones
+       kept as `*.prev.exe`). Settings (`%APPDATA%\org.librebooks.desktop`) and
+       the books were untouched. (Hand-built exes report 0.1.0, which sorts
+       above every 0.1.0 prerelease, so they never self-update; install
+       releases from now on.)
 6. [ ] **Current:** the user tries two windows on cad-3 (TWILL and the old
        company side by side). Not yet seen in a real desktop session: only the
        browser path is tested end to end.
