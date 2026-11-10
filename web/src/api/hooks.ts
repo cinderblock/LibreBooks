@@ -183,6 +183,31 @@ export function useQbdParity(enabled = true) {
   });
 }
 
+// ---- the LibreHours exchange ---------------------------------------------------
+
+export function useHoursExchange(enabled = true) {
+  const api = useApi();
+  const co = useCompanyId();
+  return useQuery({ queryKey: qk.hoursExchange(co), queryFn: () => api.hoursExchange(co), enabled, staleTime: 30_000 });
+}
+
+/**
+ * The last pull. The server pulls every minute, so while a window shows it
+ * (`poll`) it's asked again every 20 seconds; otherwise only when opened.
+ */
+export function useHoursStatus(enabled = true, poll = false) {
+  const api = useApi();
+  const co = useCompanyId();
+  return useQuery({ queryKey: qk.hoursStatus(co), queryFn: () => api.hoursStatus(co), enabled, staleTime: 5_000, refetchInterval: poll ? 20_000 : false });
+}
+
+/** Push: the live integration tokens. Not retried: a 400 (no sign-in on this server) is the answer, not a hiccup. */
+export function useIntegrationTokens(enabled = true) {
+  const api = useApi();
+  const co = useCompanyId();
+  return useQuery({ queryKey: qk.integrationTokens(co), queryFn: () => api.integrationTokens(co), enabled, staleTime: 15_000, retry: false });
+}
+
 export function useCompanyInfo() {
   const api = useApi();
   const co = useCompanyId();

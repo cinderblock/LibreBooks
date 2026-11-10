@@ -835,6 +835,76 @@ describe('administration', () => {
   });
 });
 
+describe('the LibreHours exchange', () => {
+  test('settings: saved whole, validated like the server, pairing cleared with null', async () => {
+    const api = make();
+    const s = await api.hoursExchange(co);
+    expect(s).toMatchObject({ enabled: true, mode: 'push', allow_job_create: false, key_ref: null });
+    expect(s.hours_instance).toBeTruthy();
+    const both = await api.putHoursExchange(co, { ...s, mode: 'both', hours_url: 'https://time.example.com', hours_instance: null, allow_job_create: true });
+    expect(both).toMatchObject({ mode: 'both', hours_url: 'https://time.example.com', hours_instance: null, allow_job_create: true });
+    expect((await api.hoursExchange(co)).mode).toBe('both');
+    expect((await rejects(api.putHoursExchange(co, { ...s, hours_url: 'ftp://time.example.com' }))).code).toBe('invalid');
+    expect((await rejects(api.putHoursExchange(co, { ...s, key_ref: 'secret:server.tunnel' }))).code).toBe('invalid');
+  });
+
+  test('the pull key is write-only; a pull refuses until ready, then reports and pairs', async () => {
+    const api = make();
+    const s = await api.hoursExchange(co);
+    expect((await rejects(api.hoursFetchNow(co))).message).toMatch(/takes pushes/);
+    await api.putHoursExchange(co, { ...s, mode: 'pull', hours_url: 'https://time.example.com', hours_instance: null });
+    const notReady = await rejects(api.hoursFetchNow(co));
+    expect(notReady.status).toBe(502);
+    expect(notReady.code).toBe('librehours');
+    expect(notReady.message).toBe("LibreHours' key isn't saved");
+    expect((await api.hoursStatus(co)).last_error).toBe("LibreHours' key isn't saved");
+    expect((await rejects(api.putHoursKey(co, 'too short'))).code).toBe('invalid');
+    const keyed = await api.putHoursKey(co, 'lhx_0123456789abcdefghijklmnop');
+    expect(keyed.key_ref).toBe(`secret:hours.${co}.key`);
+    expect(JSON.stringify(keyed)).not.toContain('lhx_0123456789');
+    const report = await api.hoursFetchNow(co);
+    expect(report).toMatchObject({ records: 3, sent_lists: true });
+    expect((await api.hoursFetchNow(co)).sent_lists).toBe(false);
+    const st = await api.hoursStatus(co);
+    expect(st.last_error).toBeNull();
+    expect(st.last_ok_at).not.toBeNull();
+    expect(st.last_report?.hours_instance).toBe(report.hours_instance);
+    expect((await api.hoursExchange(co)).hours_instance).toBe(report.hours_instance);
+  });
+
+  test('integration tokens: minted once, listed without the secret, five live at most, revoked', async () => {
+    const api = make();
+    const before = await api.integrationTokens(co);
+    expect(before).toHaveLength(1);
+    const minted = await api.createIntegrationToken(co, { scope: 'hours', name: '  LibreHours at the shop ', ttl_days: 90 });
+    expect(minted.token).toMatch(/^lbi_[A-Za-z0-9_-]{40,}$/);
+    expect(minted.info).toMatchObject({ name: 'LibreHours at the shop', scope: 'hours', company_id: co, last_used_at: null });
+    expect(minted.info.expires_at).not.toBeNull();
+    const listed = await api.integrationTokens(co);
+    expect(listed).toHaveLength(2);
+    expect(JSON.stringify(listed)).not.toContain(minted.token);
+    expect((await rejects(api.createIntegrationToken(co, { scope: 'hours', name: ' ' }))).code).toBe('invalid');
+    expect((await rejects(api.createIntegrationToken(co, { scope: 'hours', name: 'x', ttl_days: 0 }))).code).toBe('invalid');
+    for (let i = 0; i < 3; i++) await api.createIntegrationToken(co, { scope: 'hours', name: `spare ${i}` });
+    const full = await rejects(api.createIntegrationToken(co, { scope: 'hours', name: 'one too many' }));
+    expect(full.status).toBe(409);
+    expect(full.message).toMatch(/revoke one/);
+    await api.revokeIntegrationToken(co, minted.info.id);
+    expect((await api.integrationTokens(co)).some((t) => t.id === minted.info.id)).toBe(false);
+    expect((await rejects(api.revokeIntegrationToken(co, minted.info.id))).status).toBe(404);
+    await api.createIntegrationToken(co, { scope: 'hours', name: 'room again' });
+  });
+
+  test('the seeded time from LibreHours names its entry and carries the detail on its line', async () => {
+    const api = make();
+    const time = await api.txns(co, { types: ['TimeTracking'] });
+    expect(time).toHaveLength(1);
+    const { txn } = await api.txn(co, time[0]!.id);
+    expect((txn.extra as { librehours: { entry_id: string } }).librehours.entry_id).toBeTruthy();
+    expect((txn.lines[0]!.extra as { librehours: { url: string } }).librehours.url).toMatch(/^https:/);
+  });
+});
+
 describe('companies', () => {
   test('a new company joins the session and the picker, with its own information', async () => {
     const api = make();

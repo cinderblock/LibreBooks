@@ -34,7 +34,8 @@ export type WindowKind =
   | 'enrollments'
   | 'server'
   | 'backups'
-  | 'import';
+  | 'import'
+  | 'librehours';
 
 export interface WindowDesc {
   key: string;

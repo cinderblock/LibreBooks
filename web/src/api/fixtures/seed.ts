@@ -31,6 +31,8 @@ import type { AccountRole } from '../generated/AccountRole';
 import { extend } from '~/lib/money';
 
 export const FIXTURE_COMPANY_ID = '00000000-0000-4000-8000-00000000c0de';
+/** The demo's one TimeTracking transaction from LibreHours (a fixed id, so a test can open it). */
+export const FIXTURE_HOURS_TXN_ID = '00000000-0000-4000-9e00-00000000a0a5';
 
 export interface SeedBooks {
   info: CompanyInfo;
@@ -579,6 +581,31 @@ export function buildSeed(today: string): SeedBooks {
     const state = [orWh].map((i) => payLine(i, sum(i))).filter((l) => l.amount);
     if (state.length) txn('LiabilityCheck', due, { entity_id: oregon, account_id: A('Checking'), period_start: from, period_end: to, memo: 'OR withholding', number: String(payrollCheck++) }, state);
   }
+
+  // Time that came in from LibreHours (`plans/librehours-integration.md`): a
+  // TimeTracking transaction (it doesn't post) naming the entry in `extra`.
+  const hoursDay = addDays(today, -1);
+  txn('TimeTracking', hoursDay, { id: FIXTURE_HOURS_TXN_ID, entity_id: E('Rivera, Sam'), extra: { librehours: { entry_id: '3f6b1e0a-8c2d-4e5f-9a7b-1c2d3e4f5a6b', hours_instance: 'lh-5e1d2c9a-3b7f-4f0e-9a61-2d4c8b7e0f13' } } }, [
+    {
+      ...blankLine('Item'),
+      item_id: I('Installation').id,
+      entity_id: E('Acme Corp:Conference Table'),
+      quantity: '3.5',
+      payroll_item_id: hourly.id,
+      description: 'Set the conference table on site and levelled the base',
+      billable: 'Billable',
+      extra: {
+        librehours: {
+          url: 'https://time.juniperhill.example/entries/3f6b1e0a-8c2d-4e5f-9a7b-1c2d3e4f5a6b',
+          segments: [
+            { start: `${hoursDay}T16:00:00Z`, end: `${hoursDay}T18:15:00Z` },
+            { start: `${hoursDay}T18:45:00Z`, end: `${hoursDay}T20:00:00Z` },
+          ],
+          approved_by: 'Jordan Lee',
+        },
+      },
+    },
+  ]);
 
   const info: CompanyInfo = {
     name: 'Juniper Hill Woodworks',

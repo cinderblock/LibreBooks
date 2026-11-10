@@ -48,6 +48,7 @@ const W = {
   server: lazyWindow(() => import('~/screens/admin/Server').then((m) => m.ServerWindow)),
   backups: lazyWindow(() => import('~/screens/admin/Backups').then((m) => m.BackupsWindow)),
   import: lazyWindow(() => import('~/screens/admin/Import').then((m) => m.ImportWindow)),
+  librehours: lazyWindow(() => import('~/screens/admin/LibreHours').then((m) => m.LibreHoursWindow)),
 };
 
 const C = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, v.Component])) as { [K in keyof typeof W]: (typeof W)[K]['Component'] };
@@ -81,6 +82,7 @@ export const WINDOW_KINDS: Record<WindowKind, KindDef> = {
   server: { render: () => <C.server />, title: () => 'Server Settings' },
   backups: { render: () => <C.backups />, title: () => 'Backups' },
   import: { render: () => <C.import />, title: () => 'Import from QuickBooks' },
+  librehours: { render: () => <C.librehours />, title: () => 'LibreHours' },
 };
 
 /** A form window's title before its form loads (the form then names itself). */

@@ -718,3 +718,38 @@ export interface AmazonPreview {
   matches: AmazonMatch[];
   orders: AmazonOrder[];
 }
+
+// ---------------------------------------------------------------------------
+// The LibreHours exchange (plans/librehours-integration.md, plans/api.md
+// "The LibreHours exchange"). Settings and tokens are generated; the pull
+// status is lb-server's `ops::hours` and isn't.
+
+export type { HoursExchangeSettings } from './generated/HoursExchangeSettings';
+export type { HoursMode } from './generated/HoursMode';
+export type { IntegrationTokenInfo } from './generated/IntegrationTokenInfo';
+export type { MintedIntegrationToken } from './generated/MintedIntegrationToken';
+export type { NewIntegrationToken } from './generated/NewIntegrationToken';
+
+/** `POST /hours-exchange/fetch-now`, and the last good pull: what one conversation moved. */
+export interface HoursPullReport {
+  hours_instance: string;
+  /** LibreHours' records answered (applied, repeats, conflicts and refusals). */
+  records: number;
+  refused: number;
+  conflicts: number;
+  /** Job requests answered. */
+  jobs: number;
+  /** The books' own changes delivered to LibreHours. */
+  books_changes: number;
+  /** The lists went too (they had changed). */
+  sent_lists: boolean;
+}
+
+/** `GET /hours-exchange/status`: the last pull (kept in the server's memory; empty after a restart). */
+export interface HoursPullStatus {
+  last_attempt_at: string | null;
+  last_ok_at: string | null;
+  /** Why the last attempt failed; null if it worked. */
+  last_error: string | null;
+  last_report: HoursPullReport | null;
+}

@@ -4,6 +4,12 @@
 
 import type {
   AccountBalance,
+  HoursExchangeSettings,
+  HoursPullReport,
+  HoursPullStatus,
+  IntegrationTokenInfo,
+  MintedIntegrationToken,
+  NewIntegrationToken,
   LiabilityBalance,
   YtdAmount,
   AttachmentMeta,
@@ -361,6 +367,22 @@ export interface ApiClient {
    * QuickBooks is running; 409 `quickbooks` says why not). The product started.
    */
   openInQuickBooks(co: CompanyId): Promise<string>;
+
+  // ---- the LibreHours exchange (`/hours-exchange`, `/integration-tokens`; admin) ----
+  hoursExchange(co: CompanyId): Promise<HoursExchangeSettings>;
+  /** The settings whole; 400 `invalid` for an address that isn't http(s) or a key reference that isn't this company's. */
+  putHoursExchange(co: CompanyId, settings: HoursExchangeSettings): Promise<HoursExchangeSettings>;
+  /** Pull: the key LibreHours minted, kept as a secret and never returned (`key_ref` says it's saved). */
+  putHoursKey(co: CompanyId, key: string): Promise<HoursExchangeSettings>;
+  /** The last pull (in the server's memory). */
+  hoursStatus(co: CompanyId): Promise<HoursPullStatus>;
+  /** Pull now: the report, or 502 `librehours` with the reason. */
+  hoursFetchNow(co: CompanyId): Promise<HoursPullReport>;
+  /** Push: this company's live tokens (never the secret). 400 when the server has no sign-in. */
+  integrationTokens(co: CompanyId): Promise<IntegrationTokenInfo[]>;
+  /** The secret is in the answer, this once. 409 past five live tokens. */
+  createIntegrationToken(co: CompanyId, body: NewIntegrationToken): Promise<MintedIntegrationToken>;
+  revokeIntegrationToken(co: CompanyId, id: string): Promise<void>;
 
   /** Live changes (SSE `/events?company=`); the fixture client emits its own. */
   subscribe(co: CompanyId, handlers: EventHandlers): EventSubscription;

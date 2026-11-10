@@ -335,7 +335,7 @@ Phase 0: design
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
 
-Phase 1: LibreBooks ← current (step 5 next: web UI)
+Phase 1: LibreBooks (done; Phase 2, LibreHours' side, is next)
 
 1. lb-auth **machine principals**: integration tokens scoped to (company,
    `HoursExchange`). They are minted, listed and revoked by an Admin, stored
@@ -427,6 +427,32 @@ edits made in Books, extra detail, and the default mode.
 
 ## Progress log
 
+- [x] 2026-11-09: step 5, the web UI. A company window, LibreHours
+  (`web/src/screens/admin/LibreHours.tsx`, path `/librehours`, under Company →
+  Administration and the Company page's admin tiles; admin-gated like Import
+  and Backups). It has the on/off switch, Push / Pull / Both with a sentence on
+  what each needs, "Let LibreHours create customer jobs", and the paired
+  instance with Forget… (a confirm, then `hours_instance: null`).
+  - Pull: LibreHours' address and the write-only key, the last pull (polled
+    every 20 s) and Fetch now with its report or error.
+  - Push: the integration tokens (last used and from where, expiry, revoke in
+    the app's dialog) and New token, shown once with `LIBREBOOKS_TOKEN`, the
+    server's address and the company id to copy.
+  - Time from LibreHours shows a "From LibreHours" note (link to the entry,
+    start and stop times, approver) in `TxnWindow`, since there is no
+    TimeTracking form yet (`components/HoursOriginNote.tsx`,
+    `lib/librehours.ts`). TxnWindow is read-only for that type, so the note
+    says changes made in the books go back to LibreHours, not "here".
+  - API methods in `ApiClient`, `HttpApiClient`, the fixtures
+    (`api/fixtures/hours.ts`, which mirrors the server's validation and pull
+    refusals) and `API_ACCESS`. The fixture seeds one TimeTracking transaction
+    from LibreHours with a fixed id.
+  - `bun run check` (tsc + 329 unit tests) passes. The three new Playwright
+    tests (`--grep LibreHours`, headless, desktop and 375 px) pass; the full
+    e2e suite wasn't run.
+  - Gap: the window is gated on the *server* admin role, as its neighbours
+    are, while the routes accept a *company* admin. A company-only admin
+    doesn't see it.
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
 - [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
   edits added.

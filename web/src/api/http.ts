@@ -13,6 +13,12 @@ import { ApiError, apiErrorFromBody } from './errors';
 import { parseApiJson, stringifyApiJson } from './json';
 import type {
   AccountBalance,
+  HoursExchangeSettings,
+  HoursPullReport,
+  HoursPullStatus,
+  IntegrationTokenInfo,
+  MintedIntegrationToken,
+  NewIntegrationToken,
   AttachmentMeta,
   AttachmentQuery,
   AttachmentRecord,
@@ -716,6 +722,33 @@ export class HttpApiClient implements ApiClient {
     // `{ value }` → 204; no value → `{ password }`, generated and shown once.
     const r = await this.request<{ password: string } | undefined>('POST', this.co(co, '/import/qbd/qbwc/password'), { body: password ? { value: password } : {} });
     return r?.password ?? null;
+  }
+
+  // ---- the LibreHours exchange -----------------------------------------------
+
+  hoursExchange(co: CompanyId) {
+    return this.request<HoursExchangeSettings>('GET', this.co(co, '/hours-exchange'));
+  }
+  putHoursExchange(co: CompanyId, settings: HoursExchangeSettings) {
+    return this.request<HoursExchangeSettings>('PUT', this.co(co, '/hours-exchange'), { body: settings });
+  }
+  putHoursKey(co: CompanyId, key: string) {
+    return this.request<HoursExchangeSettings>('PUT', this.co(co, '/hours-exchange/key'), { body: { key } });
+  }
+  hoursStatus(co: CompanyId) {
+    return this.request<HoursPullStatus>('GET', this.co(co, '/hours-exchange/status'));
+  }
+  hoursFetchNow(co: CompanyId) {
+    return this.request<HoursPullReport>('POST', this.co(co, '/hours-exchange/fetch-now'), { body: {} });
+  }
+  integrationTokens(co: CompanyId) {
+    return this.request<IntegrationTokenInfo[]>('GET', this.co(co, '/integration-tokens'));
+  }
+  createIntegrationToken(co: CompanyId, body: NewIntegrationToken) {
+    return this.request<MintedIntegrationToken>('POST', this.co(co, '/integration-tokens'), { body });
+  }
+  revokeIntegrationToken(co: CompanyId, id: string) {
+    return this.request<void>('DELETE', this.co(co, `/integration-tokens/${encodeURIComponent(id)}`));
   }
 
   /**

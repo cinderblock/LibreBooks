@@ -18,12 +18,14 @@ import type {
   AttachmentQuery,
   AttachmentRecord,
   AuditEntry,
+  HoursExchangeSettings,
   ImportSettings,
   Item,
   ItemOpening,
   MergeRequest,
   NameBalance,
   NewEnrolment,
+  NewIntegrationToken,
   ParityBody,
   RestoreRequest,
   Role,
@@ -91,6 +93,7 @@ import { reportToCsv } from '~/reports/rows';
 import { FixtureAdmin } from './admin';
 import { placeholderPdf, placeholderXlsx } from './exportFiles';
 import { FixtureFeeds } from './feeds';
+import { FixtureHours } from './hours';
 import { checkLinks, computeFulfilment, isOrder, type FulfilmentBooks, type LinkBooks } from './orders';
 import { fixturePost, type PostingBooks } from './post';
 import { FIXTURE_COMPANY_ID, buildSeed, stressNames } from './seed';
@@ -144,6 +147,7 @@ export class FixtureApiClient implements ApiClient {
   private feeds: FixtureFeeds;
   private readonly onAlphaNotice: FixtureOptions['onAlphaNotice'];
   private admin: FixtureAdmin;
+  private hours: FixtureHours;
   /** Transactions dated on or before this are locked (`closed_period`). */
   private closing: string | null = null;
   /**
@@ -226,6 +230,7 @@ export class FixtureApiClient implements ApiClient {
       emit: (kind, id, action) => this.emit(kind, id, action),
       alphaNotice: opts.alphaNotice ?? null,
     });
+    this.hours = new FixtureHours(FIXTURE_COMPANY_ID, 'fixture-user');
     this.onAlphaNotice = opts.onAlphaNotice;
   }
 
@@ -1886,6 +1891,31 @@ export class FixtureApiClient implements ApiClient {
   }
   qbwcPassword(co: CompanyId, password?: string | null) {
     return this.adm(() => this.admin.qbwcPassword(password), co);
+  }
+
+  hoursExchange(co: CompanyId) {
+    return this.adm(() => this.hours.get(), co);
+  }
+  putHoursExchange(co: CompanyId, settings: HoursExchangeSettings) {
+    return this.adm(() => this.hours.put(settings), co);
+  }
+  putHoursKey(co: CompanyId, key: string) {
+    return this.adm(() => this.hours.putKey(key), co);
+  }
+  hoursStatus(co: CompanyId) {
+    return this.adm(() => this.hours.pullStatus(), co);
+  }
+  hoursFetchNow(co: CompanyId) {
+    return this.adm(() => this.hours.fetchNow(), co);
+  }
+  integrationTokens(co: CompanyId) {
+    return this.adm(() => this.hours.listTokens(), co);
+  }
+  createIntegrationToken(co: CompanyId, body: NewIntegrationToken) {
+    return this.adm(() => this.hours.mintToken(body), co);
+  }
+  revokeIntegrationToken(co: CompanyId, id: string) {
+    return this.adm(() => this.hours.revokeToken(id), co);
   }
 
   /** Tests: stop a running fixture sync's timers. */

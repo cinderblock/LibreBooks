@@ -1705,3 +1705,57 @@ test("Esc in a date field's calendar closes the calendar, not the window", async
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toHaveCount(0);
   await expect(form).toBeVisible();
 });
+
+test('LibreHours: mint a push token (shown once), revoke it in the app dialog, then pull with a saved key', async ({ page }) => {
+  await start(page, `${CO}/librehours`);
+  const win = page.getByTestId('librehours');
+  await expect(win.getByTestId('pairing')).toContainText('Paired with LibreHours');
+  const push = win.getByTestId('push-section');
+  await expect(push.getByTestId('token-row')).toHaveCount(1);
+  await push.getByRole('button', { name: 'New token' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New token for LibreHours' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('LibreHours on the shop PC');
+  await dialog.getByRole('button', { name: 'Mint token' }).click();
+  const minted = page.getByTestId('minted-token');
+  await expect(minted.getByRole('textbox', { name: 'Token' })).toHaveValue(/^lbi_/);
+  await expect(minted).toContainText('only time the token is shown');
+  await expect(minted).toContainText('LIBREBOOKS_TOKEN');
+  await minted.getByRole('button', { name: 'Done' }).click();
+  await expect(push.getByTestId('token-row')).toHaveCount(2);
+  await push.getByRole('button', { name: 'Revoke LibreHours on the shop PC' }).click();
+  const confirm = page.getByTestId('confirm-dialog');
+  await expect(confirm).toContainText('Revoke "LibreHours on the shop PC"?');
+  await confirm.getByRole('button', { name: 'Revoke' }).click();
+  await expect(push.getByTestId('token-row')).toHaveCount(1);
+
+  // Pull: the address is a setting; the key is saved on its own and never shown back.
+  await win.getByText('Pull', { exact: true }).click();
+  await expect(win.getByTestId('mode-help')).toContainText('Nothing has to reach this server');
+  await expect(win.getByTestId('push-section')).toHaveCount(0);
+  const pull = win.getByTestId('pull-section');
+  await pull.getByRole('textbox', { name: "LibreHours' address" }).fill('https://time.example.com');
+  await expect(win.getByRole('button', { name: 'Fetch now' })).toBeDisabled();
+  await win.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('LibreHours settings saved.')).toBeVisible();
+  await win.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(win.getByTestId('fetch-error')).toContainText("LibreHours' key isn't saved");
+  await expect(pull.getByTestId('key-state')).toHaveText('Not set');
+  await pull.getByLabel(/LibreHours' exchange key/).fill('lhx_0123456789abcdefghijklmnop');
+  await pull.getByRole('button', { name: 'Save key' }).click();
+  await expect(pull.getByTestId('key-state')).toHaveText('Saved');
+  await expect(pull.getByLabel(/LibreHours' exchange key/)).toHaveValue('');
+  await win.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(win.getByTestId('fetch-result')).toContainText('3 records from LibreHours (1 refused)');
+  await page.screenshot({ path: test.info().outputPath('librehours-desktop.png'), fullPage: true });
+});
+
+test('time from LibreHours says so, with a link to the entry', async ({ page }) => {
+  await start(page, `${CO}/txns/00000000-0000-4000-9e00-00000000a0a5`);
+  const note = page.getByTestId('hours-origin');
+  await expect(note).toContainText('From LibreHours');
+  await expect(note).toContainText('go back to LibreHours');
+  await expect(note).toContainText('Approved by Jordan Lee');
+  const link = note.getByRole('link', { name: 'Open the entry in LibreHours' });
+  await expect(link).toHaveAttribute('href', /time\.juniperhill\.example\/entries\//);
+  await expect(link).toHaveAttribute('target', '_blank');
+});

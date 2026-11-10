@@ -114,6 +114,7 @@ export const MENUS: Menu[] = [
           { label: 'Server Settings', path: paths.server(), admin: true, keywords: ['update', 'tunnel', 'cloudflare', 'secrets'] },
           { label: 'Backups', path: paths.backups(), admin: true, keywords: ['restore', 'export', 'verify'] },
           { label: 'Import from QuickBooks', path: paths.qbdImport(), admin: true, keywords: ['qbd', 'sync', 'parity', 'web connector'] },
+          { label: 'LibreHours', path: paths.librehours(), admin: true, keywords: ['time tracking', 'timesheets', 'hours', 'integration token', 'exchange'] },
           { label: 'Merge…', path: paths.merge(), admin: true, keywords: ['duplicate', 'combine'] },
         ],
       },

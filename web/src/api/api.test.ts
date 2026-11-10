@@ -203,6 +203,46 @@ describe('HttpApiClient', () => {
     expect(JSON.parse(calls[7]!.init.body as string)).toEqual({ value: 'chosen-one' });
   });
 
+  test("the LibreHours exchange routes take the documented shapes; a failed pull is the server's 502 message", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const settings = { enabled: true, mode: 'pull', hours_instance: null, hours_url: 'https://time.example.com', key_ref: null, allow_job_create: false } as const;
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.endsWith('/fetch-now')) return new Response(JSON.stringify({ error: { code: 'librehours', message: "LibreHours' key isn't saved" } }), { status: 502 });
+      if (url.endsWith('/integration-tokens') && init.method === 'POST') return new Response('{"token":"lbi_x","info":{"id":"t1"}}', { status: 200 });
+      return new Response(JSON.stringify(settings), { status: 200 });
+    }) as unknown as FetchFn;
+    const api = new HttpApiClient({ fetch: fake });
+    await api.hoursExchange('co1');
+    await api.putHoursExchange('co1', settings);
+    await api.putHoursKey('co1', 'k'.repeat(32));
+    await api.hoursStatus('co1');
+    const failed = await api.hoursFetchNow('co1').catch((e: unknown) => e);
+    await api.integrationTokens('co1');
+    expect((await api.createIntegrationToken('co1', { scope: 'hours', name: 'LibreHours', ttl_days: 90 })).token).toBe('lbi_x');
+    await api.revokeIntegrationToken('co1', 't 1');
+    expect(calls.map((c) => `${c.init.method} ${c.url.replace('/api/v1/c/co1', '')}`)).toEqual([
+      'GET /hours-exchange',
+      'PUT /hours-exchange',
+      'PUT /hours-exchange/key',
+      'GET /hours-exchange/status',
+      'POST /hours-exchange/fetch-now',
+      'GET /integration-tokens',
+      'POST /integration-tokens',
+      'DELETE /integration-tokens/t%201',
+    ]);
+    expect(JSON.parse(calls[1]!.init.body as string)).toEqual(settings);
+    expect(JSON.parse(calls[2]!.init.body as string)).toEqual({ key: 'k'.repeat(32) });
+    expect(JSON.parse(calls[6]!.init.body as string)).toEqual({ scope: 'hours', name: 'LibreHours', ttl_days: 90 });
+    // Mutations carry the CSRF header like every other.
+    expect((calls[1]!.init.headers as Record<string, string>)['X-LibreBooks']).toBe('1');
+    expect(failed).toBeInstanceOf(ApiError);
+    expect((failed as ApiError).status).toBe(502);
+    expect((failed as ApiError).code).toBe('librehours');
+    expect((failed as ApiError).message).toBe("LibreHours' key isn't saved");
+  });
+
   test('network failures are ApiError("network")', async () => {
     const fake = (async () => {
       throw new TypeError('Failed to fetch');

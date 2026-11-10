@@ -14,6 +14,8 @@ describe('window paths', () => {
     expect(parseWindowPath('/checks/new')?.key).toBe('check:new');
     expect(parseWindowPath('/customers?select=e1')).toMatchObject({ key: 'customers', params: { select: 'e1' } });
     expect(parseWindowPath('/forms/invoice/new')).toMatchObject({ key: 'form:invoice', params: { form: 'invoice' } });
+    expect(parseWindowPath(paths.librehours())).toMatchObject({ key: 'librehours', kind: 'librehours' });
+    expect(parseWindowPath('/librehours/extra')).toBeNull();
   });
   test('reports are distinct per subject; dates change in place', () => {
     const a = parseWindowPath('/reports/AccountQuickReport?acct=a1&dates=ThisMonth');

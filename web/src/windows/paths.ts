@@ -89,6 +89,8 @@ export function parseWindowPath(relPath: string): WindowDesc | null {
       return seg.length === 1 ? one('backups', 'backups') : null;
     case 'import':
       return seg.length === 2 && b === 'qbd' ? one('import', 'import:qbd') : null;
+    case 'librehours':
+      return seg.length === 1 ? one('librehours', 'librehours') : null;
     default:
       return null;
   }
@@ -146,4 +148,6 @@ export const paths = {
   server: (tab?: string) => withQuery('/admin/server', { tab }),
   backups: () => '/backups',
   qbdImport: (tab?: string) => withQuery('/import/qbd', { tab }),
+  /** The LibreHours exchange: mode, pull address and key, push tokens, status. */
+  librehours: () => '/librehours',
 };

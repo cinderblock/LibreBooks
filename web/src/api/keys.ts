@@ -59,6 +59,10 @@ export const qk = {
   /** `ImportStatus`: settings, what's set, the running job and the last reports in one. */
   qbdStatus: (co: CompanyId) => ['c', co, 'qbd', 'status'] as const,
   qbdParity: (co: CompanyId) => ['c', co, 'qbd', 'parity'] as const,
+  hoursAll: (co: CompanyId) => ['c', co, 'hours'] as const,
+  hoursExchange: (co: CompanyId) => ['c', co, 'hours', 'settings'] as const,
+  hoursStatus: (co: CompanyId) => ['c', co, 'hours', 'status'] as const,
+  integrationTokens: (co: CompanyId) => ['c', co, 'hours', 'tokens'] as const,
 };
 
 /** Server-level keys (no company): who's signed in, users, the server itself. */

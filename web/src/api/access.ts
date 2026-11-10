@@ -174,6 +174,17 @@ export const API_ACCESS: { readonly [M in ApiMethod]: Access } = {
   // Starts QuickBooks on a company file, which QuickBooks itself may change.
   openInQuickBooks: 'write',
 
+  hoursExchange: 'read',
+  putHoursExchange: 'write',
+  putHoursKey: 'write',
+  hoursStatus: 'read',
+  // Takes LibreHours' time into the books and sends the books' edits back.
+  hoursFetchNow: 'write',
+  integrationTokens: 'read',
+  createIntegrationToken: 'write',
+  // Shutting a door is never held up.
+  revokeIntegrationToken: 'exempt',
+
   subscribe: 'read',
 };
 

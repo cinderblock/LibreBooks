@@ -4,7 +4,7 @@
 
 import { Alert, Button, Card, Group, Modal, SegmentedControl, SimpleGrid, Skeleton, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowsJoin, IconCloudUpload, IconDatabaseExport, IconFileImport, IconLink, IconLock, IconPaperclip, IconPencil, IconServer, IconUsers } from '@tabler/icons-react';
+import { IconArrowsJoin, IconClockHour4, IconCloudUpload, IconDatabaseExport, IconFileImport, IconLink, IconLock, IconPaperclip, IconPencil, IconServer, IconUsers } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode, useId } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
@@ -244,6 +244,7 @@ function AdminLinks() {
         <AdminLink icon={<IconServer size={22} />} label="Server settings" hint="updates, tunnel, backups" path={paths.server()} />
         <AdminLink icon={<IconDatabaseExport size={22} />} label="Backups" hint="this company's copies" path={paths.backups()} />
         <AdminLink icon={<IconCloudUpload size={22} />} label="Import from QuickBooks" hint="sync and parity" path={paths.qbdImport()} />
+        <AdminLink icon={<IconClockHour4 size={22} />} label="LibreHours" hint="time from time tracking" path={paths.librehours()} />
         <AdminLink icon={<IconArrowsJoin size={22} />} label="Merge" hint="fold duplicates together" path={paths.merge()} />
         <AdminLink icon={<IconPaperclip size={22} />} label="Attachments" hint="receipts and documents" path={paths.attachments()} />
         <AdminLink icon={<IconFileImport size={22} />} label="Memorized transactions" hint="Ctrl+T" path={paths.memorized()} />

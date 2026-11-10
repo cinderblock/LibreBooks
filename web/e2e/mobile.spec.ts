@@ -251,3 +251,13 @@ test('payroll at 375px: a pay run and a paycheck fit the phone', async ({ page }
   await expectNoSideways(page);
   await page.screenshot({ path: test.info().outputPath('pay-liabilities-375.png'), fullPage: true });
 });
+
+test('LibreHours at 375px: the settings and the token list fit', async ({ page }) => {
+  await start(page, `${CO}/librehours`);
+  const win = page.getByTestId('librehours');
+  await expect(win.getByTestId('push-section').getByTestId('token-row')).toHaveCount(1);
+  await win.getByText('Both', { exact: true }).tap();
+  await expect(win.getByTestId('pull-section')).toBeVisible();
+  await expectNoSideways(page);
+  await page.screenshot({ path: test.info().outputPath('librehours-375.png'), fullPage: true });
+});

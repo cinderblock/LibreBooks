@@ -1,10 +1,11 @@
 // A saved transaction's window. Checks open in Write Checks (editable); other
 // types show read-only until their forms exist, with their lines and the
-// postings they made.
+// postings they made. Time from LibreHours says so (`HoursOriginNote`).
 
 import { Alert, Badge, Card, Group, Skeleton, Stack, Table, Text, Title } from '@mantine/core';
 import { useEffect } from 'react';
 import { describeError } from '~/api/errors';
+import { HoursOriginNote } from '~/components/HoursOriginNote';
 import { useAccountIndex, useEntityIndex, useItemIndex, useTxn } from '~/api/hooks';
 import { formFor } from '~/forms/registry';
 import { formatDate } from '~/lib/dates';
@@ -47,6 +48,7 @@ function TransactionView() {
           Read-only: this form isn't built yet
         </Badge>
       </Group>
+      <HoursOriginNote txn={txn} />
       <Card withBorder>
         <Group gap="xl">
           <div>
