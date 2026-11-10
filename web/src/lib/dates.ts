@@ -367,7 +367,8 @@ export function relativeTime(iso: string | null | undefined, now: Date = new Dat
   const t = new Date(iso).getTime();
   if (Number.isNaN(t)) return iso;
   const diff = Math.round((t - now.getTime()) / 1000);
-  const past = diff < 0;
+  // Now itself (a time just recorded) is "just now", not "in a moment".
+  const past = diff <= 0;
   const s = Math.abs(diff);
   const say = (n: number, unit: string) => {
     const phrase = `${n} ${unit}${n === 1 ? '' : 's'}`;

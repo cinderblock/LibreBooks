@@ -113,6 +113,7 @@ describe('helpers', () => {
   test('relativeTime', () => {
     const now = new Date('2026-10-19T12:00:00Z');
     expect(relativeTime('2026-10-19T11:59:50Z', now)).toBe('just now');
+    expect(relativeTime('2026-10-19T12:00:00Z', now)).toBe('just now');
     expect(relativeTime('2026-10-19T11:48:00Z', now)).toBe('12 minutes ago');
     expect(relativeTime('2026-10-19T09:00:00Z', now)).toBe('3 hours ago');
     expect(relativeTime('2026-10-18T12:00:00Z', now)).toBe('yesterday');
