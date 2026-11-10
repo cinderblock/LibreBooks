@@ -1,6 +1,6 @@
 //! Running the server itself: its settings, its secrets, and the background work
 //! a headless server does on its own (backups, self-update, the Cloudflare
-//! tunnel, bank-feed downloads).
+//! tunnel, bank-feed downloads, pulling time from LibreHours).
 //!
 //! [`Ops`] lives in the shared state. Creating it ([`Ops::new`]) only reads files;
 //! nothing runs until [`start`] is called inside a tokio runtime, which returns the
@@ -13,6 +13,7 @@
 pub mod access;
 pub mod backups;
 pub mod feeds;
+pub mod hours;
 pub mod settings;
 pub mod tunnel;
 pub mod update;
@@ -90,6 +91,7 @@ pub struct Ops {
     pub(crate) tunnel: tunnel::TunnelSlot,
     pub(crate) access: access::AccessSlot,
     pub(crate) feeds: feeds::FeedSlots,
+    pub(crate) hours: hours::HoursSlots,
     cloudflared: CloudflaredOptions,
     access_certs_url: Option<String>,
     restart: watch::Sender<Option<Restart>>,
@@ -131,6 +133,7 @@ impl Ops {
             tunnel: tunnel::TunnelSlot::default(),
             access,
             feeds: feeds::FeedSlots::default(),
+            hours: hours::HoursSlots::default(),
             cloudflared: options.cloudflared,
             access_certs_url: options.access_certs_url,
             restart,
@@ -268,7 +271,7 @@ pub struct Background {
 }
 
 /// Start the background work: backup schedulers, the update timer, the tunnel
-/// (when on) and bank-feed downloads. Must be called inside a tokio runtime.
+/// (when on), bank-feed downloads and LibreHours pulls. Must be called inside a tokio runtime.
 pub fn start(state: &AppState) -> Background {
     state.ops.running.store(true, Ordering::SeqCst);
     let (stop, _) = watch::channel(false);
@@ -276,6 +279,7 @@ pub fn start(state: &AppState) -> Background {
         tokio::spawn(backups::run(state.clone(), stop.subscribe())),
         tokio::spawn(update::run(state.clone(), stop.subscribe())),
         tokio::spawn(feeds::run(state.clone(), stop.subscribe())),
+        tokio::spawn(hours::run(state.clone(), stop.subscribe())),
         tokio::spawn({
             let state = state.clone();
             async move { tunnel::apply(&state).await }

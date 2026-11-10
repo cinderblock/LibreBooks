@@ -335,7 +335,7 @@ Phase 0: design
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
 
-Phase 1: LibreBooks ← current (step 4 next)
+Phase 1: LibreBooks ← current (step 5 next: web UI)
 
 1. lb-auth **machine principals**: integration tokens scoped to (company,
    `HoursExchange`). They are minted, listed and revoked by an Admin, stored
@@ -430,6 +430,15 @@ edits made in Books, extra detail, and the default mode.
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
 - [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
   edits added.
+- [x] 2026-11-09: step 4, the pull client (`lb-server/src/ops/hours.rs`).
+  Every minute it pulls for each company whose exchange is on and pulls:
+  `hello` (which pairs), `lists` (only when the etag changed), `pending` →
+  `outcomes` (records and job requests), then `books-changes`. Redirects are
+  off, and plain http only to loopback or private addresses. "Fetch now",
+  status, and the key saved as `secret:hours.<company>.key` are the admin
+  routes. Tested against a fake LibreHours on a loopback port; all lb-server
+  tests and clippy pass. Not yet: long-poll `wait`, and a per-company pull
+  interval (fixed at 60 s).
 - [x] 2026-11-09: step 3, lb-server push endpoints
   (`routes/hours.rs`) at `/c/{company}/hours/*`, which take a program's
   integration token and pair on the first call. Also the admin routes

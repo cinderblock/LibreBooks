@@ -15,6 +15,10 @@
 //! **Admin routes** (company admins, signed in as people):
 //! - `GET`/`PUT /c/{company}/hours-exchange`: the exchange's settings (on or
 //!   off, push/pull/both, the pairing, whether LibreHours may create jobs).
+//! - `PUT /c/{company}/hours-exchange/key`: save the key a LibreHours we pull
+//!   from minted (kept in the server's secrets, never shown again).
+//! - `GET /c/{company}/hours-exchange/status`, `POST …/fetch-now`: the last
+//!   pull, and one now.
 //! - `GET`/`POST /c/{company}/integration-tokens` and `DELETE …/{id}`: the
 //!   tokens a pushing LibreHours uses.
 
@@ -55,6 +59,9 @@ pub fn routes() -> Router<AppState> {
         .route("/hours/outcomes", post(post_outcomes))
         .route("/hours/jobs", post(post_jobs))
         .route("/hours-exchange", get(get_settings).put(put_settings))
+        .route("/hours-exchange/key", axum::routing::put(put_key))
+        .route("/hours-exchange/status", get(get_status))
+        .route("/hours-exchange/fetch-now", post(fetch_now))
         .route("/integration-tokens", get(list_tokens).post(create_token))
         .route("/integration-tokens/{id}", delete(revoke_token))
 }
@@ -368,7 +375,66 @@ async fn put_settings(
         settings::load(&books)
     })
     .await?;
+    state.ops.hours.forget_lists(company);
     Ok(Json(saved))
+}
+
+#[derive(Deserialize)]
+struct KeyBody {
+    key: String,
+}
+
+/// Save LibreHours' key for pulling, as `secret:hours.<company>.key`, and
+/// point the settings at it.
+async fn put_key(
+    State(state): State<AppState>,
+    Path(company): Path<CompanyId>,
+    p: Principal,
+    Json(body): Json<KeyBody>,
+) -> ApiResult<Json<ExchangeSettings>> {
+    let books = state.books_for(&p, company, Role::Admin)?;
+    let key = body.key.trim().to_owned();
+    if key.len() < 20 || key.chars().any(char::is_whitespace) {
+        return Err(ApiError::invalid(
+            "that doesn't look like a LibreHours key; copy it whole from LibreHours' Accounting page",
+        ));
+    }
+    let name = crate::ops::hours::key_secret_name(company);
+    state
+        .ops
+        .secrets
+        .set(&name, &key)
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let actor = p.actor();
+    let saved = blocking(move || {
+        let mut s = settings::load(&books)?;
+        s.key_ref = Some(format!("secret:{name}"));
+        books.write(&actor, |w| settings::save(w, &s))?;
+        settings::load(&books)
+    })
+    .await?;
+    Ok(Json(saved))
+}
+
+async fn get_status(
+    State(state): State<AppState>,
+    Path(company): Path<CompanyId>,
+    p: Principal,
+) -> ApiResult<Json<crate::ops::hours::PullStatus>> {
+    state.books_for(&p, company, Role::Admin)?;
+    Ok(Json(state.ops.hours.status(company)))
+}
+
+async fn fetch_now(
+    State(state): State<AppState>,
+    Path(company): Path<CompanyId>,
+    p: Principal,
+) -> ApiResult<Json<crate::ops::hours::PullReport>> {
+    state.books_for(&p, company, Role::Admin)?;
+    crate::ops::hours::pull_once(&state, company)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::new(StatusCode::BAD_GATEWAY, "librehours", e.0))
 }
 
 fn auth_store(state: &AppState) -> ApiResult<lb_auth::AuthStore> {

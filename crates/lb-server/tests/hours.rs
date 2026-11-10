@@ -366,3 +366,223 @@ async fn the_key_for_pulling_must_be_this_companys_own_secret() {
         .await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
+
+// ---- pull: the books ask a LibreHours ----
+
+const HOURS_KEY: &str = "lhx_fake-key-for-tests-0123456789";
+
+#[derive(Default)]
+struct FakeHours {
+    company_seen: Option<String>,
+    lists: Option<Value>,
+    to_send: Vec<Value>,
+    jobs_to_send: Vec<Value>,
+    outcomes: Vec<Value>,
+    job_results: Vec<Value>,
+    books_changes: Vec<Value>,
+}
+
+type Fake = std::sync::Arc<std::sync::Mutex<FakeHours>>;
+
+fn authed(h: &axum::http::HeaderMap, fake: &Fake) -> bool {
+    let want = format!("Bearer {HOURS_KEY}");
+    let ok = h.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) == Some(want.as_str());
+    if ok {
+        fake.lock().unwrap().company_seen = h
+            .get("x-librebooks-company")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+    }
+    ok
+}
+
+/// A LibreHours that answers the pull side of the exchange from a script.
+async fn fake_hours(fake: Fake) -> String {
+    use axum::extract::State;
+    use axum::http::HeaderMap;
+    use axum::routing::{get, post, put};
+    use axum::{Json, Router};
+
+    let app = Router::new()
+        .route(
+            "/api/exchange/v1/hello",
+            get(|State(f): State<Fake>, h: HeaderMap| async move {
+                if !authed(&h, &f) {
+                    return Err(StatusCode::UNAUTHORIZED);
+                }
+                Ok(Json(
+                    json!({ "hours_instance": "fake-hours", "protocol": 1 }),
+                ))
+            }),
+        )
+        .route(
+            "/api/exchange/v1/lists",
+            put(
+                |State(f): State<Fake>, h: HeaderMap, Json(v): Json<Value>| async move {
+                    if !authed(&h, &f) {
+                        return StatusCode::UNAUTHORIZED;
+                    }
+                    f.lock().unwrap().lists = Some(v);
+                    StatusCode::NO_CONTENT
+                },
+            ),
+        )
+        .route(
+            "/api/exchange/v1/pending",
+            get(|State(f): State<Fake>, h: HeaderMap| async move {
+                if !authed(&h, &f) {
+                    return Err(StatusCode::UNAUTHORIZED);
+                }
+                let mut f = f.lock().unwrap();
+                let records = std::mem::take(&mut f.to_send);
+                let jobs = std::mem::take(&mut f.jobs_to_send);
+                Ok(Json(
+                    json!({ "records": records, "jobs": jobs, "more": false }),
+                ))
+            }),
+        )
+        .route(
+            "/api/exchange/v1/outcomes",
+            post(
+                |State(f): State<Fake>, h: HeaderMap, Json(v): Json<Value>| async move {
+                    if !authed(&h, &f) {
+                        return StatusCode::UNAUTHORIZED;
+                    }
+                    let mut f = f.lock().unwrap();
+                    f.outcomes
+                        .extend(v["outcomes"].as_array().cloned().unwrap_or_default());
+                    f.job_results
+                        .extend(v["job_results"].as_array().cloned().unwrap_or_default());
+                    StatusCode::NO_CONTENT
+                },
+            ),
+        )
+        .route(
+            "/api/exchange/v1/books-changes",
+            post(
+                |State(f): State<Fake>, h: HeaderMap, Json(v): Json<Value>| async move {
+                    if !authed(&h, &f) {
+                        return Err(StatusCode::UNAUTHORIZED);
+                    }
+                    let records = v["records"].as_array().cloned().unwrap_or_default();
+                    let outcomes: Vec<Value> = records
+                        .iter()
+                        .map(|r| {
+                            json!({
+                                "result": "applied", "entry_id": r["entry_id"], "txn_id": null,
+                                "hours_rev": r["hours_rev"], "books_rev": r["books_rev"]
+                            })
+                        })
+                        .collect();
+                    f.lock().unwrap().books_changes.extend(records);
+                    Ok(Json(json!({ "outcomes": outcomes })))
+                },
+            ),
+        )
+        .with_state(fake);
+    support::serve(app).await
+}
+
+#[tokio::test]
+async fn the_books_pull_time_from_libre_hours() {
+    let fake: Fake = Fake::default();
+    let base = fake_hours(fake.clone()).await;
+    let t = setup(json!({ "enabled": true, "mode": "pull", "hours_url": base })).await;
+    let admin = |p: &str| format!("/api/v1/c/{}/hours-exchange{p}", t.company);
+
+    // Without the key saved, it says so.
+    let (st, v) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(st, StatusCode::BAD_GATEWAY);
+    assert!(
+        v["error"]["message"].as_str().unwrap().contains("key"),
+        "{v}"
+    );
+
+    let (st, v) =
+        t.s.call("PUT", &admin("/key"), Some(json!({ "key": HOURS_KEY })))
+            .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["key_ref"], format!("secret:hours.{}.key", t.company));
+    assert!(
+        !v.to_string().contains(HOURS_KEY),
+        "the key never comes back"
+    );
+
+    let entry = Uuid::new_v4();
+    {
+        let mut f = fake.lock().unwrap();
+        f.to_send.push(json!({
+            "entry_id": entry, "hours_rev": 1, "books_rev": 0, "state": "live",
+            "date": "2026-11-09", "person": t.dana, "hours": "2",
+            "billable": false, "notes": "Pulled"
+        }));
+        f.jobs_to_send
+            .push(json!({ "request_id": Uuid::new_v4(), "name": "New Customer" }));
+    }
+    let (st, report) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(st, StatusCode::OK, "{report}");
+    assert_eq!(report["hours_instance"], "fake-hours");
+    assert_eq!(report["records"], 1);
+    assert_eq!(report["jobs"], 1);
+    assert_eq!(report["sent_lists"], true);
+    let txn = {
+        let f = fake.lock().unwrap();
+        assert_eq!(f.company_seen.as_deref(), Some(t.company.as_str()));
+        assert_eq!(f.lists.as_ref().unwrap()["people"][0]["name"], "Dana Lee");
+        assert_eq!(f.outcomes[0]["result"], "applied", "{:?}", f.outcomes);
+        assert_eq!(f.job_results[0]["result"], "pending");
+        f.outcomes[0]["txn_id"].as_str().unwrap().to_owned()
+    };
+    // The pull paired the company with that LibreHours.
+    let (_, s) = t.s.call("GET", &admin(""), None).await;
+    assert_eq!(s["hours_instance"], "fake-hours");
+
+    // Again: nothing new, and lists that didn't change aren't sent twice.
+    let (_, report) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(report["records"], 0);
+    assert_eq!(report["sent_lists"], false);
+
+    // A bookkeeper's edit goes to LibreHours on the next pull, once.
+    let books =
+        t.s.state
+            .companies
+            .get(t.company.parse::<CompanyId>().unwrap())
+            .unwrap();
+    books
+        .write(&Actor::system(), |w| {
+            let mut x = lb_store::txns::get(&w.tx, txn.parse().unwrap())?;
+            x.lines[0].quantity = Some(rust_decimal::Decimal::new(25, 1));
+            lb_store::txns::save(w, x)
+        })
+        .unwrap();
+    let (_, report) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(report["books_changes"], 1, "{report}");
+    {
+        let f = fake.lock().unwrap();
+        assert_eq!(f.books_changes[0]["entry_id"], entry.to_string());
+        assert_eq!(f.books_changes[0]["hours"], "2.5");
+        assert_eq!(f.books_changes[0]["books_rev"], 1);
+    }
+    let (_, report) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(report["books_changes"], 0);
+
+    let (_, status) = t.s.call("GET", &admin("/status"), None).await;
+    assert!(status["last_ok_at"].is_string(), "{status}");
+    assert_eq!(status["last_error"], Value::Null);
+
+    // A key that LibreHours no longer accepts is reported as such.
+    t.s.call(
+        "PUT",
+        &admin("/key"),
+        Some(json!({ "key": "lhx_revoked-key-000000000000000" })),
+    )
+    .await;
+    let (st, v) = t.s.call("POST", &admin("/fetch-now"), None).await;
+    assert_eq!(st, StatusCode::BAD_GATEWAY);
+    assert!(
+        v["error"]["message"].as_str().unwrap().contains("refused"),
+        "{v}"
+    );
+    let (_, status) = t.s.call("GET", &admin("/status"), None).await;
+    assert!(status["last_error"].is_string());
+}

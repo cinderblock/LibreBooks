@@ -303,6 +303,9 @@ Design and protocol: `plans/librehours-integration.md`. The wire types are
 | `GET /integration-tokens` | → `[IntegrationTokenInfo]` (live tokens; never the secret) |
 | `POST /integration-tokens` | `{ scope: "hours", name, ttl_days? }` → `MintedIntegrationToken` `{ token, info }`, the only time the secret is shown. 409 past 5 live per scope. Needs sign-in turned on |
 | `DELETE /integration-tokens/:id` | → 204 |
+| `PUT /hours-exchange/key` | `{ key }` → `HoursExchangeSettings`: LibreHours' key for pulling, kept as `secret:hours.<company>.key` and never shown again |
+| `GET /hours-exchange/status` | → `{ last_attempt_at, last_ok_at, last_error, last_report }` for the last pull (in memory) |
+| `POST /hours-exchange/fetch-now` | → `{ hours_instance, records, refused, conflicts, jobs, books_changes, sent_lists }`, or 502 `librehours` with the reason |
 
 **Exchange endpoints** (a program: `Authorization: Bearer lbi_…`, a token of
 this company with scope `hours`; plus `X-LibreHours-Instance: <id>`). No
@@ -319,3 +322,16 @@ call is paired.
 | `GET /hours/changes?limit=` | → `{ records: [HoursRecord] }`: the books' own edits not yet answered |
 | `POST /hours/outcomes` | `{ outcomes: [HoursOutcome] }` (answers to `changes`) → 204 |
 | `POST /hours/jobs` | `{ requests: [HoursJobRequest] }` → `{ results: [HoursJobResult] }` |
+
+**What a LibreHours must serve for pull mode** (LibreBooks calls it every
+minute, and on "Fetch now"): `Authorization: Bearer <key LibreHours minted>`
+and `X-LibreBooks-Company: <company id>` on every request. Plain http only to
+loopback or private addresses. Redirects are not followed.
+
+| Method & path (on LibreHours) | Body → Response |
+| --- | --- |
+| `GET /api/exchange/v1/hello` | → `{ hours_instance, protocol: 1 }` |
+| `PUT /api/exchange/v1/lists` | `HoursLists` → 204 (sent only when the etag changed) |
+| `GET /api/exchange/v1/pending?limit=200` | → `{ records: [HoursRecord], jobs: [HoursJobRequest], more }` |
+| `POST /api/exchange/v1/outcomes` | `{ outcomes: [HoursOutcome], job_results: [HoursJobResult] }` → 204 |
+| `POST /api/exchange/v1/books-changes` | `{ records: [HoursRecord] }` → `{ outcomes: [HoursOutcome] }` |
