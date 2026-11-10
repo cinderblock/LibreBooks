@@ -3551,6 +3551,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lb-hours"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "hex",
+ "jiff",
+ "lb-core",
+ "lb-store",
+ "pretty_assertions",
+ "rusqlite",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tracing",
+ "ts-rs",
+ "uuid",
+]
+
+[[package]]
 name = "lb-qbd"
 version = "0.1.0-alpha.1"
 dependencies = [

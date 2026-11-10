@@ -335,6 +335,41 @@ WHERE t.txn_type IN ('Paycheck', 'LiabilityCheck')
   AND json_extract(l.value, '$.payroll_item_id') IS NOT NULL
   AND EXISTS (SELECT 1 FROM list_entry e WHERE e.id = json_extract(l.value, '$.payroll_item_id'));
 ",
+    // 6: the LibreHours exchange (plans/librehours-integration.md).
+    // `hours_link` ties a LibreHours entry to the TimeTracking transaction made
+    // from it, with each side's change counter. Books' own edits are noticed by
+    // comparing the transaction's `edit_seq` with `seen_edit_seq`, so nothing
+    // in the ordinary save path needs to know about LibreHours.
+    r"
+CREATE TABLE hours_link (
+    entry_id         TEXT PRIMARY KEY,                  -- LibreHours' entry id
+    hours_instance   TEXT NOT NULL,                     -- which LibreHours sent it
+    txn_id           TEXT REFERENCES txn(id) ON DELETE SET NULL,
+    hours_rev        INTEGER NOT NULL,                  -- LibreHours' counter, last applied
+    books_rev        INTEGER NOT NULL DEFAULT 0,        -- Books' counter for its own edits
+    acked_books_rev  INTEGER NOT NULL DEFAULT 0,        -- the last of those LibreHours answered
+    seen_edit_seq    INTEGER,                           -- txn.edit_seq when last looked at
+    deleted          INTEGER NOT NULL DEFAULT 0,        -- gone, and both sides know it
+    held             TEXT,                              -- LibreHours' change waiting on a conflict
+    updated_at       TEXT NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX hours_link_txn ON hours_link(txn_id) WHERE txn_id IS NOT NULL;
+CREATE INDEX hours_link_pending ON hours_link(books_rev, acked_books_rev);
+
+-- A customer job LibreHours asked for. Created at once when the company lets
+-- it; otherwise it waits here for someone in Books.
+CREATE TABLE hours_job_request (
+    request_id      TEXT PRIMARY KEY,
+    hours_instance  TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    parent_id       TEXT REFERENCES entity(id),
+    state           TEXT NOT NULL CHECK (state IN ('pending', 'created', 'refused')),
+    entity_id       TEXT REFERENCES entity(id),
+    message         TEXT,
+    created_at      TEXT NOT NULL,
+    decided_at      TEXT
+) STRICT;
+",
 ];
 
 /// The schema version that added order fulfilment (`txn_link`, open balances

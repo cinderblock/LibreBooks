@@ -92,15 +92,16 @@ unchanged.
      answers with an outcome for each.
    - **Push:** Hours fetches the lists, sends records, and gets the outcomes
      back.
-4. **Records are keyed by the LibreHours entry id, with a revision.**
+4. **Records are keyed by the LibreHours entry id, with a counter per side.**
    - Each entry carries its UUID and two counters, one per side (see
      "Two-way edits"). A change the receiver has already applied returns the
      stored outcome again, so every message can be repeated safely.
    - That replaces txnId/editSequence, lost-answer recovery and
      find-by-day dedupe for this backend.
-   - Books records the mapping in `external_ref` with source
-     `librehours:<hours instance id>`, kind `time` and the entry UUID as the
-     external id. The counters live in the transaction's `extra.librehours`.
+   - Books keeps the mapping and both counters in its own company-file table,
+     `hours_link` (lb-store migration 6), not in `external_ref` or the
+     transaction's `extra`. A bookkeeper's form save can't disturb them there.
+     The transaction's `extra.librehours` still names the entry, for display.
 5. **One LibreHours instance pairs with one LibreBooks company.**
    - Both sides store the other's identity: Books keeps the Hours instance id,
      and Hours keeps the Books company id.
@@ -120,14 +121,14 @@ unchanged.
      endpoints only.
    - It can't read the books, other lists or reports, and it never counts as
      Admin, so the closing date always applies to it.
-   - It writes only TimeTracking transactions under its own `external_ref`
-     source, plus customer jobs if the admin allows that (decision 9).
+   - It writes only TimeTracking transactions linked through `hours_link`,
+     plus customer jobs if the admin allows that (decision 9).
 8. **Books validates everything.** A compromised LibreHours can at most offer
    wrong hours for linked people. Books refuses:
    - people, jobs or items that aren't in the lists it published;
    - dates on or before the closing date;
    - more than 24 hours for one person on one day;
-   - revisions that go backwards.
+   - counters that go backwards (treated as repeats).
 
    Each refusal is reported as an outcome that Hours shows its admin.
 9. **Lists flow from Books to Hours. Hours may ask for a new customer job.**
@@ -175,10 +176,12 @@ are snake_case, to match LibreBooks' API.
 ```jsonc
 {
   "entry_id": "uuid",            // LibreHours entry id; the idempotency key
-  "hours_rev": 7,                // bumped by LibreHours on each change
-  "books_rev": 2,                // bumped by LibreBooks on each change
-  "based_on": 1,                 // the other side's counter this change saw
-  "state": "live" | "deleted",   // deleted = remove/void the Books txn
+  "hours_rev": 7,                // LibreHours' change counter
+  "books_rev": 2,                // LibreBooks' change counter
+  // The sender bumps its own counter. The receiver's counter is as the sender
+  // last saw it, which is how the receiver spots a change made on top of an
+  // older version.
+  "state": "live" | "deleted",   // deleted = remove the Books txn
   "date": "2026-11-09",          // wall-clock work date
   "person": "<books entity id>",
   "job": "<books entity id>" | null,
@@ -186,20 +189,30 @@ are snake_case, to match LibreBooks' API.
   "wage_item": "<books payroll item id>" | null,
   "hours": "1.5",                // decimal string, as LibreBooks' API
   "billable": true,
+  "billed": false,               // Books → Hours: on an invoice, so locked
   "notes": "…",
-  "detail": { "url": "…", "segments": [...], "approved_by": "…" } // optional
+  "detail": { "url": "…", "segments": [...], "approved_by": "…" }, // optional
+  "adopt": "qbd:<TxnID>"         // optional, see "Cutover"
 }
 ```
 
 **Outcomes (Books → Hours)**, one per record:
 
-- `applied {books_txn_id, revision}`
-- `unchanged {books_txn_id, revision}`, sent when the revision was not newer
-- `refused {code, message, retryable}`. The codes are `unknown_person`,
-  `unknown_job`, `unknown_item`, `closed_period`, `billed` (already invoiced,
-  so Books won't change it), `conflict` (both sides changed it: held),
-  `too_many_hours`, `invalid`
-  and `revoked`.
+These are tagged by `result` (`lb-hours/src/proto.rs` is the reference):
+
+- `applied {entry_id, txn_id, hours_rev, books_rev}`, giving both counters as
+  they now stand.
+- `unchanged {…same}`, sent for a repeat.
+- `conflict {entry_id, hours_rev, books_rev, theirs}`, meaning both sides
+  changed the record since they last agreed. The counters are those of the
+  change being answered, and `theirs` is the receiver's own version. Nothing
+  was overwritten.
+- `refused {entry_id, code, message, retryable}`. The codes are
+  `unknown_person`, `unknown_job`, `unknown_item`, `unknown_wage_item`,
+  `closed_period`, `billed`, `too_many_hours`, `invalid`, `wrong_instance`,
+  and `busy` (the only retryable one).
+
+The same outcomes answer Books' changes going to Hours.
 
 **Lists (Books → Hours)**
 
@@ -261,11 +274,12 @@ so there's no new outbox.
 
 Each record carries **two counters**: `hours_rev` is bumped by LibreHours and
 `books_rev` by LibreBooks. A change is sent as the full record plus the other
-side's counter it was based on.
+side's counter as the sender last saw it.
 
-- **Applying.** The receiver applies a change only if `based_on` equals its
-  own current counter, meaning it hasn't changed the record since. It then
-  stores the sender's new counter.
+- **Applying.** The receiver applies a change only if its own counter in the
+  message equals its current one, meaning it hasn't changed the record since.
+  It then stores the sender's new counter. A sender counter that isn't newer
+  is a repeat.
 - **Conflict.** If both sides changed the record since they last agreed, the
   change is **held** and nothing is overwritten. LibreHours shows it with the
   two versions side by side and "keep LibreHours' / keep LibreBooks'", using
@@ -321,7 +335,7 @@ Phase 0: design
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
 
-Phase 1: LibreBooks ← current (step 2 next)
+Phase 1: LibreBooks ← current (step 3 next)
 
 1. lb-auth **machine principals**: integration tokens scoped to (company,
    `HoursExchange`). They are minted, listed and revoked by an Admin, stored
@@ -329,7 +343,7 @@ Phase 1: LibreBooks ← current (step 2 next)
    own `Principal` kind, which `books_for` refuses everywhere except the
    `hours` routes.
 2. A **`lb-hours` crate**: it builds the lists snapshot, applies records
-   (validate → upsert the TimeTracking transaction → `external_ref` → outcome),
+   (validate → upsert the TimeTracking transaction → `hours_link` → outcome),
    keeps the two counters, holds conflicts, keeps the change stream of Books'
    own edits, and handles job requests and adoption.
    It is pure, so it can be tested against an in-memory store.
@@ -365,8 +379,20 @@ Phase 3: proof
 ## Findings / gotchas
 
 - `POST /txns` already lets the client choose the transaction id. But
-  `external_ref` is the better key: it keeps Hours' ids apart from Books' own, and a reused UUID
-  can't collide across sources.
+  `hours_link` is the better key: it keeps Hours' ids apart from Books' own,
+  and the counters live where no form save can touch them.
+- Books' own edits are *noticed*, not hooked. A linked transaction whose
+  `edit_seq` differs from `hours_link.seen_edit_seq` was saved by someone
+  else, and that counts as one Books change. Deletion (`txn_id` set to NULL by
+  the foreign key) and voids are noticed the same way. Nothing in
+  `txns::save` knows about LibreHours.
+- lb-store's `older_files_get_their_orders_open_balances_on_open` test fakes
+  a version-3 file by dropping later migrations' tables. Every new migration
+  table has to be added to that drop list (`hours_link` and
+  `hours_job_request` were).
+- `Actor` gained `via: Option<String>`, which the audit trail writes as the
+  note when the caller gives none. That's how a change made with no user
+  still says "LibreHours (…)" in history.
 - LibreBooks has no "changed since" on lists, which is why the protocol uses
   snapshots with an ETag. If lists ever grow large, the audit table's ids could
   serve as a cursor.
@@ -404,6 +430,12 @@ edits made in Books, extra detail, and the default mode.
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
 - [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
   edits added.
+- [x] 2026-11-09: step 2, the `lb-hours` crate. It covers records in,
+  lists out, Books' edits back, conflicts held, invoiced time locked, QBD
+  adoption, job requests, and the pairing setting. Also lb-store migration 6
+  (`hours_link`, `hours_job_request`) and `Actor.via`. 17 exchange tests pass;
+  the lb-store, lb-feeds and lb-hours tests pass; clippy is clean on lb-hours,
+  lb-store, lb-feeds and lb-server.
 - [x] 2026-11-09: step 1, lb-auth integration tokens (`lbi_`, migration 3,
   `src/integration.rs`, `tests/integration_tokens.rs`, 9 tests). lb-auth's
   tests and clippy pass.

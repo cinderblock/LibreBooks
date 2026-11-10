@@ -27,7 +27,7 @@ pub fn record<B: Serialize + ?Sized, A: Serialize + ?Sized>(
             action,
             before,
             after,
-            note
+            note.or(w.actor.via.as_deref())
         ],
     )?;
     Ok(())

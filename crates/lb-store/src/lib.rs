@@ -92,6 +92,9 @@ pub struct Actor {
     pub user_id: Option<String>,
     /// Admins may post into a closed period (QBD's closing-date password).
     pub may_override_closing_date: bool,
+    /// A program acting with no user (LibreHours, through its integration
+    /// token), named in the audit trail's note: "LibreHours (time.example.com)".
+    pub via: Option<String>,
 }
 
 impl Actor {
@@ -99,6 +102,7 @@ impl Actor {
         Actor {
             user_id: None,
             may_override_closing_date: true,
+            via: None,
         }
     }
 }

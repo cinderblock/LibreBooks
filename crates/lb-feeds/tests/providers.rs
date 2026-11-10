@@ -171,6 +171,7 @@ fn me() -> Actor {
     Actor {
         user_id: Some("tester".into()),
         may_override_closing_date: false,
+        via: None,
     }
 }
 

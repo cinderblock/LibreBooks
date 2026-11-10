@@ -81,6 +81,7 @@ impl Principal {
         lb_store::Actor {
             user_id: self.user_id.clone(),
             may_override_closing_date: self.role == Role::Admin,
+            via: None,
         }
     }
 

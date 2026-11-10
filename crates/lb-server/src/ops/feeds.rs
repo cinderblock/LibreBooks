@@ -198,6 +198,7 @@ pub(crate) async fn run(state: AppState, mut stop: watch::Receiver<bool>) {
                 let actor = Actor {
                     user_id: None,
                     may_override_closing_date: false,
+                    via: None,
                 };
                 match sync_connection(&state, company, &books, conn.id, &actor).await {
                     Ok(r) => tracing::info!(
