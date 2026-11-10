@@ -93,14 +93,14 @@ unchanged.
    - **Push:** Hours fetches the lists, sends records, and gets the outcomes
      back.
 4. **Records are keyed by the LibreHours entry id, with a revision.**
-   - Each entry carries its UUID and a monotonically increasing `revision`.
-     Books applies a record only if its revision is newer than the last one it
-     applied. An older or equal revision returns the stored outcome again.
+   - Each entry carries its UUID and two counters, one per side (see
+     "Two-way edits"). A change the receiver has already applied returns the
+     stored outcome again, so every message can be repeated safely.
    - That replaces txnId/editSequence, lost-answer recovery and
      find-by-day dedupe for this backend.
    - Books records the mapping in `external_ref` with source
      `librehours:<hours instance id>`, kind `time` and the entry UUID as the
-     external id. `edit_sequence` holds the revision.
+     external id. The counters live in the transaction's `extra.librehours`.
 5. **One LibreHours instance pairs with one LibreBooks company.**
    - Both sides store the other's identity: Books keeps the Hours instance id,
      and Hours keeps the Books company id.
@@ -111,7 +111,7 @@ unchanged.
    - **Pull:** Hours mints an *exchange key*, and Books stores it as
      `secret:hours.<company>.key`.
    - **Push:** Books mints an *integration token* (a new machine principal),
-     and Hours stores it.
+     and Hours reads it from `LIBREBOOKS_TOKEN` (decision 14).
    - Keys are random, at least 256 bits, shown once and stored hashed. Two can
      be active at once so they can be rotated without downtime. Each is
      revocable and records when it was last used.
@@ -150,6 +150,18 @@ unchanged.
     - If `ACCOUNTING_BACKEND` is set, it wins and the page shows it as locked.
       Some organisations' security standards need that.
     - Otherwise the admin picks the backend on the Accounting page.
+13. **Edits go both ways** (user, 2026-11-09: "can't we make it
+    bi-directional?"). A bookkeeper can change Hours' time in Books, and the
+    change flows back to the entry in Hours. See "Two-way edits".
+14. **Push mode's token is an environment variable only** (user, 2026-11-09):
+    `LIBREBOOKS_TOKEN` on LibreHours. LibreHours keeps no secrets in its
+    database. The Accounting page offers push only when the variable is set,
+    and says how to set it.
+15. **Extra detail goes to Books** (user, 2026-11-09): start and stop times,
+    pauses and the approver go in `extra.librehours`, never in the notes. A
+    LibreHours setting, on by default, turns it off.
+16. **New pairings default to push** (user, 2026-11-09). Pull and both are a
+    choice away on the same screen.
 
 ## Protocol (draft v1)
 
@@ -163,7 +175,9 @@ are snake_case, to match LibreBooks' API.
 ```jsonc
 {
   "entry_id": "uuid",            // LibreHours entry id; the idempotency key
-  "revision": 7,                 // bumps on every change to a sent field
+  "hours_rev": 7,                // bumped by LibreHours on each change
+  "books_rev": 2,                // bumped by LibreBooks on each change
+  "based_on": 1,                 // the other side's counter this change saw
   "state": "live" | "deleted",   // deleted = remove/void the Books txn
   "date": "2026-11-09",          // wall-clock work date
   "person": "<books entity id>",
@@ -183,7 +197,8 @@ are snake_case, to match LibreBooks' API.
 - `unchanged {books_txn_id, revision}`, sent when the revision was not newer
 - `refused {code, message, retryable}`. The codes are `unknown_person`,
   `unknown_job`, `unknown_item`, `closed_period`, `billed` (already invoiced,
-  so Books won't change it), `changed_in_books`, `too_many_hours`, `invalid`
+  so Books won't change it), `conflict` (both sides changed it: held),
+  `too_many_hours`, `invalid`
   and `revoked`.
 
 **Lists (Books → Hours)**
@@ -206,6 +221,8 @@ are snake_case, to match LibreBooks' API.
 | `GET` | `hello` | → `{ books_company, hours_instance, protocol: 1, modes, allow_job_create }` |
 | `GET` | `lists` | → snapshot (`ETag`) |
 | `POST` | `records` | `{ records: [...] }` (≤ 200) → `{ outcomes: [...] }` |
+| `GET` | `changes?after=<cursor>&wait=25` | → Books' edits `{ records: [...], cursor }` |
+| `POST` | `outcomes` | Hours' outcomes for Books' edits → `204` |
 | `POST` | `jobs` | `{ requests: [...] }` → `{ results: [...] }` |
 
 **Pull transport** (Hours serves these, under `/api/exchange/v1/`):
@@ -216,6 +233,7 @@ are snake_case, to match LibreBooks' API.
 | `PUT` | `lists` | snapshot → `204` (Books sends it when its `etag` changed) |
 | `GET` | `pending?limit=200&wait=25` | → `{ records: [...], jobs: [...], more }`. `wait` long-polls, so pull mode can get time to the books within seconds, with no inbound connection to Books |
 | `POST` | `outcomes` | `{ outcomes: [...], job_results: [...] }` → `204` |
+| `POST` | `books-changes` | Books' edits `{ records: [...] }` → `{ outcomes: [...] }` |
 
 A record is *pending* while its revision is newer than the last outcome Hours
 received for it. That works out from table state the same way as `listWork`,
@@ -228,12 +246,7 @@ so there's no new outbox.
   submits. The periodic loop stays as the retry and catch-up path.
 - **Both modes at once** works without coordination. Whichever transport
   reaches a record first applies it, and the other gets `unchanged`.
-- **Edits in Books** (recommended, see open question 2): a TimeTracking
-  transaction that came from Hours is **read-only** in Books' forms, with
-  "Edit in LibreHours" linking to the entry. A bookkeeper can **Detach** it,
-  which makes it an ordinary transaction. Hours' later revisions are then
-  refused with `changed_in_books`, and Hours shows that the way it shows "left
-  as they are" today.
+- **Edits in Books** flow back to Hours: see "Two-way edits".
 - **Reopen and resubmit** in Hours produces a new revision, and Books amends
   the transaction. If the transaction is on an invoice (`HasBeenBilled`), the
   outcome is `refused billed`, and Hours lists it as it lists billed QuickBooks
@@ -243,6 +256,46 @@ so there's no new outbox.
   in a closed period. Either way the result is reported back.
 - **Closed periods**: refused with `closed_period`. An integration token is
   never Admin, so the override path doesn't exist for it.
+
+## Two-way edits
+
+Each record carries **two counters**: `hours_rev` is bumped by LibreHours and
+`books_rev` by LibreBooks. A change is sent as the full record plus the other
+side's counter it was based on.
+
+- **Applying.** The receiver applies a change only if `based_on` equals its
+  own current counter, meaning it hasn't changed the record since. It then
+  stores the sender's new counter.
+- **Conflict.** If both sides changed the record since they last agreed, the
+  change is **held** and nothing is overwritten. LibreHours shows it with the
+  two versions side by side and "keep LibreHours' / keep LibreBooks'", using
+  the held-entry pattern it already has. Whichever version is kept is sent
+  with both counters bumped. Conflicts should be rare: an employee and a
+  bookkeeper editing the same day's line at the same time.
+- **What a Books edit can change:** date, hours, job, service item, wage item,
+  billable and notes. The person can't change (that would be a different
+  person's time), and a bookkeeper can't edit their way past the closing date.
+- **How LibreHours applies an hours change.** The entry becomes a
+  duration-only entry, the same toggle as Edit entry's "it was just two
+  hours". Its start and stop times are kept in history (nothing is ever really
+  deleted there, and undo works), and the entry says "Changed in LibreBooks by
+  <name>". The person sees it on their day, and gets a notification if they
+  have that kind turned on.
+- **Deleting in Books** sends `state: deleted`. LibreHours deletes the entry,
+  which can be undone there, and says who deleted it.
+- **Status.** A Books edit never changes the Hours entry's status: submitted
+  or approved time stays so. It is the books' own correction, made by someone
+  allowed to edit the books.
+- **Invoiced is final on both sides.** Once a transaction is on an invoice,
+  Books refuses changes from Hours with `billed`. LibreHours shows the entry
+  as locked ("on invoice 1234") and doesn't offer to edit it. A Books user can
+  still edit it after removing it from the invoice, as in QuickBooks.
+- **Transport.** Each side keeps a change stream for the other.
+  - *Push mode:* Hours dials, so it also fetches Books' changes
+    (`GET changes?after=<cursor>`).
+  - *Pull mode:* Books dials, so it delivers its changes
+    (`POST books-changes`).
+  - Both modes use the same outcome codes.
 
 ## Cutover from QuickBooks Desktop
 
@@ -263,7 +316,7 @@ A company that used LibreHours with QBD, then moves its books into LibreBooks:
 Phase 0: design ← current
 
 - [x] Map both codebases (2026-11-09).
-- [ ] The user signs off on the open questions below.
+- [x] The user answered the open questions (decisions 13–16).
 - [ ] Protocol fixtures: a shared set of JSON request/response examples in
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
@@ -277,7 +330,8 @@ Phase 1: LibreBooks
    `hours` routes.
 2. A **`lb-hours` crate**: it builds the lists snapshot, applies records
    (validate → upsert the TimeTracking transaction → `external_ref` → outcome),
-   handles job requests and adoption, and enforces the read-only/detach rule.
+   keeps the two counters, holds conflicts, keeps the change stream of Books'
+   own edits, and handles job requests and adoption.
    It is pure, so it can be tested against an in-memory store.
 3. lb-server **push endpoints** under `/c/{company}/hours/`, with an optional
    mount outside the Access guard.
@@ -286,8 +340,8 @@ Phase 1: LibreBooks
    The key is in `secret:hours.<company>.key`.
 5. The **web UI**: Company settings → LibreHours. It covers the mode, the
    Hours URL and key (pull), integration tokens (push), "allow job create",
-   status and recent exchanges. It also adds the read-only and Detach
-   behaviour to the transaction form.
+   status and recent exchanges. The transaction form marks time that came from
+   LibreHours, with a link to the entry and its extra detail.
 
 Phase 2: LibreHours
 
@@ -297,8 +351,9 @@ Phase 2: LibreHours
    the `/api/exchange/v1/*` routes. These use bearer auth, without the session
    or Origin checks.
 8. A **`librebooks` backend**: the push client plus the pull server, both
-   speaking the shared protocol. It adds an entry `revision`, outcome columns
-   and immediate send on submit. The QuickBooks-only dedupe is skipped for it.
+   speaking the shared protocol. It adds the two counters, outcome columns,
+   immediate send on submit, applying Books' edits (duration-only, "Changed
+   in LibreBooks by …", notification) and the conflict view. The QuickBooks-only dedupe is skipped for it.
 9. **Cutover**: relink through `aka`, and adopt sent QBD records.
 
 Phase 3: proof
@@ -310,7 +365,7 @@ Phase 3: proof
 ## Findings / gotchas
 
 - `POST /txns` already lets the client choose the transaction id. But
-  `external_ref` is the better key: it survives a Detach, and a reused UUID
+  `external_ref` is the better key: it keeps Hours' ids apart from Books' own, and a reused UUID
   can't collide across sources.
 - LibreBooks has no "changed since" on lists, which is why the protocol uses
   snapshots with an ETag. If lists ever grow large, the audit table's ids could
@@ -319,28 +374,24 @@ Phase 3: proof
   (`ops/access.rs:79-108`). Push mode through the tunnel needs either Access
   service-token headers or the outside-the-guard mount.
 - LibreHours keeps no secrets in its database today, but push mode needs it to
-  store Books' integration token (open question 1).
+  read Books' integration token: settled by decision 14 (environment only).
 
 ## Open questions for the user
 
-1. **Where LibreHours keeps the Books token (push mode).** Recommendation: in
-   the database, encrypted with a key from a new `SECRETS_KEY` environment
-   variable. An environment variable `LIBREBOOKS_TOKEN` overrides it, for
-   organisations that want every secret in their deployment tooling.
-2. **Edits in Books to time that came from Hours.** Recommendation: read-only,
-   with "Edit in LibreHours" and an explicit Detach (see "Behaviour"). The
-   alternative, letting a Books edit win and showing Hours a conflict, recreates
-   the QuickBooks stale-record dance this protocol gets rid of.
-3. **Extra detail in Books.** Should start and stop times and the approver go
-   to Books (`extra.librehours`, shown on the transaction), or just the entry
-   link? Recommendation: send them, behind a LibreHours setting that's on by
-   default. Payroll audits ask for exactly this.
-4. **The default mode for a new pairing.** Recommendation: *pull*, which needs
-   nothing inbound to the books. The setup screen explains push and both.
+Answered on 2026-11-09 and recorded as decisions 13–16: where the token lives,
+edits made in Books, extra detail, and the default mode.
+
+1. **Time entered in Books first.** A bookkeeper enters a TimeTracking
+   transaction directly in Books for someone LibreHours knows. Should it
+   appear in their LibreHours day? Recommendation: yes, as a "from LibreBooks"
+   entry that is already submitted. It uses the same two-way machinery, with
+   Books minting the entry id. It would come after the edits flow works.
 
 ## Things not to do
 
 - Don't put markers or references in `notes`, because they print on invoices.
+- Don't let either side silently overwrite the other: a change based on a
+  stale counter is held, never applied.
 - Don't give integration tokens Admin, or any path around the closing date.
 - Don't trust Hours' lists or ids. Books checks every reference against what it
   published.
@@ -351,3 +402,5 @@ Phase 3: proof
 ## Progress log
 
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
+- [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
+  edits added.
