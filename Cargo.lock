@@ -3641,6 +3641,7 @@ dependencies = [
  "lb-backup",
  "lb-core",
  "lb-feeds",
+ "lb-hours",
  "lb-qbd",
  "lb-reports",
  "lb-store",

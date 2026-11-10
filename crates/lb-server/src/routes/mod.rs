@@ -11,6 +11,7 @@ mod banking;
 mod company;
 mod events;
 mod feeds;
+mod hours;
 mod import;
 mod lists;
 mod merge;
@@ -45,6 +46,7 @@ pub fn api() -> Router<AppState> {
         )
         .merge(lists::routes())
         .merge(payroll::routes())
+        .merge(hours::routes())
         .route("/txns", get(txns::query).post(txns::create))
         .route("/txns/preview", post(txns::preview))
         .route("/txns/next-number", get(txns::next_number))

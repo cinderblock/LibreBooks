@@ -335,7 +335,7 @@ Phase 0: design
   both repos. Contract tests on each side load the same files, which stops the
   hand-written TypeScript and the Rust from drifting apart.
 
-Phase 1: LibreBooks ← current (step 3 next)
+Phase 1: LibreBooks ← current (step 4 next)
 
 1. lb-auth **machine principals**: integration tokens scoped to (company,
    `HoursExchange`). They are minted, listed and revoked by an Admin, stored
@@ -430,6 +430,14 @@ edits made in Books, extra detail, and the default mode.
 - [x] 2026-11-09: both codebases mapped, and this plan drafted.
 - [x] 2026-11-09: open questions 1–4 answered (decisions 13–16). Two-way
   edits added.
+- [x] 2026-11-09: step 3, lb-server push endpoints
+  (`routes/hours.rs`) at `/c/{company}/hours/*`, which take a program's
+  integration token and pair on the first call. Also the admin routes
+  `hours-exchange` (settings) and `integration-tokens`. 7 HTTP tests
+  (`tests/hours.rs`). The lb-server tests and clippy pass. Contract in
+  `plans/api.md`. Not done yet: long-poll `wait` on `changes`, and the
+  outside-the-Access-guard mount (decision 11). Hours can send Cloudflare
+  Access service-token headers meanwhile.
 - [x] 2026-11-09: step 2, the `lb-hours` crate. It covers records in,
   lists out, Books' edits back, conflicts held, invoiced time locked, QBD
   adoption, job requests, and the pairing setting. Also lb-store migration 6

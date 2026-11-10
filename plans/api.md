@@ -287,3 +287,35 @@ Feed errors: 400 `invalid` (parse/bad input), 404, **409 `reconnect`** (the bank
 or bridge refused the saved credentials; not the person's session), 502
 `provider` / `network`, 501 `unsupported`. Online connections also download by
 themselves (`feeds.every`, default 6 h).
+
+## The LibreHours exchange: `/api/v1/c/:company/…`
+
+Design and protocol: `plans/librehours-integration.md`. The wire types are
+`lb-hours/src/proto.rs` (TypeScript: `HoursRecord`, `HoursOutcome`,
+`HoursLists` and friends in `generated/`).
+
+**Admin routes** (a person, Admin in the company):
+
+| Method & path | Body → Response |
+| --- | --- |
+| `GET /hours-exchange` | → `HoursExchangeSettings` `{ enabled, mode: "push" \| "pull" \| "both", hours_instance, hours_url, key_ref, allow_job_create }` |
+| `PUT /hours-exchange` | `HoursExchangeSettings` → the same, as saved. `key_ref` must be `secret:hours.<company>.…`; `hours_url` must be http(s) |
+| `GET /integration-tokens` | → `[IntegrationTokenInfo]` (live tokens; never the secret) |
+| `POST /integration-tokens` | `{ scope: "hours", name, ttl_days? }` → `MintedIntegrationToken` `{ token, info }`, the only time the secret is shown. 409 past 5 live per scope. Needs sign-in turned on |
+| `DELETE /integration-tokens/:id` | → 204 |
+
+**Exchange endpoints** (a program: `Authorization: Bearer lbi_…`, a token of
+this company with scope `hours`; plus `X-LibreHours-Instance: <id>`). No
+cookie, no `X-LibreBooks`. 401 for any token that isn't this company's. 403
+(`detail.reason`) when the exchange is off or the company only pulls. 409
+`wrong_instance` when another LibreHours is paired. The first instance to
+call is paired.
+
+| Method & path | Body → Response |
+| --- | --- |
+| `GET /hours/hello` | → `{ protocol, books_company, company_name, hours_instance, mode, allow_job_create, max_batch }` |
+| `GET /hours/lists` | → `HoursLists` with `ETag`; `If-None-Match` → 304 |
+| `POST /hours/records` | `{ records: [HoursRecord] }` (≤ 200) → `{ outcomes: [HoursOutcome] }` |
+| `GET /hours/changes?limit=` | → `{ records: [HoursRecord] }`: the books' own edits not yet answered |
+| `POST /hours/outcomes` | `{ outcomes: [HoursOutcome] }` (answers to `changes`) → 204 |
+| `POST /hours/jobs` | `{ requests: [HoursJobRequest] }` → `{ results: [HoursJobResult] }` |
