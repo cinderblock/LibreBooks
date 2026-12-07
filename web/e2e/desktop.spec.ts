@@ -406,6 +406,31 @@ test('View → Multiple Windows: frames move, tile, minimize and maximize; switc
   await expect(memo).toHaveValue('half-written');
 });
 
+test('Pop Out Window moves a window into a window of its own, but not one with unsaved changes', async ({ page, context }) => {
+  await start(page);
+  // Unsaved changes stay where they are.
+  await page.keyboard.press('Alt+Shift+W');
+  await page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true }).fill('half-written');
+  await page.locator('body').click();
+  await page.getByRole('menubar').getByText('Window', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Pop Out Window' }).click();
+  await expect(page.getByText('This window has unsaved changes. Save or discard them, then pop it out.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Write Checks/ })).toBeVisible();
+
+  // A saved window pops out: a new window (a tab here) opens at its place, still in fixture mode, and it leaves this one.
+  await page.getByRole('menubar').getByText('Lists', { exact: true }).click();
+  await page.getByRole('menuitem', { name: /Chart of Accounts/ }).click();
+  await expect(page.getByTestId('chart-of-accounts')).toBeVisible();
+  await page.getByRole('menubar').getByText('Window', { exact: true }).click();
+  const [popped] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Pop Out Window' }).click()]);
+  await popped.waitForLoadState();
+  expect(new URL(popped.url()).pathname).toMatch(/\/accounts$/);
+  expect(new URL(popped.url()).searchParams.get('fixtures')).toBe('1');
+  await expect(popped.getByTestId('chart-of-accounts')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Chart of Accounts' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /Write Checks/ })).toBeVisible();
+});
+
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {
   await start(page, '/c/00000000-0000-4000-8000-00000000c0de/reports/ProfitAndLoss');
   const report = page.getByTestId('report-window');

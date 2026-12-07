@@ -66,9 +66,11 @@ window (desktop app; a browser tab in a browser).
 5. [x] Window menu arrangements (pure functions + unit tests).
 6. [x] e2e: switch views keeping edits, move, tile, minimize, maximize.
        Full suite 85/85 and 345 unit tests on the shared tree, 2026-12-07.
-7. [ ] Pop Out (built with 4; e2e: a new tab opens at the window's path;
-       check it in the desktop app). ← current
-8. [ ] Screens follow their frame's width: the two width `@media` rules
+7. [x] Pop Out: e2e (a new tab at the window's path, fixture mode kept;
+       refused while unsaved). In the desktop app it is the same
+       `openNewWindow` as "Open another company in a new window"
+       (`plans/desktop-windows.md` step 2), not yet tried there by hand.
+8. [ ] ← current: Screens follow their frame's width: the two width `@media` rules
        (forms toolbar labels, Home grid) and the 44 Mantine responsive grids
        (`cols={{…}}`, `span={{…}}`) become container queries on `.window`.
 9. [ ] README / `plans/web-ui.md` shell section.
