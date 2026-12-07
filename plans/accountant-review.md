@@ -43,7 +43,16 @@ QuickBooks stays the system of record; LibreBooks reads it.
 
 - [x] Reconcile + QuickFill fix, unit and e2e tests (`5f5e8f5`, CI green).
 - [x] User said yes to alpha.2 (2026-12-07).
-- [ ] **Current:** desktop updater follows the release feed; then tag
-      v0.1.0-alpha.2 and watch the release workflow.
-- [ ] cad-3: run the alpha.2 installer by hand (alpha.1 can't self-update).
+- [x] Desktop updater follows the release feed (`3485243`, CI green).
+- [x] v0.1.0-alpha.2 released (`4855c06`, run 47929928953, all jobs green;
+      `SHA256SUMS.minisig` verifies, trusted comment `librebooks v0.1.0-alpha.2`).
+- [x] cad-3: alpha.2 installed 2026-12-07 2:34 PM PST (22:34Z) over SSH with
+      the NSIS installer `/S` (hash matched SHA256SUMS), after the user said to
+      quit LibreBooks (it had already quit at 1:18 PM PST). Installer kept in
+      `LibreBooks-dogfoodeleases0.1.0-alpha.2`. QuickBooks left alone, app
+      not relaunched (the accountant was at the machine). The CLI in
+      `LibreBooks-dogfoodin` is still alpha.1.
+- [ ] Next open of the app: confirm the log says 0.1.0-alpha.2 and the update
+      check no longer fails (it should find nothing newer).
+- [ ] Sync, once QuickBooks Enterprise 14 is closed.
 
