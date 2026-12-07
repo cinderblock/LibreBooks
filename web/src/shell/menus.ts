@@ -94,22 +94,45 @@ const form = (key: keyof typeof FORM_LABELS & string, extra: Partial<MenuItem> =
   ...extra,
 });
 
+/**
+ * The menus in QuickBooks Desktop 2021's order: the menu bar runs Lists,
+ * Company, Customers, Vendors, Employees, Banking, Reports (then Window and
+ * Help), and each menu lists what it shares with QBD's in QBD's order, with
+ * QBD's dividers. LibreBooks' own items (Administration, Attachments, Banking
+ * Overview…) sit beside their nearest QBD neighbour.
+ */
 export const MENUS: Menu[] = [
+  {
+    label: 'Lists',
+    entries: [
+      { label: 'Chart of Accounts', command: 'nav.chartOfAccounts', path: paths.accounts() },
+      { label: 'Item List', path: paths.list('items') },
+      { label: 'Sales Tax Code List', path: paths.list('sales-tax-codes'), keywords: ['taxable', 'non'] },
+      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll'] },
+      { label: 'Class List', path: paths.list('classes') },
+      { label: 'Other Names List', path: paths.list('other-names') },
+      {
+        label: 'Customer & Vendor Profile Lists',
+        children: [
+          { label: 'Terms List', path: paths.list('terms') },
+          { label: 'Payment Method List', path: paths.list('payment-methods') },
+        ],
+      },
+      { divider: true },
+      { label: FORM_LABELS.memorized!, command: 'nav.memorizedTxns', path: paths.memorized(), keywords: ['recurring', 'scheduled'] },
+    ],
+  },
   {
     label: 'Company',
     entries: [
       { label: 'Home Page', command: 'nav.home', path: paths.home() },
-      { label: 'Company Information', path: paths.company(), keywords: ['closing date', 'preferences'] },
-      { label: 'Set Closing Date', path: paths.company(), admin: true, keywords: ['lock', 'period'] },
-      { divider: true },
-      { label: 'Chart of Accounts', command: 'nav.chartOfAccounts', path: paths.accounts() },
-      form('journal', { command: 'form.journal' }),
-      { label: 'Attachments', path: paths.attachments(), keywords: ['receipt', 'document', 'photo', 'inbox'] },
+      { label: 'Attachments', path: paths.attachments(), keywords: ['receipt', 'document', 'photo', 'inbox', 'documents'] },
+      { label: 'Company Information', path: paths.company(), keywords: ['my company', 'closing date', 'preferences'] },
       { divider: true },
       {
         label: 'Administration',
         children: [
-          { label: 'Users and Roles', path: paths.users(), admin: true, keywords: ['people', 'access'] },
+          { label: 'Users and Roles', path: paths.users(), admin: true, keywords: ['people', 'access', 'set up users', 'passwords'] },
           { label: 'Enrolment Links', path: paths.enrollments(), admin: true, keywords: ['invite', 'passkey', 'qr'] },
           { label: 'Server Settings', path: paths.server(), admin: true, keywords: ['update', 'tunnel', 'cloudflare', 'secrets'] },
           { label: 'Backups', path: paths.backups(), admin: true, keywords: ['restore', 'export', 'verify'] },
@@ -118,8 +141,12 @@ export const MENUS: Menu[] = [
           { label: 'Merge…', path: paths.merge(), admin: true, keywords: ['duplicate', 'combine'] },
         ],
       },
-      { label: 'My Account', path: paths.account(), keywords: ['passkeys', 'sessions', 'devices', 'sign out'] },
+      { label: 'Set Closing Date', path: paths.company(), admin: true, keywords: ['lock', 'period'] },
       { divider: true },
+      { label: 'Chart of Accounts', command: 'nav.chartOfAccounts', path: paths.accounts() },
+      form('journal', { command: 'form.journal' }),
+      { divider: true },
+      { label: 'My Account', path: paths.account(), keywords: ['passkeys', 'sessions', 'devices', 'sign out'] },
       { label: 'Find…', command: 'nav.find', path: paths.find() },
       { label: 'Search / Go To…', command: 'palette.open' },
     ],
@@ -129,14 +156,17 @@ export const MENUS: Menu[] = [
     entries: [
       { label: 'Customer Center', command: 'nav.customerCenter', path: paths.customers() },
       { divider: true },
-      form('invoice', { command: 'form.invoice' }),
-      form('sales-receipt', { command: 'form.salesReceipt' }),
-      form('receive-payment', { command: 'form.receivePayment' }),
-      form('credit-memo', { command: 'form.creditMemo' }),
       form('estimate', { command: 'form.estimate', pref: 'estimates_enabled', keywords: ['quote'] }),
       form('sales-order', { command: 'form.salesOrder', pref: 'sales_orders_enabled', keywords: ['so'] }),
       { divider: true },
+      form('invoice', { command: 'form.invoice' }),
+      form('sales-receipt', { command: 'form.salesReceipt' }),
       { label: 'Enter Statement Charges', command: 'nav.statementCharges', path: paths.statementCharges(), keywords: ['a/r register', 'customer register', 'charge'] },
+      { divider: true },
+      form('receive-payment', { command: 'form.receivePayment' }),
+      form('credit-memo', { command: 'form.creditMemo' }),
+      { divider: true },
+      { label: 'Item List', path: paths.list('items') },
     ],
   },
   {
@@ -145,10 +175,14 @@ export const MENUS: Menu[] = [
       { label: 'Vendor Center', command: 'nav.vendorCenter', path: paths.vendors() },
       { divider: true },
       form('bill', { command: 'form.bill', keywords: ['payable', 'vendor'] }),
-      form('pay-bills', { command: 'form.payBills' }),
+      // QBD enters a vendor credit on the Enter Bills window (its Credit option).
       form('vendor-credit', { command: 'form.vendorCredit' }),
+      form('pay-bills', { command: 'form.payBills' }),
+      { divider: true },
       form('purchase-order', { command: 'form.purchaseOrder', keywords: ['po'] }),
       form('receive-items'),
+      { divider: true },
+      { label: 'Item List', path: paths.list('items') },
     ],
   },
   {
@@ -158,25 +192,30 @@ export const MENUS: Menu[] = [
       { divider: true },
       form('pay-employees', { keywords: ['payroll', 'pay run', 'paychecks', 'wages'] }),
       form('paycheck', { keywords: ['payroll', 'paycheck', 'wages'] }),
+      form('payroll-import', { keywords: ['gusto', 'adp', 'paychex', 'csv', 'payroll journal', 'import', 'after-the-fact'] }),
       form('pay-liabilities', { keywords: ['payroll taxes', 'withholding', '941', 'eftps', 'liability check'] }),
-      form('payroll-import', { keywords: ['gusto', 'adp', 'paychex', 'csv', 'payroll journal', 'import'] }),
       { divider: true },
-      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll'] },
+      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll', 'manage payroll items'] },
     ],
   },
   {
     label: 'Banking',
     entries: [
       { label: 'Write Checks', command: 'form.writeChecks', path: paths.newCheck(), keywords: ['check', 'pay', 'expense'] },
-      form('deposit', { command: 'form.deposit' }),
-      form('transfer', { command: 'form.transfer' }),
+      { divider: true },
       form('cc-charge', { command: 'form.ccCharge', keywords: ['credit card', 'visa'] }),
       form('cc-credit'),
       { divider: true },
       { label: 'Use Register', command: 'nav.useRegister' },
-      { label: 'Banking Overview', path: paths.banking() },
+      { divider: true },
+      form('deposit', { command: 'form.deposit' }),
+      form('transfer', { command: 'form.transfer' }),
+      { divider: true },
       form('reconcile', { command: 'nav.reconcile' }),
       { label: FORM_LABELS['bank-feeds']!, command: 'nav.bankFeeds', path: paths.feeds(), keywords: ['download', 'online banking', 'import'] },
+      { label: 'Banking Overview', path: paths.banking() },
+      { divider: true },
+      { label: 'Other Names List', path: paths.list('other-names') },
     ],
   },
   {
@@ -239,21 +278,6 @@ export const MENUS: Menu[] = [
       },
     ],
   },
-  {
-    label: 'Lists',
-    entries: [
-      { label: 'Chart of Accounts', command: 'nav.chartOfAccounts', path: paths.accounts() },
-      { label: 'Item List', path: paths.list('items') },
-      { label: 'Class List', path: paths.list('classes') },
-      { label: 'Terms List', path: paths.list('terms') },
-      { label: 'Payment Method List', path: paths.list('payment-methods') },
-      { label: 'Sales Tax Code List', path: paths.list('sales-tax-codes'), keywords: ['taxable', 'non'] },
-      { label: 'Other Names List', path: paths.list('other-names') },
-      { label: 'Payroll Item List', path: paths.list('payroll-items'), keywords: ['wage', 'deduction', 'tax item', 'payroll'] },
-      { divider: true },
-      { label: FORM_LABELS.memorized!, command: 'nav.memorizedTxns', path: paths.memorized(), keywords: ['recurring', 'scheduled'] },
-    ],
-  },
 ];
 
 /** Is this item shown to this person in this company? */
@@ -263,14 +287,25 @@ function shows(item: MenuItem, admin: boolean, prefs: MenuPrefs): boolean {
   return true;
 }
 
-/** Every leaf item, flattened (for the palette); admin items only for admins, preference-gated ones only while on. */
+/**
+ * Every leaf item, flattened (for the palette); admin items only for admins,
+ * preference-gated ones only while on. An item QBD repeats in several menus
+ * (Item List, Chart of Accounts…) is listed once, under the first of them.
+ */
 export function allMenuItems(admin = true, prefs: MenuPrefs = null): Array<MenuItem & { menu: string }> {
   const out: Array<MenuItem & { menu: string }> = [];
+  const seen = new Set<string>();
+  const add = (item: MenuItem, menu: string) => {
+    const id = `${item.label}\u0000${item.path ?? ''}\u0000${item.command ?? ''}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({ ...item, menu });
+  };
   for (const m of MENUS) {
     for (const e of m.entries) {
       if ('divider' in e) continue;
-      if ('children' in e) for (const c of e.children) out.push({ ...c, menu: `${m.label} › ${e.label}` });
-      else out.push({ ...e, menu: m.label });
+      if ('children' in e) for (const c of e.children) add(c, `${m.label} › ${e.label}`);
+      else add(e, m.label);
     }
   }
   return out.filter((i) => shows(i, admin, prefs));

@@ -749,6 +749,7 @@ test('deleting an account in use is refused with the reason; terms are edited in
   await page.keyboard.press('Escape');
   // Terms: date-driven fields appear with the kind.
   await page.getByRole('menubar').getByText('Lists', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Customer & Vendor Profile Lists' }).hover();
   await page.getByRole('menuitem', { name: /Terms List/ }).click();
   const terms = page.getByTestId('terms-list');
   await expect(terms.getByText('2% if paid in 10 days')).toBeVisible();

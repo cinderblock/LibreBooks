@@ -38,7 +38,7 @@ describe('menus', () => {
     expect(off).not.toContain('Create Sales Orders');
     expect(off).not.toContain('Create Estimates');
     expect(off).toContain('Enter Statement Charges');
-    // The divider before Enter Statement Charges survives; no doubled dividers.
+    // The dividers around the hidden group collapse to one; no doubled dividers.
     const entries = visibleEntries(customers.entries, false, { sales_orders_enabled: false, estimates_enabled: false });
     expect(entries.filter((e, i) => 'divider' in e && i > 0 && 'divider' in entries[i - 1]!)).toHaveLength(0);
     expect(allMenuItems(true, { sales_orders_enabled: false, estimates_enabled: true }).some((i) => i.label === 'Create Sales Orders')).toBe(false);
@@ -56,5 +56,38 @@ describe('menus', () => {
         }
       }
     }
+  });
+  test('the menu bar and each menu follow QuickBooks Desktop 2021', () => {
+    expect(MENUS.map((m) => m.label)).toEqual(['Lists', 'Company', 'Customers', 'Vendors', 'Employees', 'Banking', 'Reports']);
+    const leaves = (label: string) =>
+      MENUS.find((m) => m.label === label)!.entries.flatMap((e) => ('divider' in e ? [] : [e.label]));
+    expect(leaves('Lists').slice(0, 6)).toEqual(['Chart of Accounts', 'Item List', 'Sales Tax Code List', 'Payroll Item List', 'Class List', 'Other Names List']);
+    expect(leaves('Customers').slice(0, 9)).toEqual([
+      'Customer Center',
+      'Create Estimates',
+      'Create Sales Orders',
+      'Create Invoices',
+      'Enter Sales Receipts',
+      'Enter Statement Charges',
+      'Receive Payments',
+      'Create Credit Memos/Refunds',
+      'Item List',
+    ]);
+    expect(leaves('Banking').slice(0, 7)).toEqual([
+      'Write Checks',
+      'Enter Credit Card Charges',
+      'Enter Credit Card Credits',
+      'Use Register',
+      'Make Deposits',
+      'Transfer Funds',
+      'Reconcile',
+    ]);
+  });
+
+  test('the palette lists an item QBD repeats in several menus once, under the first', () => {
+    const items = allMenuItems(true).filter((i) => i.label === 'Item List');
+    expect(items).toHaveLength(1);
+    expect(items[0]!.menu).toBe('Lists');
+    expect(allMenuItems(true).find((i) => i.label === 'Terms List')!.menu).toBe('Lists › Customer & Vendor Profile Lists');
   });
 });
