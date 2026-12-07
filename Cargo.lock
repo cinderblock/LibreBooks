@@ -3828,6 +3828,7 @@ dependencies = [
  "hex",
  "keyring",
  "lb-server",
+ "lb-update",
  "log",
  "rand 0.10.3",
  "reqwest",

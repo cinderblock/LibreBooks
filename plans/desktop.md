@@ -228,9 +228,12 @@ in the server address.
 
 ## Self-update vs `lb-update`
 
-- Desktop: `tauri-plugin-updater` against
-  `https://github.com/cinderblock/LibreBooks/releases/latest/download/latest.json`,
-  signatures by the Tauri updater key (minisign format), installers per
+- Desktop: `tauri-plugin-updater` against the `latest.json` of the newest
+  release on its channel, found through `lb-update`'s feed (`feed::pick`): a
+  prerelease build follows prereleases, a release build only releases. (Until
+  2026-12-07 it read `releases/latest/download/latest.json`, which 404s while
+  every release is a prerelease, so alpha.1 never found an update.)
+  Signatures by the Tauri updater key (minisign format), installers per
   platform (NSIS on Windows, AppImage on Linux).
 - Headless server: `lb-update` (minisign over `SHA256SUMS`, replaces its own
   binary).

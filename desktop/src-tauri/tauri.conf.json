@@ -67,9 +67,6 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM5RjU0MzMxMEZBREY1QjEKUldTeDlhMFBNVVAxeVcwbkJod29idTdOTlJtd0llVTMxWDBsVkJsYy9EWGhmN1hKWi9CK2lSaEkK",
-      "endpoints": [
-        "https://github.com/cinderblock/LibreBooks/releases/latest/download/latest.json"
-      ],
       "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"

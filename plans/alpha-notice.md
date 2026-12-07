@@ -95,9 +95,12 @@ Notes:
 
 - Prerelease versions sort *below* their release: `0.1.0-alpha.1 < 0.1.0`.
   The hand-built dogfood copy on cad-3 says `0.1.0`, so it would never see
-  this as an update. It doesn't matter yet: the Tauri updater reads
+  this as an update. The Tauri updater read
   `releases/latest/download/latest.json`, and GitHub's "latest" skips
-  prereleases, so no prerelease is offered as an update to anyone.
+  prereleases, so no prerelease was offered as an update to anyone (alpha.1
+  logs "update endpoint did not respond with a successful status code" at every
+  start). Fixed for alpha.2 onward (see `plans/desktop.md`); alpha.1 installs
+  must be moved to alpha.2 by hand, once.
 - Signing keys: both secrets are password-less (commit `42946a7`); the Tauri
   updater key (`C9F5…F5B1`) is separate from `minisign.pub` (`7D23…0917`).
 

@@ -27,16 +27,23 @@ QuickBooks stays the system of record; LibreBooks reads it.
      Reconciliation on the first active bank account, with an Account field
      that swaps the window to another account (`replace`, so no stray tabs).
    Workaround on alpha.1: the register's toolbar *Reconcile* button.
-2. **"Class List is empty"**: correct. QuickBooks has no classes for this
+2. **Sync failed**: QuickBooks Enterprise 14 was open beside QuickBooks 2021
+   (both `QBW32.exe`, 12:41 PM PST), and the SDK talks to whichever is running.
+   LibreBooks refused, as designed (desktop log, 20:44:33Z): "QuickBooks
+   Enterprise Solutions: Accountant Edition 14.0 is running, but this company
+   syncs from QuickBooks Pro 2021. Close it first". Close 14, then sync.
+3. **Desktop self-update never worked on alpha.1**: it read GitHub's
+   `releases/latest`, which skips prereleases (404). Now it picks the release
+   through `lb-update`'s feed and channel. alpha.1 can't find alpha.2, so cad-3
+   needs the alpha.2 installer run by hand once.
+4. **"Class List is empty"**: correct. QuickBooks has no classes for this
    company (QB Bridge `GET /api/v1/classes` → `count: 0`).
 
 ## Progress
 
-- [x] Reconcile + QuickFill fix, unit and e2e tests.
-- [ ] Release it (alpha.2) so cad-3 picks it up: user's call, since `master`
-      also carries the unreleased LibreHours work.
+- [x] Reconcile + QuickFill fix, unit and e2e tests (`5f5e8f5`, CI green).
+- [x] User said yes to alpha.2 (2026-12-07).
+- [ ] **Current:** desktop updater follows the release feed; then tag
+      v0.1.0-alpha.2 and watch the release workflow.
+- [ ] cad-3: run the alpha.2 installer by hand (alpha.1 can't self-update).
 
-## Open questions
-
-1. Cut v0.1.0-alpha.2 from `master` now? It ships the LibreHours exchange too
-   (inactive until an admin connects LibreHours). Recommendation: yes.

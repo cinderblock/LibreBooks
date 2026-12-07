@@ -1,5 +1,8 @@
 //! Self-update from GitHub releases with `tauri-plugin-updater`.
 //!
+//! - The release comes from the same feed and channel rules as `lb-update`
+//!   (newest non-draft release; prereleases only for a prerelease build), and
+//!   the plugin reads that release's `latest.json`.
 //! - Checking is on by default (`updates.check_automatically`): shortly after
 //!   start, then every `check_interval_hours`.
 //! - By default a found update is offered in a dialog ("Install and restart" /
@@ -19,10 +22,12 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use lb_update::{Channel, FeedSource, feed};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use url::Url;
 
 use crate::Shell;
 
@@ -146,6 +151,61 @@ pub fn unavailable_reason(app: &AppHandle) -> Option<String> {
     None
 }
 
+/// The releases this build follows, as `lb-update` picks them: a prerelease
+/// build (`0.1.0-alpha.1`) takes prereleases too, a release build only releases.
+fn channel() -> Channel {
+    channel_for(env!("CARGO_PKG_VERSION"))
+}
+
+fn channel_for(version: &str) -> Channel {
+    if version.contains('-') {
+        Channel::Prerelease
+    } else {
+        Channel::Stable
+    }
+}
+
+/// The `latest.json` of the newest release on `channel`, if it has one.
+///
+/// Not GitHub's `releases/latest/download/latest.json`: "latest" never names a
+/// prerelease, so prerelease builds would never find an update.
+async fn manifest_url(channel: Channel) -> Result<Option<Url>, String> {
+    let source = FeedSource::default();
+    let list = reqwest::Client::builder()
+        .user_agent(concat!(
+            "LibreBooks/",
+            env!("CARGO_PKG_VERSION"),
+            " (desktop update)"
+        ))
+        .connect_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?
+        .get(source.releases_url())
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| format!("listing releases: {e}"))?
+        .bytes()
+        .await
+        .map_err(|e| format!("listing releases: {e}"))?;
+    let releases = feed::parse_releases(&list).map_err(|e| format!("listing releases: {e}"))?;
+    manifest_in(&releases, channel)
+        .map(|u| Url::parse(u).map_err(|e| format!("release manifest URL {u}: {e}")))
+        .transpose()
+}
+
+fn manifest_in(releases: &[feed::GhRelease], channel: Channel) -> Option<&str> {
+    let (_, release) = feed::pick(releases, channel)?;
+    release
+        .asset(MANIFEST)
+        .map(|a| a.browser_download_url.as_str())
+}
+
+/// The Tauri updater's manifest, one per release (see the release workflow).
+const MANIFEST: &str = "latest.json";
+
 /// Who asked for a check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trigger {
@@ -162,8 +222,17 @@ pub async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     }
     let shell = app.state::<Shell>();
     let _busy = shell.updates.busy.lock().await;
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let found = updater.check().await.map_err(|e| e.to_string())?;
+    let found = match manifest_url(channel()).await? {
+        Some(url) => {
+            let updater = app
+                .updater_builder()
+                .endpoints(vec![url])
+                .and_then(tauri_plugin_updater::UpdaterBuilder::build)
+                .map_err(|e| e.to_string())?;
+            updater.check().await.map_err(|e| e.to_string())?
+        }
+        None => None,
+    };
     let any = found.is_some();
     if let Some(u) = &found {
         log::info!("update available: {} → {}", u.current_version, u.version);
@@ -331,4 +400,50 @@ pub fn spawn_scheduler(app: AppHandle) {
             tokio::time::sleep(Duration::from_secs(hours * 3600)).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release(tag: &str, prerelease: bool, manifest: bool) -> feed::GhRelease {
+        let assets = if manifest {
+            format!(
+                r#"[{{"name":"latest.json","size":1,"browser_download_url":"https://example.test/{tag}/latest.json"}}]"#
+            )
+        } else {
+            "[]".into()
+        };
+        let json = format!(
+            r#"{{"tag_name":"{tag}","prerelease":{prerelease},"html_url":"x","assets":{assets}}}"#
+        );
+        serde_json::from_str(&json).unwrap()
+    }
+
+    #[test]
+    fn a_prerelease_build_follows_prereleases() {
+        assert_eq!(channel_for("0.1.0-alpha.1"), Channel::Prerelease);
+        assert_eq!(channel_for("0.1.0"), Channel::Stable);
+    }
+
+    #[test]
+    fn the_newest_release_on_the_channel_gives_the_manifest() {
+        let releases = [
+            release("v0.1.0-alpha.2", true, true),
+            release("v0.1.0-alpha.1", true, true),
+        ];
+        assert_eq!(
+            manifest_in(&releases, Channel::Prerelease),
+            Some("https://example.test/v0.1.0-alpha.2/latest.json")
+        );
+        assert_eq!(manifest_in(&releases, Channel::Stable), None);
+    }
+
+    #[test]
+    fn a_release_without_a_manifest_offers_nothing() {
+        assert_eq!(
+            manifest_in(&[release("v0.2.0", false, false)], Channel::Stable),
+            None
+        );
+    }
 }
