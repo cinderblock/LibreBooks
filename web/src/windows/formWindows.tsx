@@ -1,13 +1,15 @@
 // The windows that hold a transaction form: `/forms/:slug/new` (any registered
 // form, or the placeholder for one not built yet), `/checks/new`, and Banking →
-// Reconcile's account picker. Loaded with the forms, apart from the shell.
+// Reconcile's starting window. Loaded with the forms, apart from the shell.
 
-import { Button, Group, Stack, Text } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { Alert, Skeleton } from '@mantine/core';
+import { useEffect } from 'react';
+import { describeError } from '~/api/errors';
+import { useAccounts } from '~/api/hooks';
 import { WriteChecks } from '~/forms/WriteChecks';
 import { FORMS } from '~/forms/registry';
 import { FormLoader } from '~/forms/useTxnForm';
-import { AccountQuickFill } from '~/inputs/pickers';
+import { defaultReconcileAccount } from '~/lib/accountTypes';
 import { FormPlaceholder } from '~/screens/Placeholder';
 import { useWindow, useWindowActions } from './WindowsProvider';
 import { paths } from './paths';
@@ -16,7 +18,7 @@ import { paths } from './paths';
 export function FormWindow() {
   const win = useWindow();
   const slug = win.desc.params.form ?? '';
-  if (slug === 'reconcile') return <ReconcilePicker />;
+  if (slug === 'reconcile') return <ReconcileStart />;
   const def = FORMS[slug];
   if (!def) return <FormPlaceholder />;
   return <FormLoader draftToken={win.desc.params.draft} render={(saved, initial) => def.render(saved, initial)} />;
@@ -27,26 +29,21 @@ export function CheckWindow() {
   return <WriteChecks draftToken={win.desc.params.draft} />;
 }
 
-/** Banking → Reconcile: choose the account, then its reconcile window opens (and this closes). */
-function ReconcilePicker() {
+/**
+ * Banking → Reconcile: like QBD, Begin Reconciliation opens on the first bank
+ * account (its Account field switches), so this window hands over to that
+ * account's reconcile window in its place.
+ */
+function ReconcileStart() {
   const win = useWindow();
-  const { open } = useWindowActions();
-  const [id, setId] = useState<string | null>(null);
+  const { replace } = useWindowActions();
+  const accounts = useAccounts();
+  const target = accounts.data ? defaultReconcileAccount(accounts.data) : undefined;
   useEffect(() => win.setTitle('Reconcile'), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (accountId: string | null) => {
-    if (!accountId) return;
-    win.close({ force: true });
-    open(paths.reconcile(accountId));
-  };
-  return (
-    <Stack p="md" gap="sm" maw={480}>
-      <Text>Select the bank or credit card account to reconcile.</Text>
-      <AccountQuickFill label="Account" types={['Bank', 'CreditCard', 'OtherCurrentAsset', 'OtherCurrentLiability', 'LongTermLiability']} value={id} onChange={(v) => { setId(v); go(v); }} allowAddNew={false} autoFocus aria-label="Account to reconcile" />
-      <Group justify="flex-end">
-        <Button onClick={() => go(id)} disabled={!id}>
-          Continue
-        </Button>
-      </Group>
-    </Stack>
-  );
+  useEffect(() => {
+    if (target) replace(win.desc.key, paths.reconcile(target.id));
+  }, [target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (accounts.error) return <Alert m="md" color="red">{describeError(accounts.error)}</Alert>;
+  if (!accounts.data || target) return <Skeleton m="md" h={200} />;
+  return <Alert m="md">There is no bank, credit card or other balance-sheet account to reconcile yet.</Alert>;
 }

@@ -240,6 +240,26 @@ test('reconcile: begin, mark all deposits, the difference moves, discard', async
   await expect(page.getByTestId('reconcile-begin')).toBeVisible();
 });
 
+test('Banking → Reconcile opens Begin Reconciliation on a bank account; its Account field switches', async ({ page }) => {
+  await start(page);
+  await page.getByRole('menubar').getByText('Banking', { exact: true }).click();
+  await page.getByRole('menuitem', { name: /Reconcile/ }).click();
+  const begin = page.getByTestId('reconcile-begin');
+  await expect(begin.getByTestId('beginning-balance')).toBeVisible();
+  const account = begin.getByRole('combobox', { name: 'Account to reconcile' });
+  const first = await account.inputValue();
+  expect(first).not.toBe('');
+  await expect(page.getByRole('tab', { name: `Reconcile ${first}` })).toBeVisible();
+
+  await account.locator('xpath=..').getByRole('button', { name: 'Show list' }).click();
+  const other = page.locator('[role=option]:not([data-selected]):not([data-inactive])').first();
+  const otherName = (await other.locator('span').first().textContent())!.trim();
+  await other.click();
+  await expect(page.getByRole('tab', { name: `Reconcile ${otherName}` })).toBeVisible();
+  await expect(page.getByTestId('reconcile-begin').getByRole('combobox', { name: 'Account to reconcile' })).toHaveValue(otherName);
+  await expect(page.getByRole('tab', { name: `Reconcile ${first}` })).toHaveCount(0);
+});
+
 test('bank feeds: review a download, match it to its register twin, add another from its rule', async ({ page }) => {
   await start(page);
   await page.getByRole('menubar').getByText('Banking', { exact: true }).click();

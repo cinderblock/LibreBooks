@@ -96,7 +96,10 @@ export function QuickFill(props: QuickFillProps) {
   const listId = useId();
   const inputEl = useRef<HTMLInputElement>(null);
   const mergedRef = useMergedRef(inputEl, props.inputRef ?? null);
-  const scrollEl = useRef<HTMLDivElement>(null);
+  // State, not a ref: the popover mounts the list after this component has rendered,
+  // and the virtualizer only picks up its scroll element on a render. With a ref,
+  // opening the list without typing (the chevron, a preselected value) drew no rows.
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
 
   const prepared = useMemo(() => prepare(options.map((o) => ({ fullName: o.fullName, keys: o.keys }))), [options]);
   const selected = useMemo(() => options.find((o) => o.id === value) ?? null, [options, value]);
@@ -132,7 +135,7 @@ export function QuickFill(props: QuickFillProps) {
   const rowHeight = coarsePointer() ? 40 : 28;
   const virtualizer = useVirtualizer({
     count: open ? rows.length : 0,
-    getScrollElement: () => scrollEl.current,
+    getScrollElement: () => scrollEl,
     estimateSize: () => rowHeight,
     overscan: 12,
   });
@@ -403,7 +406,7 @@ export function QuickFill(props: QuickFillProps) {
             ))}
           </div>
         )}
-        <div ref={scrollEl} className={classes.scroll} id={listId} role="listbox" style={{ maxHeight: coarsePointer() ? '40vh' : 320 }}>
+        <div ref={setScrollEl} className={classes.scroll} id={listId} role="listbox" style={{ maxHeight: coarsePointer() ? '40vh' : 320 }}>
           {rows.length === (onAddNew ? 1 : 0) && (
             <Text size="sm" c="dimmed" p="xs">
               Nothing matches "{query}".

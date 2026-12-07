@@ -15,11 +15,12 @@ import type { ReconcileLine, Reconciliation, StatementCharge } from '~/api/types
 import { DateField } from '~/inputs/DateField';
 import { MoneyField } from '~/inputs/MoneyField';
 import { AccountQuickFill } from '~/inputs/pickers';
+import { RECONCILE_ACCOUNT_TYPES } from '~/lib/accountTypes';
 import { addDays, firstOfMonth, formatDate, formatDateShort, todayIso } from '~/lib/dates';
 import { formatMoney } from '~/lib/money';
 import { TXN_REGISTER_CODE } from '~/lib/txnTypes';
 import { useIsMobile } from '~/lib/useMobile';
-import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
+import { useOpenWindow, useWindow, useWindowActions } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import formClasses from '~/forms/forms.module.css';
@@ -44,6 +45,7 @@ export function Reconcile() {
 function Begin({ account, beginning, history }: { account: { id: string; full_name: string; account_type: string }; beginning: number; history: Reconciliation[] }) {
   const mobile = useIsMobile();
   const win = useWindow();
+  const { replace } = useWindowActions();
   const { start, undo } = useReconcileActions(account.id);
   const [statementDate, setStatementDate] = useState<string | null>(() => addDays(firstOfMonth(todayIso()), -1));
   const [ending, setEnding] = useState<number | null>(null);
@@ -65,10 +67,22 @@ function Begin({ account, beginning, history }: { account: { id: string; full_na
   return (
     <Stack p={mobile ? 'sm' : 'md'} gap="md" className={classes.page} data-testid="reconcile-begin">
       <Title order={3}>Begin Reconciliation</Title>
-      <Text size="sm" c="dimmed">
-        {account.full_name}
-        {last ? ` · last reconciled ${formatDate(last.statement_date)}` : ' · never reconciled'}
-      </Text>
+      <Stack gap={4} maw={420}>
+        <AccountQuickFill
+          label="Account"
+          types={RECONCILE_ACCOUNT_TYPES}
+          value={account.id}
+          onChange={(id) => {
+            // Each account reconciles in its own window (as from its register); this one becomes it.
+            if (id && id !== account.id) replace(win.desc.key, paths.reconcile(id));
+          }}
+          allowAddNew={false}
+          aria-label="Account to reconcile"
+        />
+        <Text size="sm" c="dimmed">
+          {last ? `Last reconciled ${formatDate(last.statement_date)}` : 'Never reconciled'}
+        </Text>
+      </Stack>
       <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
         <DateField label="Statement Date" value={statementDate} onChange={setStatementDate} aria-label="Statement date" />
         <div>

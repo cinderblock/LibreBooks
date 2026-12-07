@@ -86,6 +86,21 @@ export function hasRegister(t: AccountType): boolean {
   return isBalanceSheet(t);
 }
 
+/** Accounts Banking → Reconcile offers (QBD's Begin Reconciliation list). */
+export const RECONCILE_ACCOUNT_TYPES: readonly AccountType[] = ['Bank', 'CreditCard', 'OtherCurrentAsset', 'OtherCurrentLiability', 'LongTermLiability'];
+
+/**
+ * The account Begin Reconciliation opens on, as QBD does: the first active bank
+ * account in chart order, else the first other reconcilable one. Role accounts
+ * (Undeposited Funds and the like) are never statement accounts.
+ */
+export function defaultReconcileAccount<A extends { id: string; full_name: string; account_type: AccountType; is_active: boolean; role: unknown }>(accounts: readonly A[]): A | undefined {
+  const candidates = accounts
+    .filter((a) => a.is_active && !a.role && RECONCILE_ACCOUNT_TYPES.includes(a.account_type))
+    .sort((a, b) => RECONCILE_ACCOUNT_TYPES.indexOf(a.account_type) - RECONCILE_ACCOUNT_TYPES.indexOf(b.account_type) || a.full_name.localeCompare(b.full_name));
+  return candidates[0];
+}
+
 /** Accounts a check can draw on (Rust's `cash_out` for checks). */
 export const CHECK_ACCOUNT_TYPES: readonly AccountType[] = ['Bank', 'OtherCurrentAsset', 'CreditCard'];
 
