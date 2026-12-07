@@ -49,9 +49,9 @@ QuickBooks stays the system of record; LibreBooks reads it.
 - [x] cad-3: alpha.2 installed 2026-12-07 2:34 PM PST (22:34Z) over SSH with
       the NSIS installer `/S` (hash matched SHA256SUMS), after the user said to
       quit LibreBooks (it had already quit at 1:18 PM PST). Installer kept in
-      `LibreBooks-dogfoodeleases0.1.0-alpha.2`. QuickBooks left alone, app
+      `LibreBooks-dogfood\releases\v0.1.0-alpha.2`. QuickBooks left alone, app
       not relaunched (the accountant was at the machine). The CLI in
-      `LibreBooks-dogfoodin` is still alpha.1.
+      `LibreBooks-dogfood\bin` is still alpha.1.
 - [ ] Next open of the app: confirm the log says 0.1.0-alpha.2 and the update
       check no longer fails (it should find nothing newer).
 - [ ] Sync, once QuickBooks Enterprise 14 is closed.
