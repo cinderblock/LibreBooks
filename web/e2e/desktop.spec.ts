@@ -342,6 +342,70 @@ test('windows stay open as tabs and Ctrl+F6 cycles them, keeping unsaved edits',
   await expect(page).toHaveTitle(/^Chart of Accounts · /);
 });
 
+test('View → Multiple Windows: frames move, tile, minimize and maximize; switching views keeps unsaved edits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page);
+  await page.keyboard.press('Alt+Shift+W');
+  const memo = page.getByTestId('write-checks').getByRole('textbox', { name: 'Memo', exact: true });
+  await memo.fill('half-written');
+  await page.locator('body').click();
+
+  await page.getByRole('menubar').getByText('View', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Multiple Windows' }).click();
+  await expect(page.getByRole('tablist', { name: 'Open windows' })).toHaveCount(0);
+  await expect(memo).toHaveValue('half-written'); // the window wasn't remounted
+  await page.getByRole('menubar').getByText('Lists', { exact: true }).click();
+  await page.getByRole('menuitem', { name: /Chart of Accounts/ }).click();
+
+  const checks = page.getByRole('group', { name: /Write Checks/ });
+  const accounts = page.getByRole('group', { name: 'Chart of Accounts' });
+  const home = page.getByRole('group', { name: 'Home' });
+  for (const f of [checks, accounts, home]) await expect(f).toBeVisible();
+  await expect(accounts).toHaveAttribute('data-active', 'true');
+
+  // A press anywhere in a frame brings it forward; dragging its title bar moves it.
+  const bar = checks.locator('[class*="frameBar"]');
+  await bar.click({ position: { x: 120, y: 12 } });
+  await expect(checks).toHaveAttribute('data-active', 'true');
+  await expect(page).toHaveTitle(/^Write Checks · /);
+  const before = (await checks.boundingBox())!;
+  await page.mouse.move(before.x + 120, before.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 220, before.y + 72, { steps: 5 });
+  await page.mouse.up();
+  const after = (await checks.boundingBox())!;
+  expect(Math.round(after.x - before.x)).toBe(100);
+  expect(Math.round(after.y - before.y)).toBe(60);
+
+  // Window → Tile Vertically: side by side, none overlapping.
+  await page.getByRole('menubar').getByText('Window', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Tile Vertically' }).click();
+  const boxes = await Promise.all([home, checks, accounts].map(async (f) => (await f.boundingBox())!));
+  boxes.sort((a, b) => a.x - b.x);
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 1);
+  await page.screenshot({ path: test.info().outputPath('multiple-windows-tiled.png') });
+
+  // Minimize to the bar along the bottom, and back.
+  await accounts.getByRole('button', { name: 'Minimize Chart of Accounts' }).click();
+  await expect(accounts).toBeHidden();
+  await page.getByRole('toolbar', { name: 'Minimized windows' }).getByRole('button', { name: 'Restore Chart of Accounts' }).click();
+  await expect(accounts).toBeVisible();
+  await expect(accounts).toHaveAttribute('data-active', 'true');
+
+  // Maximize fills the workspace; Restore puts it back.
+  await checks.getByRole('button', { name: /Maximize Write Checks/ }).click();
+  await expect(checks).toHaveAttribute('data-maximized', 'true');
+  await checks.getByRole('button', { name: /Restore Write Checks/ }).click();
+  await expect(checks).not.toHaveAttribute('data-maximized');
+
+  // Back to One Window: the tabs return and the check still has its memo.
+  await page.getByRole('menubar').getByText('View', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'One Window' }).click();
+  await expect(page.getByRole('tablist', { name: 'Open windows' })).toBeVisible();
+  await page.getByRole('tab', { name: /Write Checks/ }).click();
+  await expect(memo).toHaveValue('half-written');
+});
+
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {
   await start(page, '/c/00000000-0000-4000-8000-00000000c0de/reports/ProfitAndLoss');
   const report = page.getByTestId('report-window');

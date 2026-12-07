@@ -23,3 +23,13 @@ export function useExportFormat() {
 export function useExportPaper() {
   return useLocalStorage<ExportPaper>({ key: 'librebooks.reportPaper', defaultValue: 'letter', getInitialValueInEffect: false });
 }
+
+/**
+ * QBD's View → One Window / Multiple Windows: the open windows as tabs over one
+ * window, or as overlapping frames in the workspace. Per device.
+ */
+export type DesktopView = 'one' | 'multiple';
+
+export function useDesktopView() {
+  return useLocalStorage<DesktopView>({ key: 'librebooks.desktopView', defaultValue: 'one', getInitialValueInEffect: false });
+}

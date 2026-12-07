@@ -338,6 +338,208 @@
 }
 
 /*
+ * Each window's frame (WindowHost). In the tabs view an invisible box filling
+ * the host; in the Multiple Windows view a sheet of its own on the canvas.
+ */
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.frame[hidden] {
+  display: none;
+}
+
+.frameBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Multiple Windows: the workspace is the canvas, and each window a sheet on it. */
+.desktop .host[data-layout='floating'] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin-top: 8px;
+}
+
+.frame[data-floating] {
+  inset: auto;
+  background: var(--lb-sheet);
+  border: 1px solid var(--lb-border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 3px rgb(16 24 40 / 0.08),
+    0 4px 14px rgb(16 24 40 / 0.08);
+  animation: lb-window-open var(--lb-dur-base) var(--lb-ease-out);
+  transition: box-shadow var(--lb-dur-fast) var(--lb-ease-standard);
+}
+
+.frame[data-floating][data-active] {
+  border-color: var(--lb-border-strong);
+  box-shadow:
+    0 2px 6px rgb(16 24 40 / 0.1),
+    0 14px 36px rgb(16 24 40 / 0.16);
+}
+
+.frame[data-floating][data-maximized] {
+  inset: 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.frame[data-dragging] {
+  transition: none;
+  user-select: none;
+}
+
+.frameBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  flex: 0 0 auto;
+  background: var(--lb-chrome);
+  border-bottom: 1px solid var(--lb-border);
+  user-select: none;
+  touch-action: none;
+}
+
+.frame[data-active] .frameBar {
+  background: color-mix(in srgb, var(--lb-accent) 9%, var(--lb-chrome));
+}
+
+.frameTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lb-text-secondary);
+}
+
+.frame[data-active] .frameTitle {
+  color: var(--lb-text);
+}
+
+/* Resize handles along the inside of each edge and corner. */
+.grip {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.grip[data-edge='n'],
+.grip[data-edge='s'] {
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+
+.grip[data-edge='e'],
+.grip[data-edge='w'] {
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.grip[data-edge='n'] {
+  top: 0;
+}
+
+.grip[data-edge='s'] {
+  bottom: 0;
+}
+
+.grip[data-edge='e'] {
+  right: 0;
+}
+
+.grip[data-edge='w'] {
+  left: 0;
+}
+
+.grip[data-edge='ne'],
+.grip[data-edge='nw'],
+.grip[data-edge='se'],
+.grip[data-edge='sw'] {
+  width: 12px;
+  height: 12px;
+}
+
+.grip[data-edge='ne'] {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.grip[data-edge='sw'] {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.grip[data-edge='nw'] {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.grip[data-edge='se'] {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}
+
+/* Minimized windows, along the bottom of the workspace above every frame. */
+.minimized {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 100000;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.minimizedItem {
+  pointer-events: auto;
+  max-width: 220px;
+  height: 30px;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lb-text);
+  background: var(--lb-sheet);
+  border: 1px solid var(--lb-border-strong);
+  border-radius: 8px;
+  box-shadow: var(--mantine-shadow-sm);
+  cursor: pointer;
+  animation: lb-rise-in var(--lb-dur-base) var(--lb-ease-out);
+}
+
+@media (hover: hover) {
+  .minimizedItem:hover {
+    border-color: var(--lb-accent);
+  }
+}
+
+/*
  * The window coming forward (data-enter, from WindowHost). Plays each time a
  * window goes from hidden to shown. Short, and never in the way of typing:
  * focus and keys land at once, only the paint eases in.
@@ -615,6 +817,21 @@
     position: static;
     overflow: visible;
     animation: none !important;
+  }
+  /* Multiple Windows prints the window in front, as it prints in One Window. */
+  .frame,
+  .frameBody {
+    position: static;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    animation: none !important;
+  }
+  .frame:not([data-active]),
+  .frameBar,
+  .grip,
+  .minimized {
+    display: none !important;
   }
 }
 

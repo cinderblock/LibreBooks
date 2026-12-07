@@ -108,6 +108,13 @@ export function useWindowsSelector<T>(select: (state: WindowsState) => T, isEqua
   return useSyncExternalStore(store.subscribe, getSnapshot);
 }
 
+/** Reads the window list when called, without subscribing (for event handlers). */
+export function useWindowsGetter(): () => WindowsState {
+  const store = useContext(WindowsStoreContext);
+  if (!store) throw new Error('useWindowsGetter outside <WindowsProvider>');
+  return store.get;
+}
+
 /**
  * The open windows and the functions on them. Re-renders on every window
  * change (a title, a dirty flag…): prefer `useWindowsSelector` for what you

@@ -1,5 +1,7 @@
 // Desktop layout: QBD's menu bar across the top, the icon bar down the left,
-// and the open windows as tabs (QBD's Open Window List) over the active window.
+// and the open windows either as tabs over the active window (QBD's View → One
+// Window) or as overlapping frames in the workspace (View → Multiple Windows),
+// the user's choice, kept per device.
 //
 // Only the parts that show the window list subscribe to it (the tab strip, the
 // rail's highlight, the Window menu's list while it's open), so opening a
@@ -7,13 +9,14 @@
 
 import { CloseButton, Kbd, Menu, Menubar, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconSearch } from '@tabler/icons-react';
+import { useDesktopView, type DesktopView } from '~/lib/prefs';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { LiveStatus } from '~/api/context';
 import { useComboHint, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
 import type { CommandId } from '~/keyboard/commands';
 import { windowTitle } from '~/windows/catalog';
 import type { WindowsState } from '~/windows/model';
-import { useWindowActions, useWindowsSelector } from '~/windows/WindowsProvider';
+import { useWindowActions, useWindowsGetter, useWindowsSelector } from '~/windows/WindowsProvider';
 import { FixtureBadge, LiveIndicator, NAV_ICONS, ThemeToggle } from './chrome';
 import type { RunCommand } from './GlobalCommands';
 import { useIsAdmin } from '~/api/hooks';
@@ -21,7 +24,8 @@ import { MENUS, NAV_ITEMS, visibleEntries, type MenuItem } from './menus';
 import { palette } from './palette';
 import { useMenuPrefs } from './useMenuPrefs';
 import { UserMenu } from './UserMenu';
-import { WindowHost } from './WindowHost';
+import { createFrameStore, FrameStoreContext, useFrameStore, type Arrangement } from './frameStore';
+import { popOut, WindowHost } from './WindowHost';
 import classes from './shell.module.css';
 import { AlphaBadge } from '~/alpha/AlphaNotice';
 import { dropdown } from '~/theme';
@@ -52,11 +56,33 @@ function Item({ item, run }: { item: MenuItem; run: RunCommand }) {
 const selectTabs = (s: WindowsState) => ({ windows: s.windows, titles: s.titles, dirty: s.dirty, active: s.active });
 
 /** The Window menu's items: rendered only while the menu is open, so only then subscribed. */
-function WindowMenuItems() {
+function WindowMenuItems({ view }: { view: DesktopView }) {
   const windows = useWindowActions();
   const state = useWindowsSelector(selectTabs);
+  const frames = useFrameStore();
+  const getWindows = useWindowsGetter();
+  const floating = view === 'multiple';
+  // Cascade stacks them as they are stacked now (the window in front stays in front); tiles go in the order opened.
+  const arrange = (how: Arrangement) => {
+    const s = getWindows();
+    frames.arrange(how, how === 'cascade' ? [...s.mru].reverse() : s.windows.map((w) => w.key));
+  };
+  const active = state.windows.find((w) => w.key === state.active);
   return (
     <>
+      <Menu.Item disabled={!floating} onClick={() => arrange('tile-vertical')}>
+        Tile Vertically
+      </Menu.Item>
+      <Menu.Item disabled={!floating} onClick={() => arrange('tile-horizontal')}>
+        Tile Horizontally
+      </Menu.Item>
+      <Menu.Item disabled={!floating} onClick={() => arrange('cascade')}>
+        Cascade
+      </Menu.Item>
+      <Menu.Divider />
+      <Menu.Item disabled={!active} onClick={() => active && popOut(active, !!state.dirty[active.key], windows.base, () => windows.close(active.key, { force: true }))}>
+        Pop Out Window
+      </Menu.Item>
       <Menu.Item rightSection={<Hint command="window.close" />} disabled={!state.active} onClick={() => state.active && windows.close(state.active)}>
         Close Window
       </Menu.Item>
@@ -81,13 +107,32 @@ function WindowMenuItems() {
   );
 }
 
-function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void }) {
+/** QBD's View menu: One Window (tabs) or Multiple Windows (frames). */
+function ViewMenu({ view, setView }: { view: DesktopView; setView(v: DesktopView): void }) {
+  const check = (on: boolean) => (on ? <IconCheck size={14} /> : <span style={{ width: 14 }} />);
+  return (
+    <Menubar.Menu transitionProps={dropdown}>
+      <Menubar.Target>View</Menubar.Target>
+      <Menubar.Dropdown>
+        <Menu.Item leftSection={check(view === 'one')} onClick={() => setView('one')}>
+          One Window
+        </Menu.Item>
+        <Menu.Item leftSection={check(view === 'multiple')} onClick={() => setView('multiple')}>
+          Multiple Windows
+        </Menu.Item>
+      </Menubar.Dropdown>
+    </Menubar.Menu>
+  );
+}
+
+function TopMenu({ run, onShortcuts, view, setView }: { run: RunCommand; onShortcuts(): void; view: DesktopView; setView(v: DesktopView): void }) {
   const { open } = useWindowActions();
   const { format } = useShortcutCatalog();
   const admin = useIsAdmin();
   const prefs = useMenuPrefs();
   return (
     <Menubar trigger="click" aria-label="Main menu">
+      <ViewMenu view={view} setView={setView} />
       {MENUS.map((m) => (
         <Menubar.Menu key={m.label} transitionProps={dropdown}>
           <Menubar.Target>{m.label}</Menubar.Target>
@@ -116,7 +161,7 @@ function TopMenu({ run, onShortcuts }: { run: RunCommand; onShortcuts(): void })
       <Menubar.Menu transitionProps={dropdown}>
         <Menubar.Target>Window</Menubar.Target>
         <Menubar.Dropdown>
-          <WindowMenuItems />
+          <WindowMenuItems view={view} />
         </Menubar.Dropdown>
       </Menubar.Menu>
       <Menubar.Menu transitionProps={dropdown}>
@@ -275,7 +320,11 @@ function WindowTabs() {
 
 export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run: RunCommand; onShortcuts(): void }) {
   const paletteHint = useComboHint('palette.open');
+  const [view, setView] = useDesktopView();
+  // Where each frame stands in the Multiple Windows view; kept while switching views, so switching back finds them as they were.
+  const [frames] = useState(createFrameStore);
   return (
+    <FrameStoreContext.Provider value={frames}>
     <div className={classes.desktop}>
       <header className={classes.menubar}>
         <span className={classes.brand}>
@@ -283,7 +332,7 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
           LibreBooks
         </span>
         <AlphaBadge />
-        <TopMenu run={run} onShortcuts={onShortcuts} />
+        <TopMenu run={run} onShortcuts={onShortcuts} view={view} setView={setView} />
         <span className={classes.spacer} />
         <Tooltip label="Search and go to anything">
           <UnstyledButton className={classes.searchButton} onClick={palette.open}>
@@ -300,10 +349,11 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
       <div className={classes.body}>
         <NavRail />
         <main className={classes.main}>
-          <WindowTabs />
-          <WindowHost />
+          {view === 'one' && <WindowTabs />}
+          <WindowHost layout={view === 'one' ? 'tabs' : 'floating'} />
         </main>
       </div>
     </div>
+    </FrameStoreContext.Provider>
   );
 }
