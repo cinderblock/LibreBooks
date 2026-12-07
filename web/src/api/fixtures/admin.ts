@@ -6,6 +6,7 @@
 // and a parity report). Shapes follow plans/api.md and plans/server-ops.md;
 // the real server is the truth.
 
+import { blankCompanyInfo } from '../blank';
 import { ApiError } from '../errors';
 import { addDays, type IsoDate } from '~/lib/dates';
 import type { NoticeAcceptance } from '../generated/NoticeAcceptance';
@@ -20,6 +21,8 @@ import type {
   BackupRecord,
   CompanyBackupsStatus,
   CompanyId,
+  CompanyInfo,
+  CompanySummary,
   DeviceKeyInfo,
   EnrolmentInfo,
   ImportSettings,
@@ -31,6 +34,8 @@ import type {
   ParityReport,
   ParityRow,
   ParityStatus,
+  QbdPreview,
+  QbdPreviewBody,
   PasskeyInfo,
   RestoreRequest,
   RunningJob,
@@ -610,6 +615,35 @@ export class FixtureAdmin {
 
   private bridgeKeyName(): string {
     return `qbd.${this.host.companyId}.bridge-key`;
+  }
+
+  /**
+   * `POST /companies/qbd/preview`: any bridge with a URL and a key answers
+   * with the same made-up QuickBooks company; the SDK isn't in this build and
+   * the Web Connector can't be asked before a company exists, as on the server.
+   */
+  qbdPreview(body: QbdPreviewBody, companies: CompanySummary[]): QbdPreview {
+    const s = body.settings;
+    if (s.transport === 'qbwc') throw new ApiError(400, 'invalid', "the Web Connector can't be asked until the company exists: name the company, add its .qwc to the Web Connector, and the first sync brings the company information in");
+    if (s.transport === 'sdk') throw new ApiError(501, 'unsupported', 'the QuickBooks SDK transport needs LibreBooks running on the Windows machine that has QuickBooks (this build has no SDK support)');
+    const problems = this.qbdProblems({ ...s, bridge: { ...s.bridge, key_ref: body.bridge_key?.trim() ? 'given' : null } });
+    if (problems.length) throw new ApiError(400, 'invalid', problems.join('; '), { problems });
+    const info: CompanyInfo = {
+      ...blankCompanyInfo('Harbor Light Studio'),
+      legal_name: 'Harbor Light Studio LLC',
+      address: { lines: ['1180 Embarcadero Rd', 'Suite 4'], city: 'Palo Alto', state: 'CA', postal_code: '94303', country: 'US', note: null },
+      phone: '650-555-0142',
+      email: 'books@harborlight.example',
+      website: 'harborlight.example',
+      ein: '94-1234567',
+      fiscal_year_start_month: 1,
+      tax_year_start_month: 1,
+      tax_form: 'Form1065',
+    };
+    info.legal_address = structuredClone(info.address);
+    info.preferences = { ...info.preferences, use_class_tracking: true, sales_tax_enabled: true };
+    const source_id = 'qbd:ein-941234567';
+    return { info, source_id, already: companies.filter((c) => c.name === info.name).map((c) => ({ id: c.id, name: c.name })) };
   }
 
   /** Mirrors lb-qbd's `ImportSettings::problems()`: what must be fixed before a job can run. */

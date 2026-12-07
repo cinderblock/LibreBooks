@@ -47,6 +47,8 @@ pub struct Companies {
 pub struct CompanySummary {
     pub id: CompanyId,
     pub name: String,
+    /// The company's theme colour, so the picker shows each in its own.
+    pub color: Option<lb_core::CompanyColor>,
 }
 
 impl Companies {
@@ -163,6 +165,7 @@ impl Companies {
                 Ok(info) => out.push(CompanySummary {
                     id,
                     name: info.name,
+                    color: info.theme_color,
                 }),
                 Err(e) => {
                     tracing::warn!(%id, error = %e.message, "skipping unreadable company file");

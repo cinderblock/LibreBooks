@@ -2,9 +2,13 @@
 // address and contact details, the fiscal year and tax form, and the
 // preferences that shape the books. Shared by Company → Edit company
 // information (`PUT /info`) and the picker's New company (`POST /companies`).
+// The theme colour is the company's, not QBD's: it marks this company's
+// windows (theme/accent.tsx).
 
-import { Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
-import type { CompanyInfo } from '~/api/types';
+import { CheckIcon, ColorSwatch, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { useRef, type KeyboardEvent } from 'react';
+import type { CompanyColor, CompanyInfo } from '~/api/types';
+import { COMPANY_COLORS, colorLabel, swatch } from '~/theme/accent';
 import { AddressFields } from '~/forms/records/AddressFields';
 
 export const MONTHS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: new Date(2000, i, 1).toLocaleString(undefined, { month: 'long' }) }));
@@ -38,6 +42,7 @@ export function CompanyInfoFields({ draft, onChange, fieldError, autoFocusName =
         <Select label="Fiscal year starts" data={MONTHS} value={String(draft.fiscal_year_start_month)} onChange={(v) => v && set({ fiscal_year_start_month: Number(v) })} allowDeselect={false} error={err('fiscal_year_start_month')} aria-label="Fiscal year starts" />
         <Select label="Income tax form" data={TAX_FORMS.map((f) => ({ value: f, label: taxFormLabel(f) }))} value={draft.tax_form} onChange={(v) => set({ tax_form: v })} clearable aria-label="Income tax form" />
       </SimpleGrid>
+      <ThemeColorField value={draft.theme_color} onChange={(theme_color) => set({ theme_color })} />
       <Text fw={500} mt="xs">
         Preferences
       </Text>
@@ -54,6 +59,59 @@ export function CompanyInfoFields({ draft, onChange, fieldError, autoFocusName =
       <Group>
         <NumberInput label="Warn if a date is more than (days) in the past" value={prefs.warn_days_past ?? ''} onChange={(v) => pref({ warn_days_past: v === '' ? null : Number(v) })} min={0} w={260} />
         <NumberInput label="…or in the future" value={prefs.warn_days_future ?? ''} onChange={(v) => pref({ warn_days_future: v === '' ? null : Number(v) })} min={0} w={200} />
+      </Group>
+    </Stack>
+  );
+}
+
+/**
+ * The company's theme colour: a row of swatches that acts as one radio group
+ * (Tab reaches the chosen one, arrows move between them).
+ */
+function ThemeColorField({ value, onChange }: { value: CompanyColor | null; onChange(c: CompanyColor | null): void }) {
+  const options: (CompanyColor | null)[] = [null, ...COMPANY_COLORS];
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const at = Math.max(0, options.indexOf(value));
+  const onKey = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = (at + step + options.length) % options.length;
+    onChange(options[next]!);
+    refs.current[next]?.focus();
+  };
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500} id="company-theme-color">
+        Theme colour
+      </Text>
+      <Text size="xs" c="dimmed">
+        This company's windows wear it, so companies open side by side are easy to tell apart. Everyone who opens the company sees it.
+      </Text>
+      <Group gap={8} role="radiogroup" aria-labelledby="company-theme-color" onKeyDown={onKey}>
+        {options.map((c, i) => (
+          <ColorSwatch
+            key={c ?? 'default'}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            component="button"
+            type="button"
+            role="radio"
+            aria-checked={i === at}
+            aria-label={colorLabel(c)}
+            tabIndex={i === at ? 0 : -1}
+            color={swatch(c)}
+            size={26}
+            style={{ cursor: 'pointer', color: '#fff' }}
+            onClick={() => onChange(c)}
+          >
+            {i === at && <CheckIcon style={{ width: 11, height: 11 }} />}
+          </ColorSwatch>
+        ))}
+        <Text size="sm" c="dimmed" aria-hidden>
+          {colorLabel(value)}
+        </Text>
       </Group>
     </Stack>
   );

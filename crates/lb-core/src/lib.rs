@@ -19,7 +19,7 @@ pub mod testing;
 pub mod txn;
 
 pub use account::{Account, AccountClass, AccountRole, AccountType, CashFlowClass};
-pub use company::{CompanyInfo, Preferences};
+pub use company::{CompanyColor, CompanyInfo, Preferences};
 pub use entity::{Address, Entity, EntityKind, JobStatus};
 pub use ids::*;
 pub use item::{Item, ItemComponent, ItemType};

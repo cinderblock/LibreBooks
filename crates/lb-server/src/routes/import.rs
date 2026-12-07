@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use lb_core::CompanyId;
-use lb_qbd::config::{ImportSettings, QbdTransport};
+use lb_qbd::config::ImportSettings;
 use lb_qbd::qbwc::{Call, soap};
 use serde::Deserialize;
 use serde_json::json;
@@ -114,59 +114,7 @@ async fn put_settings(
     Json(body): Json<SettingsBody>,
 ) -> ApiResult<Json<ImportStatus>> {
     let books = s.books_for(&p, company, Role::Admin)?;
-    let b = books.clone();
-    let stored = blocking(move || Ok(import::settings_of(&b, company))).await??;
-    let mut settings = body.settings;
-    // The `.qwc` ids are minted once; a client can't rotate them by omission.
-    settings.qbwc.owner_id = stored.qbwc.owner_id;
-    settings.qbwc.file_id = stored.qbwc.file_id;
-    settings.qbwc.user_name = settings.qbwc.user_name.trim().to_owned();
-    if settings.qbwc.user_name.is_empty() {
-        settings.qbwc.user_name = stored.qbwc.user_name.clone();
-    }
-    settings.bridge.url = settings.bridge.url.trim().to_owned();
-
-    let store = s.ops.secrets.clone();
-    let key_name = import::bridge_key_name(company);
-    if let Some(key) = body.bridge_key.filter(|k| !k.trim().is_empty()) {
-        let (store, name) = (store.clone(), key_name.clone());
-        tokio::task::spawn_blocking(move || store.set(&name, key.trim())).await??;
-        settings.bridge.key_ref = Some(format!("secret:{key_name}"));
-    } else if settings.bridge.key_ref.is_none() {
-        let (store, name) = (store.clone(), key_name.clone());
-        if tokio::task::spawn_blocking(move || store.contains(&name)).await?? {
-            settings.bridge.key_ref = Some(format!("secret:{key_name}"));
-        }
-    }
-    if let Some(r) = &settings.bridge.key_ref {
-        let (store, r) = (store.clone(), r.clone());
-        tokio::task::spawn_blocking(move || store.check_reference(&r))
-            .await?
-            .map_err(|e| ApiError::invalid(format!("the bridge key reference is unusable: {e}")))?;
-    }
-    let problems = settings.problems();
-    if !problems.is_empty() {
-        return Err(
-            ApiError::invalid(problems.join("; ")).with_detail(json!({ "problems": problems }))
-        );
-    }
-    if settings.transport == QbdTransport::Qbwc {
-        let (s2, name) = (s.clone(), settings.qbwc.user_name.clone());
-        if tokio::task::spawn_blocking(move || import::user_name_taken(&s2, company, &name))
-            .await??
-        {
-            return Err(ApiError::new(
-                StatusCode::CONFLICT,
-                "duplicate",
-                format!(
-                    "another company already uses the Web Connector user name {:?}",
-                    settings.qbwc.user_name
-                ),
-            ));
-        }
-    }
-    let (b, to_save) = (books.clone(), settings.clone());
-    blocking(move || Ok(import::save_settings(&b, &to_save))).await??;
+    import::apply_settings(&s, company, &books, body.settings, body.bridge_key).await?;
     settings_changed(&s, company);
     Ok(Json(status_of(&s, company, &books).await?))
 }

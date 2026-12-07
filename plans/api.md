@@ -57,8 +57,10 @@ and the UI; change both together.
 | `GET /auth/sessions` / `DELETE /auth/sessions/:id` | my signed-in devices |
 | `POST /auth/enrollments` | admin: `{ purpose: "new_user" \| "add_device", role?, user_id?, ttl_minutes? }` → `MintedEnrolmentLink` (`MintedEnrolment` + `url`) |
 | `GET /users`, `PATCH /users/:id`, `DELETE /users/:id` | admin user management |
-| `GET /companies` | → `[{ id, name, role }]` |
-| `POST /companies` | admin: `{ info: CompanyInfo }` → `{ id, name, role }` (what `GET /companies` lists) |
+| `GET /companies` | → `[{ id, name, role, color }]` (`color`: the company's `theme_color`, or null) |
+| `POST /companies` | admin: `{ info: CompanyInfo, import?: { settings: ImportSettings, bridge_key? } }` → `{ id, name, role, color }` (what `GET /companies` lists). With `import`, the company starts with those QuickBooks import settings (its Web Connector user name and `.qwc` ids are minted fresh); they're checked first (400 `invalid` with `detail.problems`), so nothing is made when they can't work |
+| `GET /companies/qbd` | admin: `QbdHost { sdk_available, quickbooks: QuickBooksInstall[] }`, how this server can reach QuickBooks before a company exists |
+| `POST /companies/qbd/preview` | admin: `QbdPreviewBody { settings, bridge_key? }` → `QbdPreview { info: CompanyInfo, source_id, already: [{ id, name }] }`: QuickBooks' company information and preferences (`CompanyQuery`, `PreferencesQuery`; reads only) through the bridge or the SDK, and which companies here already hold its books. 400 for the Web Connector (it can't be asked before a company exists) |
 | `POST /companies/import` | admin: multipart `file` (a `.lbk` from `GET /c/:company/backups/export` or the desktop app), `name?` → 201 `{ id, name, role, from: PortableManifest }`: a **new** company; nothing existing is replaced. 400 without a file; 422 `damaged` for a file that isn't a sound `.lbk`. Streams to disk; up to 8 GiB. |
 | `GET /events?company=:id` | Server-Sent Events: `event: change`, `data: {kind, id, action}` |
 | `GET /server` / `PUT /server` | admin: server settings (see "Server administration") |

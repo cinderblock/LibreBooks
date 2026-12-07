@@ -22,10 +22,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use age::secrecy::ExposeSecret;
+use age::secrecy::{ExposeSecret, SecretString};
 use axum::http::StatusCode;
 use jiff::Timestamp;
-use lb_core::CompanyId;
+use lb_core::{CompanyId, CompanyInfo};
 use lb_qbd::client::{ListQuery, QbdSource, ReportQuery};
 use lb_qbd::config::{ImportSettings, QbdTransport, SETTING_KEY};
 use lb_qbd::qbwc::{
@@ -72,8 +72,6 @@ pub const fn sdk_available() -> bool {
 // Settings
 // ---------------------------------------------------------------------------
 
-/// A company's settings, read from its file. A company that has none yet gets
-/// defaults, saved at once so the `.qwc` ids they mint stay the same.
 /// The QuickBooks installed here (none without SDK support).
 pub async fn quickbooks_here() -> Vec<lb_qbd::which::QuickBooksInstall> {
     #[cfg(all(windows, feature = "qbsdk"))]
@@ -111,6 +109,8 @@ pub async fn open_in_quickbooks(books: &Books, company: CompanyId) -> ApiResult<
     }
 }
 
+/// A company's settings, read from its file. A company that has none yet gets
+/// defaults, saved at once so the `.qwc` ids they mint stay the same.
 pub fn settings_of(books: &Books, company: CompanyId) -> ApiResult<ImportSettings> {
     let stored = books.read(|c| lb_store::company::setting(c, SETTING_KEY))?;
     if let Some(json) = stored {
@@ -133,7 +133,6 @@ pub fn save_settings(books: &Books, settings: &ImportSettings) -> ApiResult<()> 
     Ok(())
 }
 
-/// Which other company already uses this Web Connector user name, if any.
 /// The companies already holding this QuickBooks company's books.
 pub fn companies_bound_to(state: &AppState, source_id: &str) -> ApiResult<Vec<CompanyId>> {
     let ids = state
@@ -151,6 +150,7 @@ pub fn companies_bound_to(state: &AppState, source_id: &str) -> ApiResult<Vec<Co
     Ok(out)
 }
 
+/// Does another company already use this Web Connector user name?
 pub fn user_name_taken(state: &AppState, company: CompanyId, user_name: &str) -> ApiResult<bool> {
     for other in state.companies.list()? {
         if other.id == company {
@@ -162,6 +162,188 @@ pub fn user_name_taken(state: &AppState, company: CompanyId, user_name: &str) ->
         }
     }
     Ok(false)
+}
+
+/// Store import settings a client sent for a company: the `.qwc` ids it
+/// minted stay (a client can't rotate them by omission), an empty Web
+/// Connector user name keeps the stored one, a new bridge key goes to the
+/// secret store, and the result must be usable: no problems, and no other
+/// company with the same Web Connector user name. Answers what was saved.
+pub async fn apply_settings(
+    s: &AppState,
+    company: CompanyId,
+    books: &Books,
+    mut settings: ImportSettings,
+    bridge_key: Option<String>,
+) -> ApiResult<ImportSettings> {
+    let b = books.clone();
+    let stored = tokio::task::spawn_blocking(move || settings_of(&b, company)).await??;
+    settings.qbwc.owner_id = stored.qbwc.owner_id;
+    settings.qbwc.file_id = stored.qbwc.file_id;
+    settings.qbwc.user_name = settings.qbwc.user_name.trim().to_owned();
+    if settings.qbwc.user_name.is_empty() {
+        settings.qbwc.user_name = stored.qbwc.user_name.clone();
+    }
+    settings.bridge.url = settings.bridge.url.trim().to_owned();
+
+    let store = s.ops.secrets.clone();
+    let key_name = bridge_key_name(company);
+    if let Some(key) = bridge_key.filter(|k| !k.trim().is_empty()) {
+        let (store, name) = (store.clone(), key_name.clone());
+        tokio::task::spawn_blocking(move || store.set(&name, key.trim())).await??;
+        settings.bridge.key_ref = Some(format!("secret:{key_name}"));
+    } else if settings.bridge.key_ref.is_none() {
+        let (store, name) = (store.clone(), key_name.clone());
+        if tokio::task::spawn_blocking(move || store.contains(&name)).await?? {
+            settings.bridge.key_ref = Some(format!("secret:{key_name}"));
+        }
+    }
+    if let Some(r) = &settings.bridge.key_ref {
+        let (store, r) = (store.clone(), r.clone());
+        tokio::task::spawn_blocking(move || store.check_reference(&r))
+            .await?
+            .map_err(|e| ApiError::invalid(format!("the bridge key reference is unusable: {e}")))?;
+    }
+    check_problems(settings.problems())?;
+    if settings.transport == QbdTransport::Qbwc {
+        let (s2, name) = (s.clone(), settings.qbwc.user_name.clone());
+        if tokio::task::spawn_blocking(move || user_name_taken(&s2, company, &name)).await?? {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "duplicate",
+                format!(
+                    "another company already uses the Web Connector user name {:?}",
+                    settings.qbwc.user_name
+                ),
+            ));
+        }
+    }
+    let (b, to_save) = (books.clone(), settings.clone());
+    tokio::task::spawn_blocking(move || save_settings(&b, &to_save)).await??;
+    Ok(settings)
+}
+
+/// Settings problems as a 400 `invalid` listing them, or nothing.
+pub fn check_problems(problems: Vec<String>) -> ApiResult<()> {
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(ApiError::invalid(problems.join("; "))
+        .with_detail(serde_json::json!({ "problems": problems })))
+}
+
+// ---------------------------------------------------------------------------
+// Reading a QuickBooks company before there are books for it
+// ---------------------------------------------------------------------------
+
+/// `GET /companies/qbd`: how this server can reach QuickBooks before a company
+/// exists (New company → From QuickBooks).
+#[derive(Clone, Debug, Serialize, TS)]
+#[ts(export)]
+pub struct QbdHost {
+    /// The SDK transport is built in (Windows, `qbsdk`).
+    pub sdk_available: bool,
+    /// The QuickBooks installed on this machine.
+    pub quickbooks: Vec<lb_qbd::which::QuickBooksInstall>,
+}
+
+/// `POST /companies/qbd/preview` body.
+#[derive(Clone, Deserialize, TS)]
+#[ts(export)]
+pub struct QbdPreviewBody {
+    /// How to reach QuickBooks: the bridge or the SDK (the Web Connector can't
+    /// be asked until a company exists).
+    pub settings: ImportSettings,
+    /// The bridge's API key, for this request only.
+    #[ts(optional)]
+    pub bridge_key: Option<String>,
+}
+
+impl std::fmt::Debug for QbdPreviewBody {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QbdPreviewBody")
+            .field("settings", &self.settings)
+            .field(
+                "bridge_key",
+                &self.bridge_key.as_ref().map(|_| "[redacted]"),
+            )
+            .finish()
+    }
+}
+
+/// A company here already holding a QuickBooks company's books.
+#[derive(Clone, Debug, Serialize, TS)]
+#[ts(export)]
+pub struct BoundCompany {
+    pub id: CompanyId,
+    pub name: String,
+}
+
+/// What QuickBooks says about its company: the information a new company
+/// would start with, and which companies here already hold its books.
+#[derive(Clone, Debug, Serialize, TS)]
+#[ts(export)]
+pub struct QbdPreview {
+    pub info: CompanyInfo,
+    /// The id an import binds the books to (`qbd:ein-…`), when QuickBooks says
+    /// enough to derive one.
+    pub source_id: Option<String>,
+    /// Companies here already bound to that QuickBooks company.
+    pub already: Vec<BoundCompany>,
+}
+
+/// Read QuickBooks' company information and preferences (`CompanyQuery` and
+/// `PreferencesQuery`; nothing else, nothing written).
+pub async fn preview(state: &AppState, body: QbdPreviewBody) -> ApiResult<QbdPreview> {
+    if body.settings.transport == QbdTransport::Qbwc {
+        return Err(ApiError::invalid(
+            "the Web Connector can't be asked until the company exists: name the company, add its .qwc to the Web Connector, and the first sync brings the company information in",
+        ));
+    }
+    let key = body
+        .bridge_key
+        .map(|k| k.trim().to_owned())
+        .filter(|k| !k.is_empty())
+        .map(SecretString::from);
+    let (source, _) = make_source(state, &body.settings, BridgeKey::Given(key)).await?;
+    let company = source.company().await?;
+    // An older QuickBooks may not answer every preference; the information stands without them.
+    let prefs = source.preferences().await.ok();
+    drop(source);
+    let info =
+        lb_qbd::qbxml::lists::company_info(&company, prefs.as_ref(), &CompanyInfo::default())
+            .map_err(|e| {
+                ApiError::new(
+                    StatusCode::BAD_GATEWAY,
+                    "provider",
+                    format!("QuickBooks' company information didn't read: {e}"),
+                )
+            })?;
+    let source_id = lb_qbd::sync::derive_source_id(&company);
+    let already = match &source_id {
+        Some(id) => {
+            let (s, id) = (state.clone(), id.clone());
+            tokio::task::spawn_blocking(move || -> ApiResult<Vec<BoundCompany>> {
+                let bound = companies_bound_to(&s, &id)?;
+                Ok(s.companies
+                    .list()?
+                    .into_iter()
+                    .filter(|c| bound.contains(&c.id))
+                    .map(|c| BoundCompany {
+                        id: c.id,
+                        name: c.name,
+                    })
+                    .collect())
+            })
+            .await??
+        }
+        None => Vec::new(),
+    };
+    Ok(QbdPreview {
+        info,
+        source_id,
+        already,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -460,29 +642,46 @@ impl From<QbdError> for ApiError {
     }
 }
 
+/// Where the bridge's API key comes from.
+enum BridgeKey {
+    /// The company's, from the secret store.
+    Stored(CompanyId),
+    /// The request's (a company that doesn't exist yet has none stored).
+    Given(Option<SecretString>),
+}
+
 /// Build the source the settings ask for. The Web Connector's handle comes
 /// back too, for the SOAP endpoint to drive.
 async fn make_source(
     state: &AppState,
-    company: CompanyId,
     settings: &ImportSettings,
+    key: BridgeKey,
 ) -> ApiResult<(Source, Option<QueueHandle>)> {
-    let problems = settings.problems();
-    if !problems.is_empty() {
-        return Err(ApiError::invalid(problems.join("; "))
-            .with_detail(serde_json::json!({ "problems": problems })));
-    }
+    check_problems(match &key {
+        BridgeKey::Stored(_) => settings.problems(),
+        BridgeKey::Given(k) => settings.problems_with_key(k.is_some()),
+    })?;
     match settings.transport {
         QbdTransport::Bridge => {
-            let reference = settings
-                .bridge
-                .key_ref
-                .clone()
-                .unwrap_or_else(|| format!("secret:{}", bridge_key_name(company)));
-            let store = state.ops.secrets.clone();
-            let key = tokio::task::spawn_blocking(move || store.resolve(&reference))
-                .await?
-                .map_err(|e| ApiError::invalid(format!("the bridge key can't be read: {e}")))?;
+            let key = match key {
+                BridgeKey::Given(Some(k)) => k,
+                BridgeKey::Given(None) => {
+                    return Err(ApiError::invalid("the bridge's API key hasn't been set"));
+                }
+                BridgeKey::Stored(company) => {
+                    let reference = settings
+                        .bridge
+                        .key_ref
+                        .clone()
+                        .unwrap_or_else(|| format!("secret:{}", bridge_key_name(company)));
+                    let store = state.ops.secrets.clone();
+                    tokio::task::spawn_blocking(move || store.resolve(&reference))
+                        .await?
+                        .map_err(|e| {
+                            ApiError::invalid(format!("the bridge key can't be read: {e}"))
+                        })?
+                }
+            };
             let mut config = BridgeConfig::new(&settings.bridge.url, key.expose_secret())?;
             config.politeness_delay = Duration::from_millis(settings.bridge.delay_ms);
             Ok((Source::Bridge(Box::new(BridgeClient::new(config)?)), None))
@@ -662,7 +861,7 @@ async fn start(
             ));
         }
     }
-    let (source, qbwc) = make_source(state, company, &settings).await?;
+    let (source, qbwc) = make_source(state, &settings, BridgeKey::Stored(company)).await?;
     {
         let mut running = lock(&slot.running);
         if running.is_some() {

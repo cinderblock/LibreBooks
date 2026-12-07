@@ -36,6 +36,8 @@ import type { Reconciliation } from './generated/Reconciliation';
 import type { RegisterLine } from './generated/RegisterLine';
 import type { Repeat } from './generated/Repeat';
 import type { Role } from './generated/Role';
+import type { CompanyColor } from './generated/CompanyColor';
+import type { ImportSettings } from './generated/ImportSettings';
 import type { SalesRep } from './generated/SalesRep';
 import type { SalesTaxCode } from './generated/SalesTaxCode';
 import type { SessionKind } from './generated/SessionKind';
@@ -215,6 +217,11 @@ export type { QbwcSettings } from './generated/QbwcSettings';
 export type { SdkSettings } from './generated/SdkSettings';
 export type { QuickBooksInstall } from './generated/QuickBooksInstall';
 export type { FileMode } from './generated/FileMode';
+// New company → From QuickBooks (`GET /companies/qbd`, `POST /companies/qbd/preview`).
+export type { QbdHost } from './generated/QbdHost';
+export type { QbdPreviewBody } from './generated/QbdPreviewBody';
+export type { QbdPreview } from './generated/QbdPreview';
+export type { BoundCompany } from './generated/BoundCompany';
 // The server's envelopes around them (lb-server): the status document
 // (`GET /import/qbd` and `…/status`), a running job, and the request bodies.
 // Both bodies are `#[serde(default)]` on the server, so the client sends a
@@ -239,6 +246,18 @@ export interface CompanySummary {
   id: CompanyId;
   name: string;
   role: Role;
+  /** The company's theme colour (its information's `theme_color`); none is LibreBooks green. */
+  color?: CompanyColor | null;
+}
+
+/**
+ * `POST /companies` with `import`: the new company's QuickBooks import
+ * settings from the start. Checked before the company is made; the Web
+ * Connector user name and `.qwc` ids are always minted fresh.
+ */
+export interface NewCompanyImport {
+  settings: ImportSettings;
+  bridge_key?: string | null;
 }
 
 /**
@@ -517,6 +536,7 @@ export interface ServerBackupsStatus {
 // Company
 
 export type { CompanyInfo } from './generated/CompanyInfo';
+export type { CompanyColor } from './generated/CompanyColor';
 export type { Preferences } from './generated/Preferences';
 
 // ---------------------------------------------------------------------------

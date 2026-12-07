@@ -5,7 +5,6 @@ import './theme/motion.css';
 import './theme/tokens.css';
 import './app.css';
 
-import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -19,7 +18,7 @@ import { KeyboardProvider } from './keyboard/KeyboardProvider';
 import { CompanyPicker } from './shell/CompanyPicker';
 import { CompanyShell } from './shell/CompanyShell';
 import { AlphaNoticeModal } from './alpha/AlphaNotice';
-import { theme } from './theme';
+import { AccentMantineProvider } from './theme/accent';
 import { installOriginTracking } from './theme/origin';
 import { ConfirmHost } from './components/confirm';
 
@@ -60,7 +59,7 @@ export function App() {
   const [client] = useState(getApiClient);
   const [queryClient] = useState(makeQueryClient);
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <AccentMantineProvider>
       <Notifications position="top-right" limit={4} />
       <AlphaNoticeModal />
       <ConfirmHost />
@@ -71,6 +70,6 @@ export function App() {
           </KeyboardProvider>
         </ApiProvider>
       </QueryClientProvider>
-    </MantineProvider>
+    </AccentMantineProvider>
   );
 }

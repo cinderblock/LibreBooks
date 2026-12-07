@@ -76,6 +76,8 @@ export const sk = {
   devices: ['me', 'devices'] as const,
   sessions: ['me', 'sessions'] as const,
   server: ['server'] as const,
+  /** What reaches QuickBooks before a company exists (New company → From QuickBooks). */
+  qbdHost: ['qbd-host'] as const,
   serverView: ['server', 'view'] as const,
   secrets: ['server', 'secrets'] as const,
   update: ['server', 'update'] as const,

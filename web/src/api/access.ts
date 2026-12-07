@@ -26,6 +26,9 @@ export const API_ACCESS: { readonly [M in ApiMethod]: Access } = {
   companies: 'read',
   createCompany: 'write',
   importCompany: 'write',
+  // Reads QuickBooks, changes nothing here.
+  qbdHost: 'read',
+  qbdPreview: 'read',
 
   loginStart: 'exempt',
   loginFinish: 'exempt',

@@ -69,6 +69,10 @@ import type {
   ClearedStatus,
   CompanyId,
   CompanyInfo,
+  NewCompanyImport,
+  QbdHost,
+  QbdPreview,
+  QbdPreviewBody,
   CompanySummary,
   DateRange,
   EnrolFinish,
@@ -140,8 +144,21 @@ export interface ApiClient {
   health(): Promise<Health>;
   session(): Promise<Session>;
   companies(): Promise<CompanySummary[]>;
-  /** Admin: a new, empty company from its information (`POST /companies`); answers what `GET /companies` lists for it. */
-  createCompany(info: CompanyInfo): Promise<CompanySummary>;
+  /**
+   * Admin: a new, empty company from its information (`POST /companies`);
+   * answers what `GET /companies` lists for it. With `qbd`, the company's
+   * QuickBooks import settings too (400 `invalid` lists `detail.problems`
+   * before anything is made).
+   */
+  createCompany(info: CompanyInfo, qbd?: NewCompanyImport | null): Promise<CompanySummary>;
+  /** Admin: how this server can reach QuickBooks before a company exists (`GET /companies/qbd`). */
+  qbdHost(): Promise<QbdHost>;
+  /**
+   * Admin: QuickBooks' company information through the bridge or the SDK
+   * (`POST /companies/qbd/preview`; reads only). 400 `invalid` for the Web
+   * Connector or settings with problems; 502 when QuickBooks can't be reached.
+   */
+  qbdPreview(body: QbdPreviewBody): Promise<QbdPreview>;
   /**
    * Admin: a NEW company from a `.lbk` file (`POST /companies/import`,
    * multipart `file` plus an optional `name`); nothing existing is replaced.

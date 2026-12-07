@@ -26,6 +26,24 @@ pub struct CompanyInfo {
     pub tax_form: Option<String>,
     pub home_currency: String,
     pub preferences: Preferences,
+    /// The colour this company's windows wear, so two companies open side by
+    /// side are told apart at a glance. `None`: LibreBooks' own green.
+    pub theme_color: Option<CompanyColor>,
+}
+
+/// A company's theme colour: one of the UI's colour scales (Mantine's names).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "lowercase")]
+pub enum CompanyColor {
+    Blue,
+    Indigo,
+    Violet,
+    Grape,
+    Pink,
+    Red,
+    Orange,
+    Cyan,
 }
 
 impl Default for CompanyInfo {
@@ -44,6 +62,7 @@ impl Default for CompanyInfo {
             tax_form: None,
             home_currency: "USD".to_owned(),
             preferences: Preferences::default(),
+            theme_color: None,
         }
     }
 }

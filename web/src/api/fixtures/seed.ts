@@ -642,6 +642,7 @@ export function buildSeed(today: string): SeedBooks {
       default_deposit_account: A('Checking'),
       multi_currency: false,
     },
+    theme_color: null,
   };
 
   return { info, accounts, entities, items, classes, terms, paymentMethods, salesTaxCodes, salesReps, types, payrollItems, txns };

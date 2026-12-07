@@ -18,6 +18,8 @@ import type {
   Txn,
   TxnLine,
   TxnType,
+  ImportSettings,
+  QbdTransport,
 } from './types';
 
 export function newId(): string {
@@ -200,6 +202,7 @@ export function blankCompanyInfo(name: string): CompanyInfo {
       default_deposit_account: null,
       multi_currency: false,
     },
+    theme_color: null,
   };
 }
 
@@ -273,5 +276,21 @@ export function blankTxn(txn_type: TxnType, date: string): Txn {
     created_by: null,
     modified_by: null,
     extra: null,
+  };
+}
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * QuickBooks import settings with nothing filled in (New company → From
+ * QuickBooks); the server mints the Web Connector's user name and `.qwc` ids.
+ */
+export function blankConnection(transport: QbdTransport): ImportSettings {
+  return {
+    transport,
+    bridge: { url: '', key_ref: null, delay_ms: 100 },
+    qbwc: { user_name: '', app_url: null, run_every_minutes: null, owner_id: NIL_UUID, file_id: NIL_UUID },
+    sdk: { file_mode: 'dont_care', quickbooks: null },
+    company_file: '',
   };
 }

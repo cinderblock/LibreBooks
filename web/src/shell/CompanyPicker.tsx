@@ -1,9 +1,9 @@
 // `/`: who am I, which companies can I open. One company goes straight in
-// (unless `/companies` asked for the list); no session goes to sign in. Server
-// admins can start a company here: a new one from its information
-// (`POST /companies`), or a `.lbk` company file (`POST /companies/import`);
-// either way it is a NEW company, nothing existing is replaced, and the picker
-// opens it.
+// (unless `/companies` asked for the list); no session goes to sign in. Each
+// company shows in its theme colour. Server admins can start a company here:
+// a new one from its information or from QuickBooks (`NewCompany.tsx`), or a
+// `.lbk` company file (`POST /companies/import`); either way it is a NEW
+// company, nothing existing is replaced, and the picker opens it.
 
 import { Alert, Anchor, Button, Card, Center, FileInput, Group, Loader, Modal, Stack, Text, TextInput, Paper } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -11,16 +11,16 @@ import { IconAppWindow, IconBuildingStore, IconChevronRight, IconFolderOpen, Ico
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { blankCompanyInfo } from '~/api/blank';
 import { useApi } from '~/api/context';
 import { describeError, isApiError } from '~/api/errors';
 import { useSession } from '~/api/hooks';
 import { sk } from '~/api/keys';
-import type { CompanyInfo, CompanySummary, Session } from '~/api/types';
+import type { CompanySummary, Session } from '~/api/types';
 import { formatBytes } from '~/lib/format';
 import { openNewWindow, wantsNewWindow } from '~/lib/newWindow';
 import { useIsMobile } from '~/lib/useMobile';
-import { CompanyInfoFields } from '~/screens/CompanyInfoFields';
+import { swatch } from '~/theme/accent';
+import { NewCompanyModal } from './NewCompany';
 import { AlphaTitle } from '~/alpha/AlphaNotice';
 import classes from './shell.module.css';
 
@@ -62,10 +62,10 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
    * A company made just now: the server's answer is what `GET /companies`
    * lists for it, so the session knows it before the refetch confirms.
    */
-  const openNew = (company: CompanySummary) => {
+  const openNew = (company: CompanySummary, path = '/home') => {
     qc.setQueryData<Session>(sk.session, (s) => (s && !s.companies.some((c) => c.id === company.id) ? { ...s, companies: [...s.companies, company] } : s));
     void qc.invalidateQueries({ queryKey: sk.session });
-    navigate(`/c/${encodeURIComponent(company.id)}/home`);
+    navigate(`/c/${encodeURIComponent(company.id)}${path}`);
   };
   return (
     <Center h="100dvh" p="md" className="lb-welcome">
@@ -86,7 +86,7 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
                 color="gray"
                 c="var(--mantine-color-text)"
                 justify="flex-start"
-                leftSection={<IconBuildingStore size={18} color="var(--mantine-primary-color-filled)" />}
+                leftSection={<IconBuildingStore size={18} color={swatch(c.color)} />}
                 rightSection={<IconChevronRight size={16} className={classes.go} />}
                 className={classes.company}
                 style={{ flex: 1 }}
@@ -125,51 +125,6 @@ export function CompanyPicker({ force = false }: { /** Always show the list (the
 }
 
 const home = (id: string) => `/c/${encodeURIComponent(id)}/home`;
-
-/** QBD's New Company: the information, then the books are empty and ready. */
-function NewCompanyModal({ opened, onClose, onCreated }: { opened: boolean; onClose(): void; onCreated(company: CompanySummary): void }) {
-  const api = useApi();
-  const [draft, setDraft] = useState<CompanyInfo>(() => blankCompanyInfo(''));
-  useEffect(() => {
-    if (opened) setDraft(blankCompanyInfo(''));
-  }, [opened]);
-  const create = useMutation({
-    mutationFn: () => api.createCompany({ ...draft, name: draft.name.trim() }),
-    onSuccess: (company) => {
-      notifications.show({ message: `"${company.name}" is ready. Its chart of accounts is empty; add accounts as you go, or import from QuickBooks.`, color: 'teal', autoClose: 8_000 });
-      onClose();
-      onCreated(company);
-    },
-  });
-  const field = (name: string) => (isApiError(create.error) && (create.error.detail as { field?: string } | undefined)?.field === name ? create.error.message : undefined);
-  const named = !!draft.name.trim();
-  return (
-    <Modal opened={opened} onClose={onClose} title="New company" size="lg" centered>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (named) create.mutate();
-        }}
-      >
-        <Stack gap="sm">
-          <Text size="sm" c="dimmed">
-            A new, empty company beside the ones you have. Everything here can be changed later under Company → Company Information.
-          </Text>
-          <CompanyInfoFields draft={draft} onChange={setDraft} fieldError={field} />
-          {create.error && !field('name') && !field('fiscal_year_start_month') && <Alert color="red">{describeError(create.error)}</Alert>}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={create.isPending} disabled={!named}>
-              Create company
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
-  );
-}
 
 /** A `.lbk` (from Backups → Export, or the desktop app) becomes a new company. */
 function ImportCompanyModal({ opened, onClose, onCreated }: { opened: boolean; onClose(): void; onCreated(company: CompanySummary): void }) {

@@ -168,6 +168,12 @@ impl ImportSettings {
 
     /// What's wrong with these settings for their transport, in words.
     pub fn problems(&self) -> Vec<String> {
+        self.problems_with_key(self.bridge.key_ref.is_some())
+    }
+
+    /// [`Self::problems`], with the bridge key's presence said by the caller
+    /// (a key that comes with the request rather than from the secret store).
+    pub fn problems_with_key(&self, bridge_key: bool) -> Vec<String> {
         let mut out = Vec::new();
         match self.transport {
             QbdTransport::Bridge => {
@@ -179,7 +185,7 @@ impl ImportSettings {
                         self.bridge.url
                     ));
                 }
-                if self.bridge.key_ref.is_none() {
+                if !bridge_key {
                     out.push("the bridge's API key hasn't been set".into());
                 }
             }
@@ -212,6 +218,11 @@ mod tests {
         assert_eq!(s.qbwc.user_name, "librebooks-0192a1b2");
         assert_eq!(s.transport, QbdTransport::Bridge);
         assert_eq!(s.problems().len(), 2);
+        assert_eq!(
+            s.problems_with_key(true).len(),
+            1,
+            "only the URL is missing"
+        );
         let mut q = ImportSettings {
             transport: QbdTransport::Qbwc,
             ..s.clone()

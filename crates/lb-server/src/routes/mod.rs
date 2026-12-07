@@ -124,6 +124,8 @@ pub fn api() -> Router<AppState> {
             "/companies",
             get(system::companies).post(system::create_company),
         )
+        .route("/companies/qbd", get(system::qbd_host))
+        .route("/companies/qbd/preview", post(system::qbd_preview))
         .route(
             "/companies/import",
             post(system::import_company).layer(axum::extract::DefaultBodyLimit::max(

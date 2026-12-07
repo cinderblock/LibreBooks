@@ -1,10 +1,12 @@
-//! Health, the session, the company list, and bringing a company in from a
-//! `.lbk` file.
+//! Health, the session, the company list, a new company (from its
+//! information, or read from QuickBooks first), and bringing a company in from
+//! a `.lbk` file.
 
 use axum::Json;
 use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
 use lb_core::CompanyInfo;
+use lb_qbd::config::ImportSettings;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
@@ -65,7 +67,7 @@ fn companies_json(s: &AppState, p: &Principal) -> ApiResult<Value> {
     Ok(json!(
         s.companies_for(p)?
             .into_iter()
-            .map(|(c, role)| json!({ "id": c.id, "name": c.name, "role": role }))
+            .map(|(c, role)| json!({ "id": c.id, "name": c.name, "role": role, "color": c.color }))
             .collect::<Vec<_>>()
     ))
 }
@@ -73,18 +75,79 @@ fn companies_json(s: &AppState, p: &Principal) -> ApiResult<Value> {
 #[derive(Deserialize)]
 pub struct CreateCompany {
     info: CompanyInfo,
+    /// New company → From QuickBooks: how this company reaches its QuickBooks
+    /// (its import settings from the start).
+    #[serde(default)]
+    import: Option<CreateImport>,
 }
 
+#[derive(Deserialize)]
+struct CreateImport {
+    settings: ImportSettings,
+    #[serde(default)]
+    bridge_key: Option<String>,
+}
+
+/// `POST /companies` (server admin): a new company from its information, and
+/// optionally its QuickBooks import settings. The settings are checked first,
+/// so a connection that can't work never leaves a company half made. A new
+/// company always gets its own Web Connector user name and `.qwc` ids.
 pub async fn create_company(
     State(s): State<AppState>,
     p: Principal,
     Json(body): Json<CreateCompany>,
 ) -> ApiResult<Json<Value>> {
     p.require(Role::Admin)?;
+    let import = body.import.map(|mut i| {
+        // Minted with the company (`apply_settings` keeps the stored ones).
+        i.settings.qbwc = ImportSettings::default().qbwc;
+        i.settings.qbwc.user_name.clear();
+        i.settings.bridge.key_ref = None;
+        i.bridge_key = i.bridge_key.filter(|k| !k.trim().is_empty());
+        i
+    });
+    if let Some(i) = &import {
+        // As they'll be once the company has its own Web Connector user name.
+        let check = ImportSettings {
+            qbwc: ImportSettings::new_for("new").qbwc,
+            ..i.settings.clone()
+        };
+        crate::import::check_problems(check.problems_with_key(i.bridge_key.is_some()))?;
+    }
     let name = body.info.name.trim().to_owned();
-    let id = tokio::task::spawn_blocking(move || s.companies.create(&body.info)).await??;
+    let color = body.info.theme_color;
+    let s2 = s.clone();
+    let id = tokio::task::spawn_blocking(move || s2.companies.create(&body.info)).await??;
+    if let Some(i) = import {
+        let books = s.companies.get(id)?;
+        crate::import::apply_settings(&s, id, &books, i.settings, i.bridge_key).await?;
+    }
     // What `GET /companies` would list, so the picker needn't ask again.
-    Ok(Json(json!({ "id": id, "name": name, "role": p.role })))
+    Ok(Json(
+        json!({ "id": id, "name": name, "role": p.role, "color": color }),
+    ))
+}
+
+/// `GET /companies/qbd` (server admin): how this server can reach QuickBooks
+/// before a company exists.
+pub async fn qbd_host(p: Principal) -> ApiResult<Json<crate::import::QbdHost>> {
+    p.require(Role::Admin)?;
+    Ok(Json(crate::import::QbdHost {
+        sdk_available: crate::import::sdk_available(),
+        quickbooks: crate::import::quickbooks_here().await,
+    }))
+}
+
+/// `POST /companies/qbd/preview` (server admin): QuickBooks' company
+/// information, read through the bridge or the SDK, for New company → From
+/// QuickBooks. Reads only.
+pub async fn qbd_preview(
+    State(s): State<AppState>,
+    p: Principal,
+    Json(body): Json<crate::import::QbdPreviewBody>,
+) -> ApiResult<Json<crate::import::QbdPreview>> {
+    p.require(Role::Admin)?;
+    Ok(Json(crate::import::preview(&s, body).await?))
 }
 
 /// `POST /companies/import` (multipart `file`: a `.lbk` from `GET

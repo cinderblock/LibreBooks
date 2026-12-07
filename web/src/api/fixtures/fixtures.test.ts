@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { defaultRequest } from '~/reports/request';
-import { blankAccount, blankCompanyInfo, blankItem, blankLine, blankSalesTaxCode, blankTxn } from '../blank';
+import { blankAccount, blankCompanyInfo, blankConnection, blankItem, blankLine, blankSalesTaxCode, blankTxn } from '../blank';
 import { ApiError } from '../errors';
 import type { Cell, Memorized, Row } from '../types';
 import { FIXTURE_COMPANY_ID, FixtureApiClient } from './client';
@@ -926,6 +926,36 @@ describe('companies', () => {
     expect((await api.companyInfo(co)).name).toBe('Juniper Hill Woodworks');
     // Company-scoped routes answer for it (the fixture's one set of books).
     expect((await api.list(id, 'accounts')).length).toBeGreaterThan(10);
+  });
+
+  test('a theme colour is part of the information, and the company list carries it', async () => {
+    const api = make();
+    const created = await api.createCompany({ ...blankCompanyInfo('Blue Shop'), theme_color: 'blue' });
+    expect(created.color).toBe('blue');
+    await api.putCompanyInfo(co, { ...(await api.companyInfo(co)), theme_color: 'orange' });
+    const colours = Object.fromEntries((await api.companies()).map((c) => [c.name, c.color]));
+    expect(colours).toEqual({ 'Juniper Hill Woodworks': 'orange', 'Blue Shop': 'blue' });
+  });
+
+  test('New company from QuickBooks: read it, then make it with its connection', async () => {
+    const api = make();
+    const bridge = { ...blankConnection('bridge'), bridge: { url: 'http://192.168.1.40:8750', key_ref: null, delay_ms: 100 } };
+    expect((await api.qbdHost()).sdk_available).toBe(false);
+    // The Web Connector can't be asked first; the bridge needs its key; the SDK isn't in this build.
+    expect((await rejects(api.qbdPreview({ settings: blankConnection('qbwc') }))).code).toBe('invalid');
+    expect((await rejects(api.qbdPreview({ settings: bridge }))).code).toBe('invalid');
+    expect((await rejects(api.qbdPreview({ settings: blankConnection('sdk') }))).code).toBe('unsupported');
+    const read = await api.qbdPreview({ settings: bridge, bridge_key: 'k' });
+    expect(read.info).toMatchObject({ name: 'Harbor Light Studio', ein: '94-1234567', tax_form: 'Form1065' });
+    expect(read.already).toEqual([]);
+    // Settings that can't work make no company.
+    const before = (await api.companies()).length;
+    expect((await rejects(api.createCompany(read.info, { settings: { ...bridge, bridge: { ...bridge.bridge, url: '' } }, bridge_key: 'k' }))).code).toBe('invalid');
+    expect((await api.companies()).length).toBe(before);
+    const made = await api.createCompany(read.info, { settings: bridge, bridge_key: 'k' });
+    expect((await api.qbdStatus(made.id)).bridge_key_set).toBe(true);
+    // A second read finds it.
+    expect((await api.qbdPreview({ settings: bridge, bridge_key: 'k' })).already.map((c) => c.id)).toEqual([made.id]);
   });
 
   test('importing a .lbk makes a new company named by the request, else by the file', async () => {

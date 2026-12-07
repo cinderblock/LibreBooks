@@ -76,6 +76,10 @@ import type {
   StatementAccount,
   CompanyId,
   CompanyInfo,
+  NewCompanyImport,
+  QbdHost,
+  QbdPreview,
+  QbdPreviewBody,
   CompanySummary,
   DateRange,
   EnrolFinish,
@@ -217,8 +221,14 @@ export class HttpApiClient implements ApiClient {
   companies() {
     return this.request<CompanySummary[]>('GET', '/companies');
   }
-  createCompany(info: CompanyInfo) {
-    return this.request<CompanySummary>('POST', '/companies', { body: { info } });
+  createCompany(info: CompanyInfo, qbd?: NewCompanyImport | null) {
+    return this.request<CompanySummary>('POST', '/companies', { body: qbd ? { info, import: qbd } : { info } });
+  }
+  qbdHost() {
+    return this.request<QbdHost>('GET', '/companies/qbd');
+  }
+  qbdPreview(body: QbdPreviewBody) {
+    return this.request<QbdPreview>('POST', '/companies/qbd/preview', { body });
   }
   importCompany(file: File, name?: string | null) {
     // Multipart: the browser sets the content type (it carries the boundary).

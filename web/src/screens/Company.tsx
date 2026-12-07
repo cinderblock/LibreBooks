@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactNode, useId } from 'react';
 import { useApi, useCompanyId } from '~/api/context';
 import { describeError, isApiError } from '~/api/errors';
 import { useClosingDate, useCompanyInfo, useInvalidate, useIsAdmin } from '~/api/hooks';
-import { qk } from '~/api/keys';
+import { qk, sk } from '~/api/keys';
 import type { CompanyInfo } from '~/api/types';
 import { DateField } from '~/inputs/DateField';
 import type { EnterBehavior } from '~/inputs/LineGrid';
@@ -264,7 +264,8 @@ function EditInfoModal({ opened, info, onClose }: { opened: boolean; info: Compa
   const save = useMutation({
     mutationFn: () => api.putCompanyInfo(co, draft),
     onSuccess: () => {
-      invalidate(qk.info(co));
+      // The session's company list carries the name and theme colour (the picker).
+      invalidate(qk.info(co), sk.session);
       notifications.show({ message: 'Company information saved.', color: 'teal' });
       onClose();
     },

@@ -853,3 +853,172 @@ async fn companies_are_found_by_the_quickbooks_company_they_hold() {
     want.sort();
     assert_eq!(both, want);
 }
+
+/// A QB Bridge that answers only for its company: its information, and no
+/// preferences (as an older QuickBooks might), behind an API key.
+async fn company_only_bridge(key: &'static str) -> String {
+    use axum::http::HeaderMap;
+    use axum::routing::get;
+    let ok = move |headers: &HeaderMap| {
+        headers.get("x-api-key").and_then(|v| v.to_str().ok()) == Some(key)
+    };
+    let app = axum::Router::new()
+        .route(
+            "/api/v1/company",
+            get(move |headers: HeaderMap| async move {
+                if !ok(&headers) {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        axum::Json(json!({ "detail": { "ok": false, "error": { "code": "UNAUTHORIZED", "message": "bad key" } } })),
+                    );
+                }
+                (
+                    StatusCode::OK,
+                    axum::Json(json!({ "ok": true, "data": {
+                        "CompanyName": "Larkspur Landscaping",
+                        "LegalCompanyName": "Larkspur Landscaping LLC",
+                        "EIN": "12-3456789",
+                        "Phone": "510-555-0100",
+                        "Address": { "Addr1": "1 Main St", "City": "Oakland", "State": "CA", "PostalCode": "94607" },
+                        "FirstMonthFiscalYear": "July",
+                    }, "meta": {} })),
+                )
+            }),
+        )
+        .route(
+            "/api/v1/company/preferences",
+            get(|| async { (StatusCode::NOT_FOUND, axum::Json(json!({ "detail": "Not Found" }))) }),
+        );
+    support::serve(app).await
+}
+
+#[tokio::test]
+async fn a_new_company_starts_from_what_quickbooks_says() {
+    let s = server();
+    let bridge = company_only_bridge("bridge-key-1").await;
+
+    let (st, v) = s.call("GET", "/api/v1/companies/qbd", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(
+        v["sdk_available"].is_boolean() && v["quickbooks"].is_array(),
+        "{v}"
+    );
+
+    // The Web Connector can't be asked before a company exists; the bridge needs its key.
+    let preview = |settings: Value, key: Option<&str>| {
+        let body = json!({ "settings": settings, "bridge_key": key });
+        let s = &s;
+        async move {
+            s.call("POST", "/api/v1/companies/qbd/preview", Some(body))
+                .await
+        }
+    };
+    let (st, v) = preview(json!({ "transport": "qbwc" }), None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Web Connector"),
+        "{v}"
+    );
+    let bridge_settings =
+        json!({ "transport": "bridge", "bridge": { "url": bridge, "delay_ms": 0 } });
+    let (st, v) = preview(bridge_settings.clone(), None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{v}");
+    let (st, v) = preview(bridge_settings.clone(), Some("wrong")).await;
+    assert!(
+        st.is_client_error() || st.is_server_error(),
+        "a wrong key is refused: {st} {v}"
+    );
+
+    let (st, v) = preview(bridge_settings.clone(), Some("bridge-key-1")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["info"]["name"], "Larkspur Landscaping");
+    assert_eq!(v["info"]["legal_name"], "Larkspur Landscaping LLC");
+    assert_eq!(v["info"]["ein"], "12-3456789");
+    assert_eq!(v["info"]["address"]["city"], "Oakland");
+    assert_eq!(v["info"]["fiscal_year_start_month"], 7);
+    assert_eq!(v["source_id"], "qbd:ein-123456789");
+    assert_eq!(v["already"], json!([]));
+    assert!(!v.to_string().contains("bridge-key-1"));
+
+    // Settings that can't work make no company.
+    let before = s
+        .call("GET", "/api/v1/companies", None)
+        .await
+        .1
+        .as_array()
+        .unwrap()
+        .len();
+    let mut info = v["info"].clone();
+    info["theme_color"] = json!("indigo");
+    let (st, e) = s
+        .call(
+            "POST",
+            "/api/v1/companies",
+            Some(json!({ "info": info, "import": { "settings": bridge_settings } })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{e}");
+    assert_eq!(
+        s.call("GET", "/api/v1/companies", None)
+            .await
+            .1
+            .as_array()
+            .unwrap()
+            .len(),
+        before
+    );
+
+    // With the key, the company is made with its import settings and colour.
+    let (st, made) = s
+        .call(
+            "POST",
+            "/api/v1/companies",
+            Some(json!({ "info": info, "import": { "settings": bridge_settings, "bridge_key": "bridge-key-1" } })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{made}");
+    assert_eq!(made["color"], "indigo");
+    let id = made["id"].as_str().unwrap();
+    let (_, list) = s.call("GET", "/api/v1/companies", None).await;
+    let listed = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id)
+        .unwrap();
+    assert_eq!(listed["name"], "Larkspur Landscaping");
+    assert_eq!(listed["color"], "indigo");
+    let (_, st) = s
+        .call("GET", &format!("/api/v1/c/{id}/import/qbd"), None)
+        .await;
+    assert_eq!(st["settings"]["transport"], "bridge");
+    assert_eq!(st["settings"]["bridge"]["url"], bridge.as_str());
+    assert_eq!(st["bridge_key_set"], true);
+    assert!(
+        st["settings"]["qbwc"]["user_name"]
+            .as_str()
+            .unwrap()
+            .starts_with("librebooks-"),
+        "{st}"
+    );
+    let (_, got) = s.call("GET", &format!("/api/v1/c/{id}/info"), None).await;
+    assert_eq!(got["ein"], "12-3456789");
+    assert_eq!(got["theme_color"], "indigo");
+
+    // Once a company holds those books, the preview says so.
+    let books = s.state.companies.get(id.parse().unwrap()).unwrap();
+    books
+        .write(&lb_store::Actor::system(), |w| {
+            lb_store::company::set_setting(w, lb_qbd::sync::SETTING_SOURCE, "qbd:ein-123456789")
+        })
+        .unwrap();
+    let (st, v) = preview(bridge_settings, Some("bridge-key-1")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["already"],
+        json!([{ "id": id, "name": "Larkspur Landscaping" }])
+    );
+}

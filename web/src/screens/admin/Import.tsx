@@ -72,7 +72,7 @@ function chosenQuickBooks(st: ImportStatus): QuickBooksInstall | null {
  * and drop need the desktop app in local mode, where the server is on this
  * computer (a browser never sees a dropped file's path).
  */
-function CompanyFileField({ value, onChange }: { value: string; onChange(v: string): void }) {
+export function CompanyFileField({ value, onChange }: { value: string; onChange(v: string): void }) {
   const files = localFiles();
   const [over, setOver] = useState(false);
   const take = (path: string | null) => {

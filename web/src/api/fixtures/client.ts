@@ -38,6 +38,10 @@ import type {
   ClearedStatus,
   CompanyId,
   CompanyInfo,
+  NewCompanyImport,
+  QbdHost,
+  QbdPreview,
+  QbdPreviewBody,
   CompanySummary,
   DateRange,
   Entity,
@@ -358,7 +362,10 @@ export class FixtureApiClient implements ApiClient {
     }));
   }
   private summaries(): CompanySummary[] {
-    return [{ id: FIXTURE_COMPANY_ID, name: this.info.name, role: 'admin' as const }, ...[...this.extraCompanies].map(([id, info]) => ({ id, name: info.name, role: 'admin' as const }))];
+    return [
+      { id: FIXTURE_COMPANY_ID, name: this.info.name, role: 'admin' as const, color: this.info.theme_color },
+      ...[...this.extraCompanies].map(([id, info]) => ({ id, name: info.name, role: 'admin' as const, color: info.theme_color })),
+    ];
   }
   companies(): Promise<CompanySummary[]> {
     return this.delay(() => this.summaries());
@@ -384,16 +391,28 @@ export class FixtureApiClient implements ApiClient {
     return id;
   }
 
-  createCompany(info: CompanyInfo): Promise<CompanySummary> {
+  createCompany(info: CompanyInfo, qbd?: NewCompanyImport | null): Promise<CompanySummary> {
     try {
       this.checkInfo(info);
+      // Checked before the company is made, as the server does. The fixture
+      // has one set of import settings, shared by every company it shows.
+      if (qbd) this.admin.putQbdSettings(qbd.settings, qbd.bridge_key);
     } catch (e) {
       return Promise.reject(e);
     }
     const name = info.name.trim();
     const id = this.addCompany({ ...clone(info), name });
     // What `GET /companies` lists for it: the creator is its admin.
-    return this.delay(() => ({ id, name, role: 'admin' as const }));
+    return this.delay(() => ({ id, name, role: 'admin' as const, color: info.theme_color }));
+  }
+
+  qbdHost(): Promise<QbdHost> {
+    return this.delay(() => ({ sdk_available: false, quickbooks: [] }));
+  }
+
+  /** A made-up QuickBooks company behind any bridge with a URL and a key. */
+  qbdPreview(body: QbdPreviewBody): Promise<QbdPreview> {
+    return this.delay(() => this.admin.qbdPreview(body, this.summaries()));
   }
 
   /**

@@ -8,6 +8,7 @@ import { CompanyProvider, useCompanyEvents, useCompanyId } from '~/api/context';
 import { useCompanyInfo } from '~/api/hooks';
 import { QuickCreateProvider } from '~/inputs/QuickCreate';
 import { useIsMobile } from '~/lib/useMobile';
+import { useCompanyAccent } from '~/theme/accent';
 import { windowTitle } from '~/windows/catalog';
 import { WindowsProvider, useWindowsSelector } from '~/windows/WindowsProvider';
 import { CommandPalette } from './CommandPalette';
@@ -44,12 +45,20 @@ const ShellInner = memo(function ShellInner() {
   return (
     <>
       <DocumentTitle />
+      <CompanyAccent />
       {mobile ? <MobileShell live={live} onShortcuts={onShortcuts} /> : <DesktopShell live={live} run={cmds.run} onShortcuts={onShortcuts} />}
       <CommandPalette run={cmds.run} />
       <GlobalDialogs {...cmds} />
     </>
   );
 });
+
+/** The company's theme colour on the whole document while it's open. */
+function CompanyAccent() {
+  const { data: info } = useCompanyInfo();
+  useCompanyAccent(info?.theme_color);
+  return null;
+}
 
 /** The browser tab's title: the active window, then the company. Its own component, so the shell doesn't redraw with it. */
 function DocumentTitle() {

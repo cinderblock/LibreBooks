@@ -26,15 +26,16 @@
 
   /* ---- Accent ---- */
   --lb-accent: var(--mantine-primary-color-filled);
-  --lb-accent-text: var(--mantine-color-brand-7);
-  --lb-accent-soft: var(--mantine-color-brand-0);
-  --lb-accent-softer: #f3fbf7;
+  /* These follow the primary colour, which is a company's theme colour when it has one. */
+  --lb-accent-text: var(--mantine-primary-color-7);
+  --lb-accent-soft: var(--mantine-primary-color-0);
+  --lb-accent-softer: color-mix(in srgb, var(--mantine-primary-color-0) 55%, white);
   --lb-negative: #c92a2a;
 
   /* ---- Rows (lists, registers, reports) ---- */
   --lb-row-h: 30px;
   --lb-row-hover: #f3f5f8;
-  --lb-row-selected: #e6f5ec;
+  --lb-row-selected: color-mix(in srgb, var(--mantine-primary-color-1) 40%, var(--mantine-primary-color-0));
   --lb-row-selected-bar: var(--lb-accent);
   --lb-row-stripe: #fafbfc;
 
@@ -79,12 +80,12 @@
   --lb-text-secondary: var(--mantine-color-dark-1);
   --lb-text-muted: var(--mantine-color-dark-2);
   --lb-label: var(--mantine-color-dark-1);
-  --lb-accent-text: var(--mantine-color-brand-3);
-  --lb-accent-soft: rgb(39 165 109 / 0.14);
-  --lb-accent-softer: rgb(39 165 109 / 0.08);
+  --lb-accent-text: var(--mantine-primary-color-3);
+  --lb-accent-soft: color-mix(in srgb, var(--mantine-primary-color-5) 14%, transparent);
+  --lb-accent-softer: color-mix(in srgb, var(--mantine-primary-color-5) 8%, transparent);
   --lb-negative: #ff8787;
   --lb-row-hover: rgb(255 255 255 / 0.04);
-  --lb-row-selected: rgb(39 165 109 / 0.16);
+  --lb-row-selected: color-mix(in srgb, var(--mantine-primary-color-5) 16%, transparent);
   --lb-row-stripe: rgb(255 255 255 / 0.018);
   --lb-shadow-sheet: 0 0 0 1px rgb(0 0 0 / 0.4);
   --lb-shadow-card: none;
@@ -243,7 +244,7 @@ body {
 /* ---- Selection ------------------------------------------------------------------------ */
 
 ::selection {
-  background: light-dark(#bfe8d2, rgb(39 165 109 / 0.45));
+  background: light-dark(color-mix(in srgb, var(--mantine-primary-color-2) 75%, white), color-mix(in srgb, var(--mantine-primary-color-5) 45%, transparent));
 }
 
 /* ---- Page titles --------------------------------------------------------------------- */
@@ -285,4 +286,17 @@ body {
 
 .mantine-Spotlight-action[data-selected] .mantine-Spotlight-actionDescription {
   color: var(--lb-text-secondary);
+}
+
+/* ---- A company's theme colour (theme/accent.tsx) ---------------------------------------- */
+
+/* A band along the top of the window in the company's colour, over every shell. */
+:root[data-company-color] body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--mantine-primary-color-filled);
+  z-index: var(--mantine-z-index-max);
+  pointer-events: none;
 }
