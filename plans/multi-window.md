@@ -99,9 +99,16 @@ window (desktop app; a browser tab in a browser).
 11. [x] Shipped in v0.1.0-alpha.3 (`bf4469e`, released 2026-12-07 6:59 PM PST
        (02:59Z)); cad-3's desktop app takes it on its next open.
 
-Not yet done: Find isn't wired to the preview pane; Pop Out untried in the
-desktop app; Home's workflow diagram and the check's address block are
-cramped in a third-width frame.
+12. [x] Follow-ups (`5de5b81`): Find's results are a KeyList (click selects
+       and previews, Enter/double-click opens); in a third-width frame Home's
+       lanes wrap and stack (`lb-flow` container), the check face goes to two
+       columns by named grid areas, the Chart of Accounts' tools wrap. e2e
+       asserts all three in the tiled step.
+
+Pop Out in the desktop app uses the same `window.open` path as the company
+list's "Open in a new window" (`desktop/src-tauri/src/window.rs`
+`on_new_window`: any trusted URL becomes a company window), so it needs no
+desktop change; not yet tried by hand there.
 
 ## Open questions
 
