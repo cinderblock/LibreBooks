@@ -38,6 +38,8 @@ pub async fn session(State(s): State<AppState>, p: Principal) -> ApiResult<Json<
         },
         "companies": companies,
         "sign_in": s.sessions.is_some(),
+        // The Feedback button (plans/feedback.md).
+        "feedback": crate::ops::feedback::enabled(&s),
     })))
 }
 

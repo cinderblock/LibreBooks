@@ -16,6 +16,7 @@ lb-auth.workspace = true
 lb-qbd.workspace = true
 lb-feeds.workspace = true
 lb-hours.workspace = true
+lb-feedback.workspace = true
 lb-backup.workspace = true
 lb-update.workspace = true
 lb-tunnel.workspace = true

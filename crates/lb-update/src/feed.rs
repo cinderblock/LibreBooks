@@ -123,6 +123,10 @@ pub struct GhRelease {
     pub html_url: String,
     #[serde(default)]
     pub published_at: Option<String>,
+    /// The release notes (Markdown). Never trusted for anything but
+    /// information: feedback fix tags read it (`lb-feedback`'s `fixes`).
+    #[serde(default)]
+    pub body: Option<String>,
     #[serde(default)]
     pub assets: Vec<GhAsset>,
 }

@@ -36,7 +36,7 @@ mod passkey;
 mod perm;
 mod ratelimit;
 mod schema;
-mod secret;
+pub mod secret;
 mod session;
 mod users;
 

@@ -12,6 +12,7 @@
 
 pub mod access;
 pub mod backups;
+pub mod feedback;
 pub mod feeds;
 pub mod hours;
 pub mod settings;
@@ -28,7 +29,7 @@ use serde_json::json;
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 
-pub use settings::{FeedSyncSettings, ServerSettings};
+pub use settings::{FeedSyncSettings, FeedbackForward, FeedbackSettings, ServerSettings};
 
 use crate::error::{ApiError, ApiResult};
 use crate::secrets::SecretStore;
@@ -92,6 +93,7 @@ pub struct Ops {
     pub(crate) access: access::AccessSlot,
     pub(crate) feeds: feeds::FeedSlots,
     pub(crate) hours: hours::HoursSlots,
+    pub(crate) feedback: feedback::FeedbackSlot,
     cloudflared: CloudflaredOptions,
     access_certs_url: Option<String>,
     restart: watch::Sender<Option<Restart>>,
@@ -134,6 +136,7 @@ impl Ops {
             access,
             feeds: feeds::FeedSlots::default(),
             hours: hours::HoursSlots::default(),
+            feedback: feedback::FeedbackSlot::default(),
             cloudflared: options.cloudflared,
             access_certs_url: options.access_certs_url,
             restart,
@@ -226,6 +229,9 @@ pub async fn put_settings(state: &AppState, new: ServerSettings) -> ApiResult<Se
     if old.tunnel != new.tunnel {
         tunnel::apply(state).await;
     }
+    if old.feedback != new.feedback {
+        feedback::settings_changed(state, &old.feedback, &new.feedback);
+    }
     Ok(new)
 }
 
@@ -271,7 +277,8 @@ pub struct Background {
 }
 
 /// Start the background work: backup schedulers, the update timer, the tunnel
-/// (when on), bank-feed downloads and LibreHours pulls. Must be called inside a tokio runtime.
+/// (when on), bank-feed downloads, LibreHours pulls, and forwarding feedback
+/// and checking it for fixes. Must be called inside a tokio runtime.
 pub fn start(state: &AppState) -> Background {
     state.ops.running.store(true, Ordering::SeqCst);
     let (stop, _) = watch::channel(false);
@@ -280,6 +287,8 @@ pub fn start(state: &AppState) -> Background {
         tokio::spawn(update::run(state.clone(), stop.subscribe())),
         tokio::spawn(feeds::run(state.clone(), stop.subscribe())),
         tokio::spawn(hours::run(state.clone(), stop.subscribe())),
+        tokio::spawn(feedback::forward_loop(state.clone(), stop.subscribe())),
+        tokio::spawn(feedback::fix_loop(state.clone(), stop.subscribe())),
         tokio::spawn({
             let state = state.clone();
             async move { tunnel::apply(&state).await }
@@ -311,6 +320,27 @@ impl Background {
         backups::shutdown(&self.state).await;
         tunnel::stop(&self.state).await;
         tracing::info!("background work stopped");
+    }
+}
+
+/// A peer server's address, `whose` naming it in errors ("LibreHours'"): https, or http to
+/// this machine or a private network.
+pub(crate) fn peer_url(raw: &str, whose: &str) -> Result<url::Url, String> {
+    let url = url::Url::parse(raw.trim())
+        .map_err(|e| format!("{whose} address {raw:?} isn't a URL: {e}"))?;
+    let private = match url.host() {
+        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || ip.is_unique_local(),
+        None => false,
+    };
+    match url.scheme() {
+        "https" => Ok(url),
+        "http" if private => Ok(url),
+        "http" => Err(format!(
+            "{whose} address must be https unless it's on this machine or a private network"
+        )),
+        s => Err(format!("{whose} address must be http(s), not {s}")),
     }
 }
 

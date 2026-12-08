@@ -3522,6 +3522,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lb-feedback"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "base64 0.23.1",
+ "hex",
+ "jiff",
+ "lb-auth",
+ "lb-core",
+ "pretty_assertions",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "ts-rs",
+ "uuid",
+]
+
+[[package]]
 name = "lb-feeds"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -3640,6 +3661,7 @@ dependencies = [
  "lb-auth",
  "lb-backup",
  "lb-core",
+ "lb-feedback",
  "lb-feeds",
  "lb-hours",
  "lb-qbd",
@@ -3802,6 +3824,7 @@ dependencies = [
  "lb-auth",
  "lb-backup",
  "lb-core",
+ "lb-feedback",
  "lb-qbd",
  "lb-server",
  "lb-store",

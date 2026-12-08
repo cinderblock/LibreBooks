@@ -35,6 +35,7 @@ pub struct ServerSettings {
     /// Cloudflare. Off when `None`.
     pub access: Option<AccessConfig>,
     pub feeds: FeedSyncSettings,
+    pub feedback: FeedbackSettings,
 }
 
 impl Default for ServerSettings {
@@ -48,8 +49,30 @@ impl Default for ServerSettings {
             tunnel: TunnelConfig::default(),
             access: None,
             feeds: FeedSyncSettings::default(),
+            feedback: FeedbackSettings::default(),
         }
     }
+}
+
+/// In-app feedback (`plans/feedback.md`). Off unless turned on.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedbackSettings {
+    /// Offer the Feedback button, keep what people send (`feedback.db`), and
+    /// accept feedback other servers forward here with a source token.
+    pub enabled: bool,
+    /// Also send each piece to a collector.
+    pub forward: Option<FeedbackForward>,
+}
+
+/// The collector this server forwards feedback to: another LibreBooks server.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedbackForward {
+    /// Its address (`https://books.example.com`).
+    pub url: String,
+    /// Where the source token it minted for this server is
+    /// (`secret:feedback-forward`).
+    pub token_ref: String,
 }
 
 /// Downloading bank feeds in the background.
@@ -147,6 +170,14 @@ impl ServerSettings {
         }
         if self.feeds.every < SignedDuration::from_hours(1) {
             out.push("download bank feeds at most once an hour".into());
+        }
+        if let Some(f) = &self.feedback.forward {
+            if let Err(e) = super::peer_url(&f.url, "the feedback collector's") {
+                out.push(e);
+            }
+            if let Err(e) = secrets.check_reference(&f.token_ref) {
+                out.push(format!("feedback collector token: {e}"));
+            }
         }
         out
     }

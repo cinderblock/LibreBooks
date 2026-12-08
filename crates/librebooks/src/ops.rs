@@ -465,7 +465,7 @@ pub fn tunnel(data_dir: &Path, secret_key: Option<PathBuf>, command: TunnelComma
     })
 }
 
-fn read_stdin() -> Result<String> {
+pub(crate) fn read_stdin() -> Result<String> {
     let mut s = String::new();
     std::io::stdin().read_to_string(&mut s)?;
     Ok(s.trim_end_matches(['\r', '\n']).to_owned())

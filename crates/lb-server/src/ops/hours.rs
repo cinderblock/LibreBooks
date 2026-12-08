@@ -126,24 +126,7 @@ impl PullError {
 /// Credentials go over HTTPS. Plain HTTP only to this machine or a private
 /// network address (a LibreHours on the LAN, tests).
 fn check_url(raw: &str) -> Result<url::Url, PullError> {
-    let url = url::Url::parse(raw)
-        .map_err(|e| PullError::new(format!("LibreHours' address {raw:?} isn't a URL: {e}")))?;
-    let private = match url.host() {
-        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || ip.is_unique_local(),
-        None => false,
-    };
-    match url.scheme() {
-        "https" => Ok(url),
-        "http" if private => Ok(url),
-        "http" => Err(PullError::new(
-            "LibreHours' address must be https unless it's on this machine or a private network",
-        )),
-        s => Err(PullError::new(format!(
-            "LibreHours' address must be http(s), not {s}"
-        ))),
-    }
+    super::peer_url(raw, "LibreHours'").map_err(PullError::new)
 }
 
 async fn blocking<T: Send + 'static>(

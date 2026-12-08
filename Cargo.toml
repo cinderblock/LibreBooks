@@ -9,6 +9,7 @@ members = [
     "crates/lb-qbd",
     "crates/lb-feeds",
     "crates/lb-hours",
+    "crates/lb-feedback",
     "crates/lb-backup",
     "crates/lb-update",
     "crates/lb-tunnel",
@@ -27,6 +28,7 @@ default-members = [
     "crates/lb-qbd",
     "crates/lb-feeds",
     "crates/lb-hours",
+    "crates/lb-feedback",
     "crates/lb-backup",
     "crates/lb-update",
     "crates/lb-tunnel",
@@ -52,6 +54,7 @@ lb-qbsdk = { path = "crates/lb-qbsdk", default-features = false }
 lb-qbd = { path = "crates/lb-qbd" }
 lb-feeds = { path = "crates/lb-feeds" }
 lb-hours = { path = "crates/lb-hours" }
+lb-feedback = { path = "crates/lb-feedback" }
 lb-backup = { path = "crates/lb-backup" }
 lb-update = { path = "crates/lb-update" }
 lb-tunnel = { path = "crates/lb-tunnel" }

@@ -10,6 +10,7 @@ mod backups;
 mod banking;
 mod company;
 mod events;
+mod feedback;
 mod feeds;
 mod hours;
 mod import;
@@ -117,6 +118,8 @@ pub fn api() -> Router<AppState> {
     Router::new()
         // Server administration (routes/ops.rs).
         .merge(ops::routes())
+        // In-app feedback (routes/feedback.rs).
+        .merge(feedback::routes())
         .route("/health", get(system::health))
         .route("/session", get(system::session))
         .route("/alpha-notice", post(system::accept_alpha_notice))

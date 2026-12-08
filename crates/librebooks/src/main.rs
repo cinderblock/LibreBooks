@@ -5,6 +5,7 @@
 //! systemd unit is in `service/`; later subcommands (QuickBooks import) arrive
 //! as their crates do; see `plans/librebooks.md`.
 
+mod feedback;
 mod ops;
 mod service;
 
@@ -103,6 +104,12 @@ enum Command {
     Secret {
         #[command(subcommand)]
         command: ops::SecretCommand,
+    },
+    /// In-app feedback: read and resolve it, turn it on, forward it to a
+    /// collector.
+    Feedback {
+        #[command(subcommand)]
+        command: feedback::FeedbackCommand,
     },
     /// Run the server as a system service: a Windows service, or a systemd
     /// unit on Linux.
@@ -276,6 +283,7 @@ fn main() -> Result<()> {
         Command::Update { command } => ops::update(&data_dir, &command),
         Command::Tunnel { command } => ops::tunnel(&data_dir, cli.secret_key_file, command),
         Command::Secret { command } => ops::secret(&data_dir, cli.secret_key_file, command),
+        Command::Feedback { command } => feedback::run(&data_dir, cli.secret_key_file, command),
         Command::Service { command } => service::run(&data_dir, cli.secret_key_file, command),
     };
     if as_service && let Err(e) = &result {
