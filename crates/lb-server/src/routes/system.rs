@@ -112,7 +112,7 @@ pub async fn create_company(
             qbwc: ImportSettings::new_for("new").qbwc,
             ..i.settings.clone()
         };
-        crate::import::check_problems(check.problems_with_key(i.bridge_key.is_some()))?;
+        crate::import::check_problems(&check.problems_with_key(i.bridge_key.is_some()))?;
     }
     let name = body.info.name.trim().to_owned();
     let color = body.info.theme_color;

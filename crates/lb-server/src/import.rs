@@ -204,7 +204,7 @@ pub async fn apply_settings(
             .await?
             .map_err(|e| ApiError::invalid(format!("the bridge key reference is unusable: {e}")))?;
     }
-    check_problems(settings.problems())?;
+    check_problems(&settings.problems())?;
     if settings.transport == QbdTransport::Qbwc {
         let (s2, name) = (s.clone(), settings.qbwc.user_name.clone());
         if tokio::task::spawn_blocking(move || user_name_taken(&s2, company, &name)).await?? {
@@ -224,7 +224,7 @@ pub async fn apply_settings(
 }
 
 /// Settings problems as a 400 `invalid` listing them, or nothing.
-pub fn check_problems(problems: Vec<String>) -> ApiResult<()> {
+pub fn check_problems(problems: &[String]) -> ApiResult<()> {
     if problems.is_empty() {
         return Ok(());
     }
@@ -657,7 +657,7 @@ async fn make_source(
     settings: &ImportSettings,
     key: BridgeKey,
 ) -> ApiResult<(Source, Option<QueueHandle>)> {
-    check_problems(match &key {
+    check_problems(&match &key {
         BridgeKey::Stored(_) => settings.problems(),
         BridgeKey::Given(k) => settings.problems_with_key(k.is_some()),
     })?;
