@@ -95,12 +95,13 @@ Mine (reversible, say if wrong):
 - [x] CLI (`crates/librebooks/src/feedback.rs`)
 - [x] TS types (`gen:types` now includes lb-feedback)
 - [x] `cargo test --workspace` (sentinel) and clippy pass
-- [ ] Release workflow: gather `Fixes-Feedback:` trailers into the notes
-- [ ] Web: API client + access table + fixtures; Feedback mode (button,
-      picker overlay, popover, screenshot); unit tests
-- [ ] e2e
-- [ ] README, plans/api.md
-- [ ] Checks: cargo test, clippy, web check, e2e
+- [x] Release workflow: gather `Fixes-Feedback:` trailers into the notes
+      (pipeline checked against a scratch repo; first real run is the next release)
+- [x] Web: API client, access table, fixtures; Feedback mode (`web/src/feedback/`:
+      button, picker, screenshot via modern-screenshot, send dialog); My Feedback
+      window (avatar menu); unit tests (`status.test.ts`); e2e desktop + 375px
+- [x] README, plans/api.md
+- [x] Full e2e suite: 91/91 (three mobile tests matched "Give feedback" as "Back"; now exact)
 
 ## Findings / gotchas
 

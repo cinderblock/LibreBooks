@@ -30,6 +30,7 @@ export type WindowKind =
   | 'attachments'
   | 'merge'
   | 'account'
+  | 'feedback'
   | 'users'
   | 'enrollments'
   | 'server'

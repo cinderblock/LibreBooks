@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import pkg from './package.json' with { type: 'json' };
 
 // In development the SPA is served by Vite and the API by `librebooks serve`
 // (default port 8740); everything under /api is proxied there.
@@ -8,6 +9,8 @@ const api = process.env.LIBREBOOKS_API ?? 'http://127.0.0.1:8740';
 
 export default defineConfig({
   plugins: [react()],
+  // The web UI's own version, sent with feedback (src/feedback/FeedbackMode.tsx).
+  define: { __LIBREBOOKS_VERSION__: JSON.stringify(pkg.version) },
   resolve: {
     alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) },
   },

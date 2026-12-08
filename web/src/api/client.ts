@@ -38,6 +38,8 @@ import type {
   ServerSettings,
   ServerView,
   SessionInfo,
+  FeedbackItem,
+  NewFeedback,
   SyncBody,
   TunnelUpdate,
   TunnelView,
@@ -322,6 +324,14 @@ export interface ApiClient {
   revokeDevice(id: string): Promise<void>;
   sessions(): Promise<SessionInfo[]>;
   revokeSession(id: string): Promise<void>;
+
+  // ---- in-app feedback (plans/feedback.md) ----
+  /** `POST /feedback` → 201; 404 `feedback_off` when this server doesn't collect feedback. */
+  submitFeedback(body: NewFeedback): Promise<FeedbackItem>;
+  /** What I sent, newest first, and whether a release fixed it. */
+  myFeedback(): Promise<FeedbackItem[]>;
+  /** Where the browser can fetch a piece's screenshot (an <img src>). */
+  feedbackScreenshotUrl(id: string): string;
 
   // ---- server administration (plans/server-ops.md) ----
   server(): Promise<ServerView>;

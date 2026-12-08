@@ -80,6 +80,8 @@ export function parseWindowPath(relPath: string): WindowDesc | null {
       return seg.length === 1 ? one('merge', 'merge') : null;
     case 'account':
       return seg.length === 1 ? one('account', 'account') : null;
+    case 'feedback':
+      return seg.length === 1 ? one('feedback', 'feedback') : null;
     case 'admin':
       if (seg.length === 2 && b === 'users') return one('users', 'users');
       if (seg.length === 2 && b === 'enrollments') return one('enrollments', 'enrollments');
@@ -143,6 +145,8 @@ export const paths = {
   attachments: (record?: { kind: string; id: string }) => withQuery('/attachments', { kind: record?.kind, id: record?.id }),
   merge: () => '/merge',
   account: () => '/account',
+  /** My Feedback: what I sent, and whether it's fixed. */
+  feedback: () => '/feedback',
   users: () => '/admin/users',
   enrollments: () => '/admin/enrollments',
   server: (tab?: string) => withQuery('/admin/server', { tab }),

@@ -42,7 +42,7 @@ and the UI; change both together.
 | Method & path | Body → Response |
 | --- | --- |
 | `GET /health` | → `{ ok: true, version, mode: "server" \| "desktop" }` (no auth) |
-| `GET /session` | → `{ user: {id, display_name, role, kind, alpha_notice}, companies: [{id, name, role}], sign_in }` or 401. `alpha_notice` is `{ version, accepted_at }` or null (plans/alpha-notice.md) |
+| `GET /session` | → `{ user: {id, display_name, role, kind, alpha_notice}, companies: [{id, name, role}], sign_in, feedback }` or 401. `alpha_notice` is `{ version, accepted_at }` or null (plans/alpha-notice.md); `feedback` is true when this server collects in-app feedback (plans/feedback.md) |
 | `POST /alpha-notice` | `{ version }` (≥ 1) → `{ version, accepted_at }`: the caller accepted the web UI's alpha-software notice. Kept on the user, or for the desktop's own session in `notices.json` in the data dir; the version never goes down. Nothing is enforced server-side |
 | `POST /auth/login/start` | → `{ challenge_id, options }` (WebAuthn request options JSON for `@simplewebauthn/browser` `startAuthentication`) |
 | `POST /auth/login/finish` | `{ challenge_id, credential }` → sets cookie, `{ user }` |
@@ -67,6 +67,19 @@ and the UI; change both together.
 | `POST /server/update/check`, `POST /server/update/install` | admin |
 | `GET /server/tunnel` | admin: cloudflared status |
 
+### In-app feedback (`plans/feedback.md`)
+
+All of it answers 404 `feedback_off` unless `feedback.enabled`.
+
+| Method & path | Body → Response |
+| --- | --- |
+| `POST /feedback` | `NewFeedback { comment, company_id?, context: FeedbackContext, screenshot_png? (base64 PNG ≤ 4 MB) }` → 201 `FeedbackItem`. Anyone signed in. |
+| `GET /feedback/mine` | → `FeedbackItem[]` the caller sent here, newest first (`fixed_in` once a release's notes list its `fix_tag`) |
+| `GET /feedback/:id`, `GET /feedback/:id/screenshot` | its sender or an admin (others get 404) → `FeedbackItem`, `image/png` |
+| `GET /feedback?status=open\|resolved\|all` | admin → `FeedbackItem[]` (no images) |
+| `POST /feedback/:id/resolve`, `…/reopen` | admin → `FeedbackItem` |
+| `POST /feedback/ingest` | `Authorization: Bearer lbf_…` (a source token this server minted): another server forwarding a piece `{ origin_id, created_at, author, company, comment, context, app_version, screenshot_png? }` → 201 `{ id, new: true }`, or 200 `{ id, new: false }` when it already has it. 401 for an unknown or revoked token. |
+
 ### Server administration (admin only)
 
 Settings live in `server.json` in the data folder; credentials never do (they
@@ -89,7 +102,8 @@ are references: `secret:<name>`, `env:NAME`, `file:/path`). Details and reasons:
 
 `ServerSettings`: `{ public_urls: string[], backups: BackupConfig, updates:
 UpdateConfig, tunnel: TunnelConfig, access: {team_domain, audience: string[]} |
-null, feeds: { auto_sync, every } }` (durations ISO 8601, e.g. `"PT6H"`). Changing
+null, feeds: { auto_sync, every }, feedback: { enabled, forward: { url, token_ref }
+| null } }` (durations ISO 8601, e.g. `"PT6H"`). Changing
 `public_urls` or the tunnel hostname needs a restart for passkeys
 (`restart_required` says so).
 

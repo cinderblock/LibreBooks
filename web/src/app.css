@@ -11,6 +11,56 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Feedback mode (feedback/FeedbackMode.tsx): a picker pointer, the outline
+   around what's under it, and the banner saying what to do. */
+html[data-feedback-picking] *,
+html[data-feedback-picking] *::before,
+html[data-feedback-picking] *::after {
+  cursor: crosshair !important;
+}
+html[data-feedback-picking] [data-feedback-ui] * {
+  cursor: revert !important;
+}
+.lb-feedback-outline {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  border: 2px solid var(--mantine-color-orange-6);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mantine-color-orange-6) 8%, transparent);
+  transition: all 60ms ease-out;
+}
+.lb-feedback-outline-label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px 4px 0 0;
+  font-size: 11px;
+  color: white;
+  background: var(--mantine-color-orange-7);
+}
+.lb-feedback-banner {
+  position: fixed;
+  z-index: 10001;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--mantine-color-orange-4);
+}
+/* Phones: above the tab bar. */
+@media (max-width: 48em) {
+  .lb-feedback-banner {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: calc(100vw - 32px);
+  }
+}
+
 /* Text inputs inside grid cells (TextInput variant="unstyled"). */
 .lb-cell-text {
   height: 30px;

@@ -65,6 +65,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
+          # All of history: the feedback step reads commits since the last tag.
+          fetch-depth: 0
       - name: Tag matches the workspace version
         run: |
           ver="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
@@ -88,6 +90,24 @@ jobs:
           [ -n "$id" ] || { echo "::error::no release id for $TAG"; exit 1; }
           echo "Release $id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
+      - name: List the feedback this release fixes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        # Fix commits say `Fixes-Feedback: <fix tag>` (plans/feedback.md). The
+        # notes' "Fixed feedback:" line is how every server learns its
+        # people's feedback was fixed. Only the tags go public: a tag is a
+        # one-way hash of a random id, so it says nothing about the feedback.
+        run: |
+          repo="${{ github.repository }}"
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)"
+          tags="$(git log --format='%(trailers:key=Fixes-Feedback,valueonly,separator=%x20)' "${prev:+$prev..}$TAG" \
+            | tr ' ,' '\n\n' | tr 'A-F' 'a-f' | grep -E '^[0-9a-f]{16}$' | sort -u | paste -sd' ' -)" || true
+          if [ -z "$tags" ]; then echo "No feedback fixed since ${prev:-the start}"; exit 0; fi
+          body="$(gh api "repos/$repo/releases/$RELEASE_ID" --jq '.body // ""')"
+          case "$body" in *"Fixed feedback:"*) echo "Already listed"; exit 0 ;; esac
+          gh api -X PATCH "repos/$repo/releases/$RELEASE_ID" -f body="$(printf '%s\n\nFixed feedback: %s\n' "$body" "$tags")" >/dev/null
+          echo "Fixed feedback: $tags"
 
   server:
     name: Server (${{ matrix.target }})

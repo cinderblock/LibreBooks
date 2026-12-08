@@ -126,6 +126,7 @@ export class FixtureAdmin {
       tunnel: { enabled: false, token_ref: 'tunnel-token', public_hostname: null, cloudflared_path: null, auto_download: true },
       access: null,
       feeds: { auto_sync: true, every: 'PT12H' },
+      feedback: { enabled: true, forward: null },
     };
     this.secretList = [{ name: 'backup-passphrase', updated_at: daysAgo(40) }];
     this.updateView = {

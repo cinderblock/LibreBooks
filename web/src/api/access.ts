@@ -36,6 +36,10 @@ export const API_ACCESS: { readonly [M in ApiMethod]: Access } = {
   enrolFinish: 'exempt',
   logout: 'exempt',
   acceptAlphaNotice: 'exempt',
+  // Feedback changes no books: it must never wait on the notice.
+  submitFeedback: 'exempt',
+  myFeedback: 'read',
+  feedbackScreenshotUrl: 'read',
 
   companyInfo: 'read',
   list: 'read',

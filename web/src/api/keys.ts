@@ -75,6 +75,8 @@ export const sk = {
   passkeys: ['me', 'passkeys'] as const,
   devices: ['me', 'devices'] as const,
   sessions: ['me', 'sessions'] as const,
+  /** What I sent as feedback (`GET /feedback/mine`). */
+  myFeedback: ['me', 'feedback'] as const,
   server: ['server'] as const,
   /** What reaches QuickBooks before a company exists (New company → From QuickBooks). */
   qbdHost: ['qbd-host'] as const,

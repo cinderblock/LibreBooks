@@ -68,6 +68,11 @@ export type { UserId } from './generated/UserId';
 export type { UserUpdate } from './generated/UserUpdate';
 export type { CompanyAccess } from './generated/CompanyAccess';
 export type { NoticeAcceptance } from './generated/NoticeAcceptance';
+/** In-app feedback (plans/feedback.md). */
+export type { FeedbackItem } from './generated/FeedbackItem';
+export type { FeedbackContext } from './generated/FeedbackContext';
+export type { FeedbackTarget } from './generated/FeedbackTarget';
+export type { NewFeedback } from './generated/NewFeedback';
 export type { PasskeyInfo } from './generated/PasskeyInfo';
 export type { SessionInfo } from './generated/SessionInfo';
 export type { DeviceKeyInfo } from './generated/DeviceKeyInfo';
@@ -265,12 +270,14 @@ export interface NewCompanyImport {
  * or the desktop app's local token); `sign_in` is true when the server uses
  * sign-in at all (so "Sign out" means something). `alpha_notice` is the newest
  * alpha-software notice this person (or, without a session, this computer)
- * accepted; null until they accept one.
+ * accepted; null until they accept one. `feedback` is true when the server
+ * collects in-app feedback (the Feedback button shows only then).
  */
 export interface Session {
   user: { id: string | null; display_name: string; role: Role; kind?: SessionKind | null; alpha_notice?: NoticeAcceptance | null };
   companies: CompanySummary[];
   sign_in?: boolean;
+  feedback?: boolean;
 }
 
 /** `POST /companies/import` → 201: a NEW company made from the file; nothing existing is replaced. */
@@ -359,6 +366,12 @@ export interface FeedSyncSettings {
   every: string;
 }
 
+/** In-app feedback (plans/feedback.md): collecting it here, and the collector it's forwarded to. */
+export interface FeedbackSettings {
+  enabled: boolean;
+  forward: { url: string; token_ref: string } | null;
+}
+
 export interface ServerSettings {
   public_urls: string[];
   backups: BackupConfig;
@@ -366,6 +379,7 @@ export interface ServerSettings {
   tunnel: TunnelConfig;
   access: AccessConfig | null;
   feeds: FeedSyncSettings;
+  feedback: FeedbackSettings;
 }
 
 export interface SecretInfo {

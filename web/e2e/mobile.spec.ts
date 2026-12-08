@@ -36,7 +36,7 @@ test('the + sheet starts a check; lines are cards', async ({ page }) => {
   await expectNoSideways(page);
   await page.screenshot({ path: test.info().outputPath('check-375.png') });
   // Back closes the window and returns to Home.
-  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await expect(page.getByText('Bank and credit card accounts')).toBeVisible();
 });
 
@@ -125,9 +125,9 @@ test('customers list → detail with transactions', async ({ page }) => {
   await expectNoSideways(page);
   await page.screenshot({ path: test.info().outputPath('customer-375.png') });
   // The header's Back steps back to the list inside the window, then closes it.
-  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await expect(page.getByRole('textbox', { name: 'Find a customer' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await expect(page.getByText('Bank and credit card accounts')).toBeVisible();
 });
 
@@ -162,7 +162,7 @@ test('memorized list and server settings at 375px', async ({ page }) => {
   await start(page, `${CO}/memorized`);
   await expect(page.getByText('Nothing memorized yet')).toBeVisible();
   await expectNoSideways(page);
-  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await page.getByRole('navigation', { name: 'Main' }).getByText('More', { exact: true }).tap();
   await page.getByText('My Account', { exact: true }).tap();
   await expect(page.getByTestId('my-account')).toBeVisible();

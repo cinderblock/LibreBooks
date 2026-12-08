@@ -30,6 +30,7 @@ import { createFrameStore, FrameStoreContext, useFrameStore, type Arrangement } 
 import { popOut, WindowHost } from './WindowHost';
 import classes from './shell.module.css';
 import { AlphaBadge } from '~/alpha/AlphaNotice';
+import { FeedbackButton } from '~/feedback/FeedbackMode';
 import { dropdown } from '~/theme';
 
 function Hint({ command }: { command?: CommandId }) {
@@ -352,6 +353,7 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
             {paletteHint && <Kbd size="xs">{paletteHint}</Kbd>}
           </UnstyledButton>
         </Tooltip>
+        <FeedbackButton />
         <FixtureBadge />
         <LiveIndicator status={live} />
         <ThemeToggle />

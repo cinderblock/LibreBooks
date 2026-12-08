@@ -84,6 +84,13 @@ export function useDevices() {
   return useQuery({ queryKey: sk.devices, queryFn: () => api.devices(), staleTime: 30_000 });
 }
 
+/** What I sent as feedback, while the server collects it. */
+export function useMyFeedback() {
+  const api = useApi();
+  const on = useSession().data?.feedback === true;
+  return useQuery({ queryKey: sk.myFeedback, queryFn: () => api.myFeedback(), enabled: on, staleTime: 30_000 });
+}
+
 export function useSessions() {
   const api = useApi();
   return useQuery({ queryKey: sk.sessions, queryFn: () => api.sessions(), staleTime: 10_000 });

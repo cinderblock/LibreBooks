@@ -30,6 +30,8 @@ import type {
   RestoreRequest,
   Role,
   ServerSettings,
+  FeedbackItem,
+  NewFeedback,
   SyncBody,
   TunnelUpdate,
   UserUpdate,
@@ -359,6 +361,7 @@ export class FixtureApiClient implements ApiClient {
       user: { id: 'fixture-user', display_name: 'Demo User', role: 'admin' as const, kind: 'local' as const, alpha_notice: this.admin.alphaNotice() },
       companies: this.summaries(),
       sign_in: false,
+      feedback: true,
     }));
   }
   private summaries(): CompanySummary[] {
@@ -1810,6 +1813,41 @@ export class FixtureApiClient implements ApiClient {
   }
   revokeSession(id: string) {
     return this.adm(() => this.admin.revokeSession(id));
+  }
+
+  // ---- in-app feedback: kept in memory, as the server keeps it in feedback.db ----
+  private feedback: Array<{ item: FeedbackItem; png: string | null }> = [];
+  submitFeedback(body: NewFeedback): Promise<FeedbackItem> {
+    if (!body.comment.trim()) return Promise.reject(new ApiError(400, 'invalid', 'say what you think first'));
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const item: FeedbackItem = {
+      id,
+      fix_tag: id.replaceAll('-', '').slice(0, 16),
+      created_at: now,
+      received_at: now,
+      source: null,
+      origin_id: null,
+      author: { id: 'fixture-user', name: 'Demo User' },
+      company: body.company_id ? { id: body.company_id, name: this.info.name } : null,
+      comment: body.comment.trim(),
+      context: body.context,
+      app_version: 'fixtures',
+      has_screenshot: !!body.screenshot_png,
+      resolved_at: null,
+      resolved_by: null,
+      fixed_in: null,
+      forward: null,
+    };
+    this.feedback.unshift({ item, png: body.screenshot_png ?? null });
+    return this.delay(() => clone(item));
+  }
+  myFeedback() {
+    return this.delay(() => this.feedback.map((f) => clone(f.item)));
+  }
+  feedbackScreenshotUrl(id: string) {
+    const png = this.feedback.find((f) => f.item.id === id)?.png;
+    return png ? `data:image/png;base64,${png}` : '';
   }
   server() {
     return this.adm(() => this.admin.serverView());

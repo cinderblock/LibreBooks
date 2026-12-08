@@ -81,6 +81,13 @@ keyboard-first data entry, with no subscription. MIT licensed.
 - **Updates itself** from signed releases; automatic installs are opt-in. A
   browser tab left open across an update says so and offers a reload.
 - **One switch to publish** through a Cloudflare tunnel: paste the tunnel token.
+- **In-app feedback**, when a server turns it on: press **Feedback**, click
+  what it's about, say what you think, and a screenshot goes with it (untick
+  it to leave it out). It's kept on that server and can be passed on to a
+  collector (another LibreBooks server). **My Feedback** (the avatar menu)
+  shows what you sent and which release fixed it: releases list fixed
+  feedback by a short one-way tag, and each server matches its own, so
+  nothing about the feedback is ever published.
 
 ## Repository layout
 
@@ -94,6 +101,7 @@ keyboard-first data entry, with no subscription. MIT licensed.
 | `crates/lb-qbsdk` | The read-only QuickBooks SDK session, and `librebooks-qbsdk.exe`, the 32-bit helper that runs it when a 64-bit LibreBooks can't reach QuickBooks 2021 or older. |
 | `crates/lb-feeds` | Bank and card feeds. |
 | `crates/lb-backup` | Backups. |
+| `crates/lb-feedback` | In-app feedback: kept, forwarded to a collector, checked against release notes for fixes. |
 | `crates/lb-update` | Self-update. |
 | `crates/lb-tunnel` | Cloudflare tunnel wrapper. |
 | `crates/lb-server` | HTTP API and embedded web UI. |
@@ -130,7 +138,16 @@ librebooks backup now | list | verify <id> | restore <id | file.lbk>
 librebooks update check | install
 librebooks tunnel setup --hostname books.example.com   # token on stdin
 librebooks secret set <name>                 # value on stdin; refer to it as secret:<name>
+librebooks feedback enable                   # offer the Feedback button; list | show | resolve | export
 ```
+
+**Feedback** ([`plans/feedback.md`](plans/feedback.md)) is off until
+`librebooks feedback enable`. To gather it from several servers in one place,
+make one of them the collector: there, `librebooks feedback source add <name>`
+prints a token; on each other server, `librebooks feedback forward set
+<collector's address>` with that token on stdin. A commit that fixes a piece of
+feedback says `Fixes-Feedback: <its fix tag>` (`librebooks feedback show`
+prints it), and the release lists it in its notes.
 
 Settings are in `server.json` in the data folder (also editable from the web UI);
 credentials live in the encrypted `secrets.age`, never in the settings. Backups

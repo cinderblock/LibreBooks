@@ -2,7 +2,7 @@
 // the desktop app's local session and fixture mode have nothing to sign out of).
 
 import { Avatar, Menu, Text, UnstyledButton } from '@mantine/core';
-import { IconAppWindow, IconBuildingStore, IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { IconAppWindow, IconBuildingStore, IconLogout, IconMessageReport, IconUserCircle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { useApi } from '~/api/context';
@@ -65,6 +65,11 @@ export function UserMenu() {
         <Menu.Item leftSection={<IconUserCircle size={14} />} onClick={() => open(paths.account())}>
           My Account
         </Menu.Item>
+        {data.feedback && (
+          <Menu.Item leftSection={<IconMessageReport size={14} />} onClick={() => open(paths.feedback())}>
+            My Feedback
+          </Menu.Item>
+        )}
         {/* The company list, where admins also start a new company or open a .lbk file. */}
         <Menu.Item leftSection={<IconBuildingStore size={14} />} onClick={() => void navigate('/companies')}>
           Open another company

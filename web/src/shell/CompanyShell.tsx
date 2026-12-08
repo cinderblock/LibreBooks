@@ -12,6 +12,7 @@ import { useCompanyAccent } from '~/theme/accent';
 import { windowTitle } from '~/windows/catalog';
 import { WindowsProvider, useWindowsSelector } from '~/windows/WindowsProvider';
 import { CommandPalette } from './CommandPalette';
+import { FeedbackLayer } from '~/feedback/FeedbackMode';
 import { DesktopShell } from './DesktopShell';
 import { GlobalDialogs, useGlobalCommands } from './GlobalCommands';
 import { MobileShell } from './MobileShell';
@@ -48,6 +49,7 @@ const ShellInner = memo(function ShellInner() {
       <CompanyAccent />
       {mobile ? <MobileShell live={live} onShortcuts={onShortcuts} /> : <DesktopShell live={live} run={cmds.run} onShortcuts={onShortcuts} />}
       <CommandPalette run={cmds.run} />
+      <FeedbackLayer />
       <GlobalDialogs {...cmds} />
     </>
   );

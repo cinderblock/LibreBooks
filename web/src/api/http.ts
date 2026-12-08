@@ -45,6 +45,8 @@ import type {
   ServerSettings,
   ServerView,
   SessionInfo,
+  FeedbackItem,
+  NewFeedback,
   SyncBody,
   TunnelUpdate,
   TunnelView,
@@ -591,6 +593,18 @@ export class HttpApiClient implements ApiClient {
   }
   revokeSession(id: string) {
     return this.request<void>('DELETE', `/auth/sessions/${encodeURIComponent(id)}`);
+  }
+
+  // ---- in-app feedback ---------------------------------------------------------
+  submitFeedback(body: NewFeedback) {
+    return this.request<FeedbackItem>('POST', '/feedback', { body });
+  }
+  myFeedback() {
+    return this.request<FeedbackItem[]>('GET', '/feedback/mine');
+  }
+  feedbackScreenshotUrl(id: string) {
+    // As attachmentUrl: the cookie rides along with an <img>; the desktop app's token needs the query form.
+    return `${this.base}/feedback/${encodeURIComponent(id)}/screenshot${this.token ? `?token=${encodeURIComponent(this.token)}` : ''}`;
   }
 
   // ---- server administration --------------------------------------------------

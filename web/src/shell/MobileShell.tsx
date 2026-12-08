@@ -40,6 +40,7 @@ import { useSignOut } from './UserMenu';
 import { WindowHost } from './WindowHost';
 import classes from './shell.module.css';
 import { AlphaBadge } from '~/alpha/AlphaNotice';
+import { FeedbackButton } from '~/feedback/FeedbackMode';
 
 function SheetItem({ icon, label, onClick, todo, index = 0 }: { icon: ReactNode; label: string; onClick(): void; todo?: boolean; index?: number }) {
   return (
@@ -77,6 +78,7 @@ function MobileHeader({ live }: { live: LiveStatus }) {
       <AlphaBadge size="xs" />
       <FixtureBadge size="xs" />
       <LiveIndicator status={live} />
+      <FeedbackButton compact />
       <ActionIcon variant="subtle" size="xl" aria-label="Search" onClick={palette.open}>
         <IconSearch size={22} />
       </ActionIcon>
