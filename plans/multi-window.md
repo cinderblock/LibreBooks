@@ -103,7 +103,8 @@ window (desktop app; a browser tab in a browser).
        and previews, Enter/double-click opens); in a third-width frame Home's
        lanes wrap and stack (`lb-flow` container), the check face goes to two
        columns by named grid areas, the Chart of Accounts' tools wrap. e2e
-       asserts all three in the tiled step.
+       asserts all three in the tiled step. Shipped in v0.1.0-alpha.4
+       (`60faa6e`, released 2026-12-07 9:49 PM PST (05:49Z)).
 
 Pop Out in the desktop app uses the same `window.open` path as the company
 list's "Open in a new window" (`desktop/src-tauri/src/window.rs`
