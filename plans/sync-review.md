@@ -31,6 +31,10 @@ system of record and is never written to (standing rule, `qbd-import.md`).
   existing "adopt a record that is plainly the same thing".
 - Her entries with no QuickBooks match stay in a *not in QuickBooks* list,
   so she sees what she hasn't entered there yet.
+- **Always on while the company syncs from QuickBooks**, with no separate
+  switch: the lock and the matching follow the company's QuickBooks link.
+  Cutting over (disconnecting QuickBooks) unlocks every record and stops the
+  matching; the books are LibreBooks' alone from then on.
 
 ## Today's behaviour (why this is needed)
 
