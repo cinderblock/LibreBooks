@@ -1,9 +1,12 @@
 // Find (Ctrl+F): QBD's Simple Find. Filters run on the server (`GET /txns`).
+// The results are a keyboard list: a click selects (and shows the transaction
+// in the preview pane), Enter or a double-click opens it.
 
-import { Group, MultiSelect, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Group, MultiSelect, Skeleton, Text, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTxns } from '~/api/hooks';
+import { KeyList } from '~/components/KeyList';
 import type { TxnType } from '~/api/types';
 import { DateField } from '~/inputs/DateField';
 import { MoneyField } from '~/inputs/MoneyField';
@@ -12,6 +15,7 @@ import { formatDateShort, type IsoDate } from '~/lib/dates';
 import { formatMoney } from '~/lib/money';
 import { TXN_LABEL, TXN_TYPES } from '~/lib/txnTypes';
 import { useIsMobile } from '~/lib/useMobile';
+import { usePreview } from '~/preview/previewStore';
 import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
@@ -44,10 +48,16 @@ export function Find() {
     },
     !!any,
   );
+  const rows = any ? (results.data ?? []) : [];
+  const [selected, setSelected] = useState(0);
+  // New results start at the top.
+  useEffect(() => setSelected(0), [results.data]);
+  const current = rows[selected];
+  usePreview(current ? { kind: 'txn', id: current.id } : null);
   return (
-    <Stack p={mobile ? 'sm' : 'md'} gap="sm" className={classes.page}>
+    <div className={mobile ? classes.mobileFill : classes.fill}>
       {!mobile && <Title order={3}>Find</Title>}
-      <Group gap="sm" align="flex-end" wrap="wrap">
+      <Group gap="sm" align="flex-end" wrap="wrap" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0}>
         <TextInput label="Memo, number or name contains" value={text} onChange={(e) => setText(e.currentTarget.value)} w={260} autoFocus={!mobile} data-autofocus />
         <MultiSelect label="Transaction type" data={TXN_TYPES.map((t) => ({ value: t, label: TXN_LABEL[t] }))} value={types} onChange={setTypes} w={260} searchable clearable />
         <NameQuickFill label="Name" value={entity} onChange={setEntity} allowAddNew={false} />
@@ -57,46 +67,52 @@ export function Find() {
         <TextInput label="Number" value={number} onChange={(e) => setNumber(e.currentTarget.value)} w={110} />
       </Group>
       {!any ? (
-        <Text c="dimmed">Enter something to look for.</Text>
+        <Text c="dimmed" px={mobile ? 'sm' : 0}>
+          Enter something to look for.
+        </Text>
       ) : results.isLoading ? (
         <Skeleton h={240} />
       ) : (
         <>
-          <Text size="sm" c="dimmed">
-            {results.data?.length ?? 0} found
+          <Text size="sm" c="dimmed" px={mobile ? 'sm' : 0}>
+            {rows.length} found
           </Text>
-          <Table.ScrollContainer minWidth={640}>
-            <Table highlightOnHover striped fz="sm" verticalSpacing={4}>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Date</Table.Th>
-                  <Table.Th>Type</Table.Th>
-                  <Table.Th>Num</Table.Th>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Account</Table.Th>
-                  <Table.Th>Memo</Table.Th>
-                  <Table.Th ta="right">Amount</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {(results.data ?? []).map((t) => (
-                  <Table.Tr key={t.id} className={classes.clickable} onClick={() => open(paths.txn(t.id))}>
-                    <Table.Td>{formatDateShort(t.date)}</Table.Td>
-                    <Table.Td>{TXN_LABEL[t.txn_type]}</Table.Td>
-                    <Table.Td>{t.number}</Table.Td>
-                    <Table.Td>{t.entity_name}</Table.Td>
-                    <Table.Td>{t.account_name}</Table.Td>
-                    <Table.Td>{t.is_void ? 'VOID ' : ''}{t.memo}</Table.Td>
-                    <Table.Td ta="right" className={classes.num}>
-                      {formatMoney(t.amount)}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <KeyList
+            label="Transactions found"
+            items={rows}
+            rowKey={(t) => t.id}
+            selected={selected}
+            onSelect={setSelected}
+            onOpen={(t) => open(paths.txn(t.id))}
+            mobile={mobile}
+            rowAttrs={(t) => ({ 'data-inactive': t.is_void || undefined })}
+            columns={[
+              { key: 'date', header: 'Date', width: '88px', render: (t) => formatDateShort(t.date) },
+              { key: 'type', header: 'Type', width: 'minmax(110px, 1fr)', render: (t) => TXN_LABEL[t.txn_type] },
+              { key: 'num', header: 'Num', width: 'minmax(60px, 0.6fr)', render: (t) => t.number },
+              { key: 'name', header: 'Name', width: 'minmax(140px, 2fr)', render: (t) => t.entity_name },
+              { key: 'account', header: 'Account', width: 'minmax(140px, 2fr)', render: (t) => t.account_name },
+              { key: 'memo', header: 'Memo', width: 'minmax(120px, 2fr)', render: (t) => `${t.is_void ? 'VOID ' : ''}${t.memo ?? ''}` },
+              { key: 'amount', header: 'Amount', width: '110px', align: 'right', render: (t) => <span className={classes.num}>{formatMoney(t.amount)}</span> },
+            ]}
+            renderMobile={(t) => (
+              <>
+                <span style={{ minWidth: 0 }}>
+                  <Text size="sm" truncate>
+                    {t.entity_name || TXN_LABEL[t.txn_type]}
+                  </Text>
+                  <Text size="xs" c="dimmed" truncate>
+                    {formatDateShort(t.date)} · {TXN_LABEL[t.txn_type]}
+                    {t.number ? ` ${t.number}` : ''}
+                    {t.is_void ? ' · VOID' : ''}
+                  </Text>
+                </span>
+                <span className={classes.num}>{formatMoney(t.amount)}</span>
+              </>
+            )}
+          />
         </>
       )}
-    </Stack>
+    </div>
   );
 }

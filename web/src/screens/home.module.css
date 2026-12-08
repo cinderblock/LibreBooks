@@ -121,6 +121,8 @@
 .flow {
   display: flex;
   flex-direction: column;
+  /* The lanes lay out by the diagram's own width: a tiled window, or beside the side column. */
+  container: lb-flow / inline-size;
 }
 
 .lane {
@@ -182,7 +184,9 @@
 
 .chain {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .link {
@@ -306,6 +310,20 @@
   gap: 2px;
   padding-left: 16px;
   border-left: 1px dashed var(--lb-border);
+}
+
+/* A narrow diagram: each lane's name above its steps, the side links below them. */
+@container lb-flow (max-width: 520px) {
+  .lane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .laneHead {
+    justify-self: start;
+  }
+  .side {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .sideLink {

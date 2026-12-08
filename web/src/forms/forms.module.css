@@ -183,6 +183,13 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 150px 170px;
+  grid-template-areas:
+    'bank number date'
+    'payee payee amount'
+    'words words words'
+    'address address .'
+    'memo sign sign'
+    'micr micr micr';
   gap: 14px 20px;
   align-items: end;
   padding: 18px 24px 16px;
@@ -201,12 +208,50 @@
   overflow: hidden;
 }
 
-.checkFace .wide {
-  grid-column: 1 / 3;
+.checkPayee {
+  grid-area: payee;
 }
 
-.checkFace .full {
-  grid-column: 1 / -1;
+.checkNumber {
+  grid-area: number;
+}
+
+.checkDate {
+  grid-area: date;
+}
+
+.checkAmount {
+  grid-area: amount;
+}
+
+.checkAddress {
+  grid-area: address;
+}
+
+.checkMemo {
+  grid-area: memo;
+}
+
+/* A narrow window (a tiled frame): two columns, payee, words and address full width. */
+@container lb-window (max-width: 720px) {
+  .checkFace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'bank number'
+      'payee payee'
+      'date amount'
+      'words words'
+      'address address'
+      'memo memo'
+      'sign sign'
+      'micr micr';
+    padding-inline: 16px;
+  }
+  /* As specific as the face's own rules, so the band still meets its edges. */
+  .checkFace .micr {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
 }
 
 /* Fields on the face: a rule under the value instead of a box, and the label in the check's ink. */
@@ -245,7 +290,7 @@
 
 /* The bank's name and the check's corner details, printed on the face. */
 .checkBank {
-  grid-column: 1 / 2;
+  grid-area: bank;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -261,6 +306,7 @@
 
 /* The amount in words, on its rule, ending in DOLLARS as printed checks do. */
 .wordsLine {
+  grid-area: words;
   display: flex;
   align-items: flex-end;
   gap: 10px;
@@ -280,6 +326,7 @@
 
 /* The signature line at the lower right, and the MICR band along the bottom. */
 .signature {
+  grid-area: sign;
   align-self: end;
   border-top: 1px solid var(--check-rule);
   padding-top: 4px;
@@ -291,7 +338,7 @@
 }
 
 .micr {
-  grid-column: 1 / -1;
+  grid-area: micr;
   margin: 2px -24px -16px;
   padding: 8px 24px 9px;
   border-top: 1px dashed var(--check-rule);

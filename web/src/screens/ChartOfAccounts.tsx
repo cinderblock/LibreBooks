@@ -71,7 +71,7 @@ export function ChartOfAccounts() {
 
   return (
     <div className={mobile ? classes.mobileFill : classes.fill} data-testid="chart-of-accounts">
-      <Group gap="xs" wrap={mobile ? 'wrap' : 'nowrap'} px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0}>
+      <Group gap="xs" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0}>
         <TextInput
           placeholder="Find an account"
           leftSection={<IconSearch size={14} />}

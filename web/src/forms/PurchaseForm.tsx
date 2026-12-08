@@ -665,21 +665,19 @@ export function PurchaseForm({ type, saved, initial }: { type: PurchaseType; sav
               {info && <span>{[...(info.address.lines ?? []), [info.address.city, info.address.state, info.address.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</span>}
             </div>
             {/* Tab order is the paper's reading order for typing: payee, number, date, amount. */}
-            <div style={{ gridArea: '2 / 1 / 3 / 3' }}>{nameField('Pay to the Order of', 'Payee')}</div>
-            <div style={{ gridArea: '1 / 2' }}>{numberField('No.', 'numeric', 'Check number')}</div>
-            <div style={{ gridArea: '1 / 3' }}>{dateField}</div>
-            <div style={{ gridArea: '2 / 3' }}>{amountField('$ Amount', 'Check amount')}</div>
-            <div className={`${classes.full} ${classes.wordsLine}`}>
+            <div className={classes.checkPayee}>{nameField('Pay to the Order of', 'Payee')}</div>
+            <div className={classes.checkNumber}>{numberField('No.', 'numeric', 'Check number')}</div>
+            <div className={classes.checkDate}>{dateField}</div>
+            <div className={classes.checkAmount}>{amountField('$ Amount', 'Check amount')}</div>
+            <div className={classes.wordsLine}>
               <div className={classes.words} role="note" aria-label="Amount in words">
                 {total > 0 ? `${amountInWords(total)} ${'*'.repeat(Math.max(0, 60 - amountInWords(total).length))}` : ''}
               </div>
               <span className={classes.dollars}>DOLLARS</span>
             </div>
-            <Textarea label="Address" value={address} readOnly autosize minRows={3} maxRows={5} tabIndex={-1} />
-            <span />
-            <span />
-            {memoField}
-            <div className={classes.signature} style={{ gridColumn: '2 / 4' }} aria-hidden>
+            <Textarea label="Address" value={address} readOnly autosize minRows={3} maxRows={5} tabIndex={-1} className={classes.checkAddress} />
+            <div className={classes.checkMemo}>{memoField}</div>
+            <div className={classes.signature} aria-hidden>
               Authorized signature
             </div>
             <div className={classes.micr} aria-hidden>

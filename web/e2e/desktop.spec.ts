@@ -384,6 +384,15 @@ test('View → Multiple Windows: frames move, tile, minimize and maximize; switc
   boxes.sort((a, b) => a.x - b.x);
   for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 1);
   await page.screenshot({ path: test.info().outputPath('multiple-windows-tiled.png') });
+  // A third of the screen: Home's workflow wraps rather than clipping, and the check's
+  // address runs the face's full width.
+  const clipped = await home.locator('section[class*="lane"]').evaluateAll((lanes) => lanes.filter((l) => [...l.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > l.getBoundingClientRect().right + 1)).map((l) => l.getAttribute('aria-label')));
+  expect(clipped).toEqual([]);
+  const face = (await checks.locator('[class*="checkFace"]').boundingBox())!;
+  const address = (await checks.getByRole('textbox', { name: 'Address' }).boundingBox())!;
+  expect(address.width).toBeGreaterThan(face.width * 0.8);
+  // The Chart of Accounts' tools wrap instead of crushing its search box.
+  expect((await accounts.getByRole('textbox', { name: 'Find an account' }).boundingBox())!.width).toBeGreaterThan(200);
 
   // Minimize to the bar along the bottom, and back.
   await accounts.getByRole('button', { name: 'Minimize Chart of Accounts' }).click();
@@ -431,7 +440,7 @@ test('Pop Out Window moves a window into a window of its own, but not one with u
   await expect(page.getByRole('tab', { name: /Write Checks/ })).toBeVisible();
 });
 
-test('the preview pane shows the selected account or register line beside the tabs, and hides', async ({ page }) => {
+test('the preview pane shows the selected account, register line or found transaction beside the tabs, and hides', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page);
   const pane = page.getByRole('complementary', { name: 'Preview' });
@@ -466,6 +475,16 @@ test('the preview pane shows the selected account or register line beside the ta
   await page.keyboard.press('Alt+Shift+W');
   await expect(page.getByTestId('write-checks')).toBeVisible();
   await expect(pane).toHaveCount(0);
+
+  // Find: a click previews the transaction; Enter opens it.
+  await page.goto('/c/00000000-0000-4000-8000-00000000c0de/find?fixtures=1&latency=0&keymap=browser');
+  await page.getByRole('textbox', { name: 'Memo, number or name contains' }).fill('Shop rent');
+  const found = page.getByRole('grid', { name: 'Transactions found' });
+  await found.getByText('Shop rent').first().click();
+  await expect(pane.getByText('Shop rent')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/txns\//);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/txns\//);
 });
 
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {
