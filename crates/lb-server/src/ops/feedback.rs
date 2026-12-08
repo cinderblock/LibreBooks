@@ -267,7 +267,9 @@ pub async fn forward_once(state: &AppState) -> ApiResult<ForwardReport> {
     forward_due(&store, &collector).await
 }
 
-pub(crate) async fn forward_loop(state: AppState, mut stop: watch::Receiver<bool>) {
+/// Forward due feedback to the collector until `stop` turns true. [`super::start`]
+/// runs it for `librebooks serve`; the desktop app runs it on its own.
+pub async fn forward_loop(state: AppState, mut stop: watch::Receiver<bool>) {
     let mut wait = FIRST_FORWARD;
     loop {
         tokio::select! {
@@ -354,7 +356,9 @@ async fn fetch_releases(source: &FeedSource) -> Result<Vec<GhRelease>, String> {
     feed::parse_releases(&bytes).map_err(|e| format!("the release list is unreadable: {e}"))
 }
 
-pub(crate) async fn fix_loop(state: AppState, mut stop: watch::Receiver<bool>) {
+/// Check release notes for fixed feedback once a day until `stop` turns true.
+/// Run like [`forward_loop`].
+pub async fn fix_loop(state: AppState, mut stop: watch::Receiver<bool>) {
     let mut wait = FIRST_FIX_CHECK;
     loop {
         if super::nap(wait, &mut stop).await {

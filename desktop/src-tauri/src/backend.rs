@@ -170,6 +170,17 @@ impl Backend {
                     rx.clone(),
                     "local server",
                 ));
+                // Of `librebooks serve`'s background work, only feedback runs
+                // here: sending it on to a collector and checking release notes
+                // for fixes (both idle unless `server.json` turns feedback on).
+                tasks.push(tokio::spawn(lb_server::ops::feedback::forward_loop(
+                    s.clone(),
+                    rx.clone(),
+                )));
+                tasks.push(tokio::spawn(lb_server::ops::feedback::fix_loop(
+                    s.clone(),
+                    rx.clone(),
+                )));
                 log::info!(
                     "books in {} served to this app on {origin}",
                     config.companies_dir().display()

@@ -103,6 +103,27 @@ Mine (reversible, say if wrong):
 - [x] README, plans/api.md
 - [x] Full e2e suite: 91/91 (three mobile tests matched "Give feedback" as "Back"; now exact)
 
+## Rollout (Cameron, 2026-12-08: "turn it on on cad-3 and collect data here (or steamboat if that's better)")
+
+- [x] cad-3: desktop app and CLI updated alpha.2/alpha.1 → **v0.1.0-alpha.4**
+      (SHA256SUMS minisign-verified; installer `/S`; old CLIs kept as `*.prev.exe`,
+      older ones in `releases\older-bin`), then `librebooks --data-dir
+      %LOCALAPPDATA%\LibreBooks-dogfood\books feedback enable`, 2026-12-08.
+- [x] Collector on **noook** (Cameron chose it over steamboat, 2026-12-08):
+      Windows service `LibreBooksFeedback` (alpha.4 CLI, account LocalService),
+      `C:\ProgramData\LibreBooks-feedback\{bin,data}`, `--bind 0.0.0.0:8745`,
+      firewall rule "LibreBooks feedback collector (from cad-3)" (TCP 8745 from
+      10.255.0.18 only, Private profile). Read it with
+      `librebooks --data-dir C:\ProgramData\LibreBooks-feedback\data feedback list`.
+- [x] Source `cad-3` minted on noook and piped straight into cad-3's
+      `feedback forward set http://10.255.0.77:8745` (token never displayed).
+      cad-3 reaches `/api/v1/health` on noook; ingest without a token → 403.
+- [x] Desktop app runs the forwarder and fix check (it never ran `ops::start`, so
+      local-mode feedback could never leave the machine).
+- [ ] **Current:** cad-3 forwards only once a release carries that fix (alpha.4's
+      desktop app stores feedback but never sends it). Cameron to say whether to
+      cut v0.1.0-alpha.5.
+
 ## Findings / gotchas
 
 - The collector's `/feedback/ingest` takes only the source token. A collector
@@ -110,6 +131,13 @@ Mine (reversible, say if wrong):
   the sender (not built; LibreHours' pull doesn't send them either).
 - A running server reads `server.json` once: `librebooks feedback enable` and
   `forward set` take effect at its next start (`PUT /server` applies at once).
+- `librebooks serve` runs the feedback loops from `ops::start`; the desktop app
+  (local mode) runs only those two, not the rest of `ops::start`.
+- The sender accepts http only to loopback or a private IP literal
+  (`peer_url`): a `.tsl` name needs https.
+- noook's 10.255.0.77 is a DHCP lease, not a reservation. If it changes, cad-3
+  keeps the feedback queued (retrying, backoff to 6 h) until `forward set`
+  gets the new address.
 - Fix checks run only while `updates.check` is on (an air-gapped server that
   turned update checks off makes no other outbound calls either).
 
