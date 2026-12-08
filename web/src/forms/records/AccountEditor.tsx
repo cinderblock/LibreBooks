@@ -23,6 +23,7 @@ import { noErrors, type FormErrors } from '../model';
 import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
+import { CQ } from '~/lib/containerQueries';
 
 export interface AccountDraft {
   rec: Account;
@@ -96,7 +97,7 @@ export function AccountEditor({ saved, params }: { saved: Account | null; params
     <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '720px' } as CSSProperties)} data-testid="record-account" {...form.enterProps}>
       {form.banner}
       <RecordToolbar form={form} title={saved ? 'Edit Account' : 'New Account'} inactive={<Checkbox label="Account is inactive" checked={!rec.is_active} onChange={(e) => setRec({ is_active: !e.currentTarget.checked })} />} />
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
         <Select
           label="Account type"
           data={ACCOUNT_TYPES.map((t) => ({ value: t, label: ACCOUNT_TYPE_LABEL[t] }))}
@@ -140,7 +141,7 @@ export function AccountEditor({ saved, params }: { saved: Account | null; params
         aria-label="Subaccount of"
       />
       <Textarea label="Description" value={rec.description ?? ''} onChange={(e) => setRec({ description: e.currentTarget.value })} autosize minRows={1} aria-label="Description" />
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
         {bankLike && <TextInput label={type === 'Bank' ? 'Bank account number' : 'Card number (last digits)'} value={rec.bank_account_number ?? ''} onChange={(e) => setRec({ bank_account_number: e.currentTarget.value })} aria-label="Bank account number" />}
         <TextInput label="Tax-line mapping" placeholder="B/S-Assets: Cash" value={rec.tax_line ?? ''} onChange={(e) => setRec({ tax_line: e.currentTarget.value })} aria-label="Tax-line mapping" />
         {isBalanceSheet(type) && <Select label="Cash flow classification" data={CASH_FLOW} value={rec.cash_flow_class} onChange={(v) => setRec({ cash_flow_class: (v as CashFlowClass | null) ?? null })} clearable aria-label="Cash flow classification" />}

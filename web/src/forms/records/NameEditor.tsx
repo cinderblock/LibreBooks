@@ -22,6 +22,7 @@ import classes from '../forms.module.css';
 import { ENTITY_KIND_LABEL } from '~/windows/titles';
 import { AddressFields, tidyAddress } from './AddressFields';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
+import { CQ } from '~/lib/containerQueries';
 
 
 const KINDS: readonly EntityKind[] = ['Customer', 'Vendor', 'Employee', 'OtherName'];
@@ -148,7 +149,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
     <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '860px' } as CSSProperties)} data-testid={`record-${kind.toLowerCase()}`} {...form.enterProps}>
       {form.banner}
       <RecordToolbar form={form} title={saved ? `Edit ${label}` : `New ${label}`} inactive={<Checkbox label={`${label} is inactive`} checked={!d.is_active} onChange={(e) => set({ is_active: !e.currentTarget.checked })} />} />
-      <SimpleGrid cols={{ base: 1, sm: customer ? 2 : 1 }}>
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: customer ? 2 : 1 }}>
         <TextInput
           label={`${label} name`}
           description={customer ? 'How the name reads in lists and on forms; the company name below prints on them.' : undefined}
@@ -189,7 +190,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
         </Tabs.List>
         <Tabs.Panel value="address" pt="sm">
           <Stack gap="sm">
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
               {text('company_name', 'Company name')}
               {text('job_title', 'Job title')}
             </SimpleGrid>
@@ -199,7 +200,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
               {text('middle_name', 'M.I.', { w: mobile ? undefined : 70 })}
               <TextInput label="Last name" value={d.last_name ?? ''} onChange={(e) => set({ last_name: e.currentTarget.value })} style={{ flex: 1 }} aria-label="Last name" />
             </Group>
-            <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
               {text('phone', 'Main phone')}
               {text('alt_phone', 'Work phone')}
               {text('mobile', 'Mobile')}
@@ -210,7 +211,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
               {text('contact', 'Contact')}
               {text('alt_contact', 'Alternate contact')}
             </SimpleGrid>
-            <SimpleGrid cols={{ base: 1, md: customer ? 2 : 1 }} spacing="md">
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.md]: customer ? 2 : 1 }} spacing="md">
               <AddressFields label={customer ? 'Invoice / bill to' : vendor ? 'Billed from' : 'Address'} prefix="Bill-to" value={d.bill_address} onChange={(bill_address) => set({ bill_address })} />
               {customer && (
                 <Stack gap={4}>
@@ -226,13 +227,13 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
         {(customer || vendor) && (
           <Tabs.Panel value="payment" pt="sm">
             <Stack gap="sm">
-              <SimpleGrid cols={{ base: 1, sm: 3 }}>
+              <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
                 {text('account_number', customer ? 'Account no. (theirs with us)' : 'Account no. (ours with them)')}
                 <Select label="Payment terms" data={terms.map((t) => ({ value: t.id, label: t.name }))} value={d.terms_id} onChange={(terms_id) => set({ terms_id })} clearable searchable error={errors.header.terms} aria-label="Payment terms" />
                 <MoneyField label="Credit limit" value={d.credit_limit} onChange={(credit_limit) => set({ credit_limit })} allowNegative={false} aria-label="Credit limit" />
               </SimpleGrid>
               {customer && (
-                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
                   <TextInput label="Price level (%)" description="A markup (+) or discount (−) on item prices" value={d.price_level_percent ?? ''} onChange={(e) => set({ price_level_percent: e.currentTarget.value })} inputMode="decimal" error={errors.header.price_level_percent} aria-label="Price level percent" />
                   <Select label="Sales rep" data={reps.map((r) => ({ value: r.id, label: r.initials }))} value={d.sales_rep_id} onChange={(sales_rep_id) => set({ sales_rep_id })} clearable aria-label="Sales rep" />
                   <Select label="Sales tax code" data={taxCodes.filter((c) => c.is_active || c.id === d.sales_tax_code_id).map((c) => ({ value: c.id, label: `${c.name}${c.description ? ` · ${c.description}` : ''}` }))} value={d.sales_tax_code_id} onChange={(sales_tax_code_id) => set({ sales_tax_code_id })} clearable error={errors.header.sales_tax_code} aria-label="Sales tax code" />
@@ -241,7 +242,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
               {customer && text('tax_id', 'Resale number')}
               {vendor && (
                 <>
-                  <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
                     {text('print_as', 'Print on check as', { placeholder: d.company_name ?? d.name })}
                     {text('tax_id', 'Tax ID (EIN or SSN)')}
                   </SimpleGrid>
@@ -262,11 +263,11 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
         {customer && (
           <Tabs.Panel value="job" pt="sm">
             <Stack gap="sm">
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
                 <Select label="Job status" data={JOB_STATUS} value={d.job_status ?? 'None'} onChange={(v) => set({ job_status: (v as JobStatus | null) ?? 'None' })} allowDeselect={false} aria-label="Job status" />
                 <Select label="Job type" data={jobTypeOptions} value={d.job_type_id} onChange={(job_type_id) => set({ job_type_id })} clearable searchable aria-label="Job type" />
               </SimpleGrid>
-              <SimpleGrid cols={{ base: 1, sm: 3 }}>
+              <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
                 <DateField label="Start date" value={d.job_start_date} onChange={(job_start_date) => set({ job_start_date })} aria-label="Job start date" />
                 <DateField label="Projected end" value={d.job_projected_end} onChange={(job_projected_end) => set({ job_projected_end })} aria-label="Projected end date" />
                 <DateField label="End date" value={d.job_end_date} onChange={(job_end_date) => set({ job_end_date })} error={errors.header.job_end_date} aria-label="Job end date" />
@@ -277,7 +278,7 @@ export function NameEditor({ saved, params }: { saved: Entity | null; params: Re
         )}
         {employee && (
           <Tabs.Panel value="employment" pt="sm">
-            <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
               <DateField label="Hire date" value={d.hired_date} onChange={(hired_date) => set({ hired_date })} aria-label="Hire date" />
               <DateField label="Release date" value={d.released_date} onChange={(released_date) => set({ released_date })} error={errors.header.released_date} aria-label="Release date" />
             </SimpleGrid>
@@ -308,7 +309,7 @@ function CustomFields({ value, onChange }: { value: Record<string, string>; onCh
         Custom fields
       </Text>
       {keys.length > 0 && (
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
           {keys.map((k) => (
             <TextInput
               key={k}

@@ -34,7 +34,8 @@
   align-items: start;
 }
 
-@media (max-width: 1100px) {
+/* One column in a narrow window (1100px of browser, less the shell). */
+@container lb-window (max-width: 1014px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -19,6 +19,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { useWindow } from '~/windows/WindowsProvider';
 import classes from '../screens.module.css';
 import { AdminGate, Confirm, When } from './common';
+import { CQ } from '~/lib/containerQueries';
 
 type Tab = 'general' | 'updates' | 'tunnel' | 'backups' | 'secrets';
 
@@ -173,7 +174,7 @@ function GeneralPanel({ settings }: { settings: ServerSettings }) {
       <Card withBorder>
         <Switch label="Require Cloudflare Access" description="Requests through Cloudflare must carry a valid Access token; LAN and localhost are not affected." checked={access} onChange={(e) => setAccess(e.currentTarget.checked)} mb="xs" />
         {access && (
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
             <TextInput label="Team domain" placeholder="myteam.cloudflareaccess.com" value={team} onChange={(e) => setTeam(e.currentTarget.value)} />
             <Textarea label="Application audience tags" placeholder="one per line" value={aud} onChange={(e) => setAud(e.currentTarget.value)} autosize minRows={1} />
           </SimpleGrid>
@@ -508,7 +509,7 @@ function BackupsPanel({ settings, secrets, companies }: { settings: ServerSettin
           </Group>
         ) : (
           <Stack gap="xs">
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
               <TextInput label="Bucket" value={s3.bucket} onChange={(e) => setS3({ ...s3, bucket: e.currentTarget.value })} data-autofocus />
               <TextInput label="Prefix" value={s3.prefix} onChange={(e) => setS3({ ...s3, prefix: e.currentTarget.value })} />
               <TextInput label="Endpoint (blank for AWS)" placeholder="https://s3.us-west-004.backblazeb2.com" value={s3.endpoint} onChange={(e) => setS3({ ...s3, endpoint: e.currentTarget.value })} />

@@ -151,8 +151,8 @@
   background: var(--lb-divider);
 }
 
-/* A narrow window: tools keep their icons; the labels go to the tooltips. */
-@media (max-width: 1180px) {
+/* A narrow window: tools keep their icons; the labels go to the tooltips. (1180px of browser, less the shell.) */
+@container lb-window (max-width: 1094px) {
   .toolLabel {
     display: none;
   }

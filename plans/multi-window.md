@@ -70,10 +70,19 @@ window (desktop app; a browser tab in a browser).
        refused while unsaved). In the desktop app it is the same
        `openNewWindow` as "Open another company in a new window"
        (`plans/desktop-windows.md` step 2), not yet tried there by hand.
-8. [ ] ← current: Screens follow their frame's width: the two width `@media` rules
-       (forms toolbar labels, Home grid) and the 44 Mantine responsive grids
-       (`cols={{…}}`, `span={{…}}`) become container queries on `.window`.
+8. [x] Screens follow their frame's width. Built: `.window` is the
+       `lb-window` container; the forms toolbar and Home grid rules are
+       `@container lb-window` (the old viewport widths less ~86px of shell);
+       the 44 responsive `SimpleGrid`s are `type="container"` with keys from
+       `lib/containerQueries.ts` (`CQ`: Mantine's breakpoints less ~160px).
+       The shortcut overlay (a modal) keeps media queries. Screenshot at a
+       third of 1440px: Home goes to one column, the check toolbar to icons.
+       Full e2e: 85/86, and the 86th (the alpha notice's first save) timed
+       out loading the app under load and passes alone. An earlier run had the
+       Multiple Windows test time out once the same way (passes alone, and in
+       this run).
 9. [ ] README / `plans/web-ui.md` shell section.
+10a. ← current: the preview sidebar (step 10).
 10. [ ] Preview sidebar (One Window view): a window that can preview calls
        `usePreview(subject)` with its selected row (`txn` / `account` /
        `name` / `item` + id); the sidebar beside the active window shows a
@@ -97,6 +106,9 @@ window (desktop app; a browser tab in a browser).
   by hand misread a press soon after a click as a double-click (the e2e drag
   maximized instead: moved -28 px, expected 100). The native `dblclick` still
   fires after a prevented `pointerdown`; use it.
+- Still cramped in a third-width frame: Home's workflow diagram clips at the
+  right, and the check face's address block wraps. Fixed-layout pieces, not
+  media queries; left for now.
 - The first two full e2e runs were stopped at the background time limit: the
   compute budget held them in a queue for 57 min. Run with the 2 h limit.
 

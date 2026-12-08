@@ -17,6 +17,7 @@ import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import { DesktopHome } from './DesktopHome';
+import { CQ } from '~/lib/containerQueries';
 
 export function Home() {
   return useIsMobile() ? <MobileHome /> : <DesktopHome />;
@@ -57,7 +58,7 @@ function MobileHome() {
   return (
     <Stack p={mobile ? 'sm' : 'md'} gap="md" className={classes.page}>
       {!mobile && <Title order={3}>{info?.name ?? 'Home'}</Title>}
-      <SimpleGrid cols={{ base: 3, sm: 4, lg: 8 }} spacing="xs">
+      <SimpleGrid type="container" cols={{ base: 3, [CQ.sm]: 4, [CQ.lg]: 8 }} spacing="xs">
         <Action icon={<IconChecks size={22} />} label="Write Checks" path={paths.newCheck()} command="form.writeChecks" />
         <Action icon={<IconFileInvoice size={22} />} label="Invoice" path={paths.form('invoice')} command="form.invoice" />
         <Action icon={<IconCash size={22} />} label="Receive Payment" path={paths.form('receive-payment')} command="form.receivePayment" />
@@ -68,7 +69,7 @@ function MobileHome() {
         <Action icon={<IconReportMoney size={22} />} label="Reports" path={paths.reports()} />
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.md]: 2 }} spacing="md">
         <Card withBorder padding="sm">
           <Text fw={600} mb="xs">
             Bank and credit card accounts

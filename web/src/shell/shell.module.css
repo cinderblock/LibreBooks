@@ -331,6 +331,8 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
+  /* Screens lay out by the window's width (a frame can be narrow), not the browser's: `@container lb-window (…)`. */
+  container: lb-window / inline-size;
 }
 
 .window[hidden] {

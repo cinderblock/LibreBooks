@@ -25,6 +25,7 @@ import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import { CompanyInfoFields, MONTHS, taxFormLabel } from './CompanyInfoFields';
 import classes from './screens.module.css';
+import { CQ } from '~/lib/containerQueries';
 
 export function Company() {
   const { data: info, isLoading } = useCompanyInfo();
@@ -48,7 +49,7 @@ export function Company() {
       {isLoading || !info ? (
         <Skeleton h={160} />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <SimpleGrid type="container" cols={{ base: 1, [CQ.md]: 2 }}>
           <Card withBorder>
             <Text fw={600}>{info.name}</Text>
             {info.legal_name && <Text c="dimmed">{info.legal_name}</Text>}
@@ -238,7 +239,7 @@ function AdminLinks() {
       <Title order={4} mb="xs">
         Administration
       </Title>
-      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+      <SimpleGrid type="container" cols={{ base: 2, [CQ.sm]: 4 }} spacing="xs">
         <AdminLink icon={<IconUsers size={22} />} label="Users and roles" hint="who can sign in" path={paths.users()} />
         <AdminLink icon={<IconLink size={22} />} label="Enrolment links" hint="add a person or device" path={paths.enrollments()} />
         <AdminLink icon={<IconServer size={22} />} label="Server settings" hint="updates, tunnel, backups" path={paths.server()} />

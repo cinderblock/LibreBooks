@@ -10,6 +10,7 @@ import { useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import { FORM_LABELS } from '~/shell/menus';
 import classes from './screens.module.css';
+import { CQ } from '~/lib/containerQueries';
 
 export function Banking() {
   const open = useOpenWindow();
@@ -32,7 +33,7 @@ export function Banking() {
           Bank Feeds
         </Button>
       </Box>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2, [CQ.lg]: 3 }} spacing="sm">
         {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} h={98} radius="sm" />)}
         {cash.map((a) => (
           <Card key={a.id} withBorder className={classes.clickable} onClick={() => open(paths.register(a.id))} padding="sm">

@@ -29,6 +29,7 @@ import { gridErrors, noErrors, putGridError, type FormErrors } from '../model';
 import { RecordFormActions, RecordToolbar, useRecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull } from './model';
+import { CQ } from '~/lib/containerQueries';
 
 export interface ComponentRow {
   key: string;
@@ -295,7 +296,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
               onChange={(e) => setItem({ has_purchase_info: e.currentTarget.checked })}
             />
           )}
-          <SimpleGrid cols={{ base: 1, md: twoSided ? 2 : 1 }} spacing="md">
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.md]: twoSided ? 2 : 1 }} spacing="md">
             {twoSided && (
               <Stack gap="sm" className={mobile ? undefined : classes.panel}>
                 <Text fw={600} size="sm">
@@ -327,12 +328,12 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
               <Text fw={600} size="sm">
                 Inventory information
               </Text>
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
                 <AccountQuickFill label="Asset account" types={ASSET_TYPES} value={it.asset_account_id} onChange={(asset_account_id) => setItem({ asset_account_id })} error={errors.header.asset_account_id} aria-label="Asset account" />
                 {rate('reorder_point', 'Reorder point')}
               </SimpleGrid>
               {saved ? (
-                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
                   {rate('quantity_on_hand', 'On hand (from transactions)', true)}
                   <TextInput label="Average cost" value={it.average_cost} disabled aria-label="Average cost" />
                 </SimpleGrid>
@@ -365,7 +366,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
       body = (
         <Stack gap="sm">
           {field('sales_description', 'Description')}
-          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
             {percentToggle('Discount as')}
             {rate('sales_price', it.is_percent ? 'Percent (%)' : 'Amount')}
             {taxCode}
@@ -400,7 +401,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
       body = (
         <Stack gap="sm">
           {field('sales_description', 'Description (prints on forms)')}
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
             {rate('tax_rate', 'Tax rate (%)')}
             <NameQuickFill label="Tax agency (the vendor you pay)" kinds={['Vendor']} value={it.tax_agency_id} onChange={(tax_agency_id) => setItem({ tax_agency_id })} error={errors.header.tax_agency_id} aria-label="Tax agency" />
           </SimpleGrid>
@@ -429,7 +430,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
     <div className={mobile ? classes.mobileForm : classes.form} style={mobile ? undefined : ({ '--lb-form-max': '900px' } as CSSProperties)} data-testid="record-item" {...form.enterProps}>
       {form.banner}
       <RecordToolbar form={form} title={saved ? 'Edit Item' : 'New Item'} inactive={<Checkbox label="Item is inactive" checked={!it.is_active} onChange={(e) => setItem({ is_active: !e.currentTarget.checked })} />} />
-      <SimpleGrid cols={{ base: 1, sm: 3 }}>
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
         <Select
           label="Type"
           data={(saved && !ITEM_TYPES.includes(t) ? [t, ...ITEM_TYPES] : ITEM_TYPES).map((x) => ({ value: x, label: ITEM_TYPE_LABEL[x] }))}
@@ -473,7 +474,7 @@ export function ItemEditor({ saved, params }: { saved: Item | null; params: Reco
         />
       </SimpleGrid>
       {(sides.sale || sides.purchase !== 'never') && (
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
+        <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
           <TextInput label="SKU / part number" value={it.sku ?? ''} onChange={(e) => setItem({ sku: e.currentTarget.value })} aria-label="SKU" />
           <TextInput label="Unit of measure" placeholder="each, hour, board foot…" value={it.unit_of_measure ?? ''} onChange={(e) => setItem({ unit_of_measure: e.currentTarget.value })} aria-label="Unit of measure" />
         </SimpleGrid>

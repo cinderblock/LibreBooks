@@ -25,6 +25,7 @@ import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import formClasses from '~/forms/forms.module.css';
 import { confirmAction } from '~/components/confirm';
+import { CQ } from '~/lib/containerQueries';
 
 export function Reconcile() {
   const win = useWindow();
@@ -83,7 +84,7 @@ function Begin({ account, beginning, history }: { account: { id: string; full_na
           {last ? `Last reconciled ${formatDate(last.statement_date)}` : 'Never reconciled'}
         </Text>
       </Stack>
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }} spacing="md">
         <DateField label="Statement Date" value={statementDate} onChange={setStatementDate} aria-label="Statement date" />
         <div>
           <Text size="sm" fw={500}>
@@ -99,7 +100,7 @@ function Begin({ account, beginning, history }: { account: { id: string; full_na
         <Text size="sm" fw={500} mb="xs">
           Enter any service charge or interest earned that is not already in the register
         </Text>
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+        <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }} spacing="sm">
           <MoneyField label="Service Charge" value={charge.amount || null} onChange={(v) => setCharge({ ...charge, amount: v ?? 0 })} aria-label="Service charge" />
           <DateField label="Date" value={charge.date} onChange={(d) => d && setCharge({ ...charge, date: d })} aria-label="Service charge date" />
           <AccountQuickFill label="Account" types={['Expense', 'OtherExpense']} value={charge.account_id || null} onChange={(id) => setCharge({ ...charge, account_id: id ?? '' })} allowAddNew={false} aria-label="Service charge account" />

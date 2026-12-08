@@ -32,6 +32,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { useWindow } from '~/windows/WindowsProvider';
 import classes from '../screens.module.css';
 import { AdminGate, When } from './common';
+import { CQ } from '~/lib/containerQueries';
 
 type Tab = 'sync' | 'settings' | 'parity';
 
@@ -376,13 +377,13 @@ function SyncPanel({ status: st, onConfigure }: { status: ImportStatus; onConfig
             <Text size="xs" c="dimmed">
               A limited or dated sync is a partial run: the watermarks stay where they were and nothing is swept, so the next ordinary sync carries on as before.
             </Text>
-            <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
               <NumberInput label="Transaction limit" description="Stop after this many transactions" value={opts.txn_limit ?? ''} onChange={(v) => set({ txn_limit: v === '' ? null : Math.max(1, Math.round(Number(v) || 1)) })} min={1} allowDecimal={false} aria-label="Transaction limit" />
               <DateField label="Transactions from" value={opts.txn_from} onChange={(txn_from) => set({ txn_from })} aria-label="Transactions from" />
               <DateField label="Transactions to" value={opts.txn_to} onChange={(txn_to) => set({ txn_to })} aria-label="Transactions to" />
             </SimpleGrid>
             <MultiSelect label="Only these kinds of record" description="Blank: everything the transport lists" data={QBD_ENTITIES.map((e) => ({ value: e, label: e }))} value={opts.entities} onChange={(v) => set({ entities: v as QbdEntity[] })} searchable clearable aria-label="Only these kinds of record" />
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
               <TriState label="Apply credits" description="Match credit memos and unapplied payments to what they paid" value={opts.apply_credits} onChange={(apply_credits) => set({ apply_credits })} yes="Apply" no="Leave unapplied" />
               <Stack gap={6} justify="flex-end">
                 <Checkbox label="Re-import records already imported" checked={opts.reimport} onChange={(e) => set({ reimport: e.currentTarget.checked })} />
@@ -493,7 +494,7 @@ function ReportView({ report }: { report: SyncReport }) {
         </Card>
       )}
       {(report.mismatches.length > 0 || report.gaps.length > 0 || unmapped.length > 0 || report.created_lists.length > 0) && (
-        <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <SimpleGrid type="container" cols={{ base: 1, [CQ.md]: 2 }}>
           {report.mismatches.length > 0 && (
             <Card withBorder>
               <Text fw={600} mb="xs">
@@ -810,7 +811,7 @@ function ParityPanel({ status }: { status: ImportStatus | undefined }) {
         ))}
         <OptionsToggle open={showOptions} onToggle={() => setShowOptions((v) => !v)} controls="parity-options" />
         <Collapse expanded={showOptions}>
-          <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs" id="parity-options" data-testid="parity-options">
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }} mt="xs" id="parity-options" data-testid="parity-options">
             <DateField label="Balances as of" value={opts.as_of} onChange={(as_of) => setOpts((o) => ({ ...o, as_of }))} aria-label="Balances as of" />
             <TriState label="Trial balance" description="Compare a trial balance as well as the account balances" value={opts.trial_balance} onChange={(trial_balance) => setOpts((o) => ({ ...o, trial_balance }))} yes="Compare it" no="Skip it" />
           </SimpleGrid>

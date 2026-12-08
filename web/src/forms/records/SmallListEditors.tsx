@@ -14,6 +14,7 @@ import { noErrors, type FormErrors } from '../model';
 import { RecordFormActions, RecordToolbar, useRecordForm, type RecordForm, type RecordFormSpec } from '../useRecordForm';
 import classes from '../forms.module.css';
 import { decimalError, decimalOrNull, fullNameOf, possibleParents, recordServerErrors, requireName, textOrNull, wholeNumber } from './model';
+import { CQ } from '~/lib/containerQueries';
 
 const PAYMENT_KIND_LABEL: Record<PaymentMethodKind, string> = {
   Cash: 'Cash',
@@ -155,7 +156,7 @@ export function TermsEditor({ saved, params }: { saved: Terms | null; params: Re
           <Text size="sm" c="dimmed">
             Counted from the transaction date: due in N days, with a discount if paid within the first few.
           </Text>
-          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
             {num('Net due in (days)', k.due_days, (v) => setKind({ due_days: v ?? 0 }), { error: errors.header.due_days })}
             <TextInput label="Discount percentage" value={k.discount_percent ?? ''} onChange={(e) => setKind({ discount_percent: e.currentTarget.value || null })} inputMode="decimal" error={errors.header.discount_percent} aria-label="Discount percentage" />
             {num('Discount if paid within (days)', k.discount_days, (v) => setKind({ discount_days: v }), { allowBlank: true, error: errors.header.discount_days })}
@@ -166,7 +167,7 @@ export function TermsEditor({ saved, params }: { saved: Terms | null; params: Re
           <Text size="sm" c="dimmed">
             Due on a day of the month; a transaction dated within the cutoff days before it rolls to the next month.
           </Text>
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2 }}>
             {num('Net due before the (day of month)', k.day_of_month, (v) => setKind({ day_of_month: v ?? 1 }), { min: 1, max: 31, error: errors.header.day_of_month })}
             {num('Due the next month if issued within (days of due date)', k.cutoff_days, (v) => setKind({ cutoff_days: v ?? 0 }), { error: errors.header.cutoff_days })}
             <TextInput label="Discount percentage" value={k.discount_percent ?? ''} onChange={(e) => setKind({ discount_percent: e.currentTarget.value || null })} inputMode="decimal" error={errors.header.discount_percent} aria-label="Discount percentage" />
@@ -242,7 +243,7 @@ export function SalesTaxCodeEditor({ saved, params }: { saved: SalesTaxCode | nu
   const { draft: d, update, errors, mobile } = form;
   return (
     <Shell form={form} title={saved ? 'Edit Sales Tax Code' : 'New Sales Tax Code'} testId="record-sales-tax-code" inactiveLabel="Code is inactive" inactive={!d.is_active} onInactive={(v) => update({ is_active: !v })}>
-      <SimpleGrid cols={{ base: 1, sm: 3 }}>
+      <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 3 }}>
         <TextInput label="Sales tax code" description="1 to 3 characters" value={d.name} onChange={(e) => update({ name: e.currentTarget.value })} maxLength={3} required error={errors.header.name} ref={firstField} autoFocus={!mobile} aria-label="Sales tax code" />
         <TextInput label="Description" value={d.description ?? ''} onChange={(e) => update({ description: e.currentTarget.value })} style={{ gridColumn: mobile ? undefined : 'span 2' }} aria-label="Description" />
       </SimpleGrid>

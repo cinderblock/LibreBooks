@@ -55,6 +55,7 @@ import { paths } from '~/windows/paths';
 import { FormToolbar, ToolButton, ToolDivider, ToolMenuButton } from '~/forms/common';
 import classes from './screens.module.css';
 import { confirmAction } from '~/components/confirm';
+import { CQ } from '~/lib/containerQueries';
 
 const FORMAT_ICON: Record<ExportFormat, typeof IconDownload> = { Xlsx: IconFileSpreadsheet, Pdf: IconFileTypePdf, Csv: IconFileTypeCsv };
 
@@ -216,7 +217,7 @@ export function ReportCenter() {
           <Text fw={600} mb="xs">
             Memorized Reports
           </Text>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2, [CQ.lg]: 3 }} spacing="sm">
             {memorized.data!.map((s) => (
               <Card key={s.id} withBorder padding="sm" className={classes.clickable} onClick={() => open(memorizedPath(s))}>
                 <Group justify="space-between" wrap="nowrap">
@@ -250,7 +251,7 @@ export function ReportCenter() {
           <Text fw={600} mb="xs">
             {category}
           </Text>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
+          <SimpleGrid type="container" cols={{ base: 1, [CQ.sm]: 2, [CQ.lg]: 3 }} spacing="sm">
             {reports.map((r) => (
               <UnstyledButton key={r.id} className={classes.cardLink} onClick={() => open(paths.report(r.id))} aria-label={r.name}>
                 <Card withBorder padding="sm" h="100%">
