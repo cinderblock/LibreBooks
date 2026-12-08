@@ -96,6 +96,12 @@ window (desktop app; a browser tab in a browser).
        Shown only while the active window offers previews; View → Preview
        Pane toggles it (per device). First screens: Chart of Accounts,
        registers, item/other lists, reports' transaction rows, Find.
+11. [x] Shipped in v0.1.0-alpha.3 (`bf4469e`, released 2026-12-07 6:59 PM PST
+       (02:59Z)); cad-3's desktop app takes it on its next open.
+
+Not yet done: Find isn't wired to the preview pane; Pop Out untried in the
+desktop app; Home's workflow diagram and the check's address block are
+cramped in a third-width frame.
 
 ## Open questions
 
