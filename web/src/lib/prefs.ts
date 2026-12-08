@@ -33,3 +33,8 @@ export type DesktopView = 'one' | 'multiple';
 export function useDesktopView() {
   return useLocalStorage<DesktopView>({ key: 'librebooks.desktopView', defaultValue: 'one', getInitialValueInEffect: false });
 }
+
+/** View → Preview Pane: the selected row's summary beside the active window (One Window view). Per device; on to begin with. */
+export function usePreviewPane() {
+  return useLocalStorage<boolean>({ key: 'librebooks.previewPane', defaultValue: true, getInitialValueInEffect: false });
+}

@@ -9,7 +9,9 @@
 
 import { CloseButton, Kbd, Menu, Menubar, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconSearch } from '@tabler/icons-react';
-import { useDesktopView, type DesktopView } from '~/lib/prefs';
+import { useDesktopView, usePreviewPane, type DesktopView } from '~/lib/prefs';
+import { PreviewPane } from '~/preview/PreviewPane';
+import { createPreviewStore, PreviewStoreContext } from '~/preview/previewStore';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { LiveStatus } from '~/api/context';
 import { useComboHint, useShortcutCatalog } from '~/keyboard/KeyboardProvider';
@@ -107,8 +109,9 @@ function WindowMenuItems({ view }: { view: DesktopView }) {
   );
 }
 
-/** QBD's View menu: One Window (tabs) or Multiple Windows (frames). */
+/** QBD's View menu: One Window (tabs) or Multiple Windows (frames), and the preview pane beside the tabs. */
 function ViewMenu({ view, setView }: { view: DesktopView; setView(v: DesktopView): void }) {
+  const [preview, setPreview] = usePreviewPane();
   const check = (on: boolean) => (on ? <IconCheck size={14} /> : <span style={{ width: 14 }} />);
   return (
     <Menubar.Menu transitionProps={dropdown}>
@@ -119,6 +122,10 @@ function ViewMenu({ view, setView }: { view: DesktopView; setView(v: DesktopView
         </Menu.Item>
         <Menu.Item leftSection={check(view === 'multiple')} onClick={() => setView('multiple')}>
           Multiple Windows
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item leftSection={check(preview)} disabled={view !== 'one'} onClick={() => setPreview(!preview)}>
+          Preview Pane
         </Menu.Item>
       </Menubar.Dropdown>
     </Menubar.Menu>
@@ -323,8 +330,12 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
   const [view, setView] = useDesktopView();
   // Where each frame stands in the Multiple Windows view; kept while switching views, so switching back finds them as they were.
   const [frames] = useState(createFrameStore);
+  // What each window has selected, for the preview pane.
+  const [previews] = useState(createPreviewStore);
+  const [preview, setPreview] = usePreviewPane();
   return (
     <FrameStoreContext.Provider value={frames}>
+    <PreviewStoreContext.Provider value={previews}>
     <div className={classes.desktop}>
       <header className={classes.menubar}>
         <span className={classes.brand}>
@@ -350,10 +361,14 @@ export function DesktopShell({ live, run, onShortcuts }: { live: LiveStatus; run
         <NavRail />
         <main className={classes.main}>
           {view === 'one' && <WindowTabs />}
-          <WindowHost layout={view === 'one' ? 'tabs' : 'floating'} />
+          <div className={classes.work}>
+            <WindowHost layout={view === 'one' ? 'tabs' : 'floating'} />
+            {view === 'one' && preview && <PreviewPane onHide={() => setPreview(false)} />}
+          </div>
         </main>
       </div>
     </div>
+    </PreviewStoreContext.Provider>
     </FrameStoreContext.Provider>
   );
 }

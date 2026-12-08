@@ -15,6 +15,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { Cell, Column, Drill, Report } from '~/api/types';
+import { usePreview } from '~/preview/previewStore';
 import { columnGroups, isNegative, valueText, visibleRows } from './rows';
 import classes from './ReportViewer.module.css';
 
@@ -77,6 +78,11 @@ export function ReportViewer({ report, collapsed, onToggle, onDrill, mobile = fa
 
   /** Where a row goes on Enter: its own drill, else its first cell's. */
   const rowDrill = (cells: Cell[], row: { drill?: Drill }): Drill | undefined => row.drill ?? cells.find((c) => c.drill)?.drill;
+
+  // The preview pane shows the transaction or name behind the selected row.
+  const current = rows[selected];
+  const picked = current ? rowDrill(current.cells, current.row) : undefined;
+  usePreview(picked?.kind === 'Txn' ? { kind: 'txn', id: picked.txn_id } : picked?.kind === 'Name' ? { kind: 'name', id: picked.entity_id } : null);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const v = rows[selected];

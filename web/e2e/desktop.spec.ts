@@ -431,6 +431,43 @@ test('Pop Out Window moves a window into a window of its own, but not one with u
   await expect(page.getByRole('tab', { name: /Write Checks/ })).toBeVisible();
 });
 
+test('the preview pane shows the selected account or register line beside the tabs, and hides', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page);
+  const pane = page.getByRole('complementary', { name: 'Preview' });
+  // Home offers no preview: no pane.
+  await expect(pane).toHaveCount(0);
+
+  await page.getByRole('menubar').getByText('Lists', { exact: true }).click();
+  await page.getByRole('menuitem', { name: /Chart of Accounts/ }).click();
+  await expect(pane).toBeVisible();
+  await expect(pane.getByText('Checking', { exact: true })).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Register' })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(pane.getByText('Petty Cash', { exact: true })).toBeVisible();
+
+  // A register line: its transaction.
+  const checking = '00000000-0000-4000-8000-000000000001';
+  await page.goto(`/c/00000000-0000-4000-8000-00000000c0de/accounts/${checking}/register?fixtures=1&latency=0&keymap=browser`);
+  await page.getByTestId('register-grid').getByText('Shop rent').last().click();
+  await expect(pane.getByText('Check', { exact: true })).toBeVisible();
+  await expect(pane.getByText('Shop rent')).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Open' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('preview-pane-register.png') });
+
+  // Hidden from its close button; View → Preview Pane brings it back.
+  await pane.getByRole('button', { name: 'Hide the preview pane' }).click();
+  await expect(pane).toHaveCount(0);
+  await page.getByRole('menubar').getByText('View', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Preview Pane' }).click();
+  await expect(pane).toBeVisible();
+
+  // A form offers none.
+  await page.keyboard.press('Alt+Shift+W');
+  await expect(page.getByTestId('write-checks')).toBeVisible();
+  await expect(pane).toHaveCount(0);
+});
+
 test('a report collapses and drills down to account detail, then a transaction', async ({ page }) => {
   await start(page, '/c/00000000-0000-4000-8000-00000000c0de/reports/ProfitAndLoss');
   const report = page.getByTestId('report-window');

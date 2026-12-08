@@ -81,9 +81,13 @@ window (desktop app; a browser tab in a browser).
        out loading the app under load and passes alone. An earlier run had the
        Multiple Windows test time out once the same way (passes alone, and in
        this run).
-9. [ ] README / `plans/web-ui.md` shell section.
-10a. ← current: the preview sidebar (step 10).
-10. [ ] Preview sidebar (One Window view): a window that can preview calls
+9. [ ] ← current: README / `plans/web-ui.md` shell section.
+10. [x] Preview sidebar (One Window view). Built: `preview/`
+       (store, `usePreview` / `usePreviewReporter` / `OfferPreview`,
+       `PreviewPane`), View → Preview Pane (on by default, per device), wired
+       into the Chart of Accounts, registers, the Item List, Other Names and
+       report rows (their transaction or name). Full e2e 87/87, 347 unit. Find isn't wired: a click there opens the transaction, so it
+       has no selection to preview. Original note: a window that can preview calls
        `usePreview(subject)` with its selected row (`txn` / `account` /
        `name` / `item` + id); the sidebar beside the active window shows a
        summary (transaction: type, number, date, name, amount, lines, memo;

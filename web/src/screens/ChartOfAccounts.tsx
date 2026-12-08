@@ -22,6 +22,7 @@ import { useWindow, useOpenWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import { confirmAction } from '~/components/confirm';
+import { usePreview } from '~/preview/previewStore';
 
 export function openAccount(open: (p: string) => void, a: Account) {
   open(hasRegister(a.account_type) ? paths.register(a.id) : paths.report('AccountQuickReport', { acct: a.id, dates: 'ThisFiscalYearToDate' }));
@@ -49,6 +50,7 @@ export function ChartOfAccounts() {
   const parents = useMemo(() => new Set(accounts.map((a) => a.parent_id).filter(Boolean)), [accounts]);
   const current = rows[selected];
   const numbers = info?.preferences.use_account_numbers ?? false;
+  usePreview(current ? { kind: 'account', id: current.id } : null);
 
   const enabled = win.isActiveNow;
   useShortcut('nav.useRegister', () => (current ? openAccount(open, current) : false), { enabled, scope: 'window' });

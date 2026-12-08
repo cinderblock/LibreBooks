@@ -21,6 +21,7 @@ import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
 import { confirmAction } from '~/components/confirm';
 import { LIST_TITLES } from '~/windows/titles';
+import { OfferPreview } from '~/preview/previewStore';
 
 interface Row {
   id: string;
@@ -101,9 +102,13 @@ function Frame({ list, rows, columns, loading, error, newParams, noun, quickRepo
   useShortcut('record.delete', () => (current ? void remove(current) : false), { enabled });
   useShortcut('report.quick', () => (current && quickReport ? open(quickReport(current)) : false), { enabled: () => enabled() && !!quickReport });
 
+  // Items and names have a preview (the pane beside the list); the small lists don't.
+  const previewKind = list === 'items' ? 'item' : list === 'entities' ? 'name' : null;
+
   if (error) return <Alert m="md" color="red">{describeError(error)}</Alert>;
   return (
     <div className={mobile ? classes.mobileFill : classes.fill} data-testid={testId}>
+      {previewKind && <OfferPreview subject={current ? { kind: previewKind, id: current.id } : null} />}
       <Group gap="xs" px={mobile ? 'sm' : 0} pt={mobile ? 'xs' : 0} wrap="nowrap">
         <TextInput
           placeholder="Find"

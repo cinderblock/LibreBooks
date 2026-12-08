@@ -25,6 +25,7 @@ import { useIsMobile } from '~/lib/useMobile';
 import { useOpenWindow, useWindow } from '~/windows/WindowsProvider';
 import { paths } from '~/windows/paths';
 import classes from './screens.module.css';
+import { usePreviewReporter } from '~/preview/previewStore';
 
 export function Register() {
   const api = useApi();
@@ -41,6 +42,7 @@ export function Register() {
   const save = useSaveTxn();
   const cleared = useSetCleared(accountId ?? '');
   const selection = useRef<RegisterLine | null>(null);
+  const preview = usePreviewReporter();
   const [oneLine, setOneLine] = useLocalStorage({ key: 'librebooks.register.oneLine', defaultValue: false, getInitialValueInEffect: false });
   const [editing, setEditing] = useState<(EditState & { txn: Txn }) | null>(null);
   const [conflict, setConflict] = useState<Txn | null>(null);
@@ -193,7 +195,10 @@ export function Register() {
         oneLine={oneLine}
         onOpen={openLine}
         onToggleCleared={toggle}
-        onSelectionChange={(l) => (selection.current = l)}
+        onSelectionChange={(l) => {
+          selection.current = l;
+          preview(l ? { kind: 'txn', id: l.txn_id } : null);
+        }}
         editing={editing}
         onSaveEdit={(entry) => saveEdit(entry)}
         onCancelEdit={() => setEditing(null)}

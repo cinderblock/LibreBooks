@@ -309,9 +309,17 @@
   animation: lb-pop-in var(--lb-dur-base) var(--lb-ease-out) backwards;
 }
 
+/* The window host and, beside it, the preview pane. */
+.work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
 .host {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   position: relative;
   overflow: clip;
 }
