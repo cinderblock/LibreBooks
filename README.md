@@ -34,7 +34,11 @@ keyboard-first data entry, with no subscription. MIT licensed.
   in the company list, or Shift+click a company; a new tab in a browser).
 - **Familiar, but modern.** QuickBooks' menu bar, icon bar, Home page workflow,
   form toolbars (Previous/Next, Save & Close, Save & New), registers, centers
-  and Report Center are all where a QuickBooks user expects them, drawn fresh:
+  and Report Center are all where a QuickBooks user expects them, in QuickBooks
+  Desktop 2021's menu order. View → One Window shows open windows as tabs, with
+  a preview pane for the selected row; View → Multiple Windows shows them as
+  overlapping windows to move, resize, tile or cascade, and any window can pop
+  out into a window of its own. All drawn fresh:
   light and dark themes, dense controls, and every main window checked against
   WCAG 2.2 AA.
 - **Phones are first class.** The web UI is built for a phone as much as for a

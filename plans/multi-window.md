@@ -81,7 +81,7 @@ window (desktop app; a browser tab in a browser).
        out loading the app under load and passes alone. An earlier run had the
        Multiple Windows test time out once the same way (passes alone, and in
        this run).
-9. [ ] ← current: README / `plans/web-ui.md` shell section.
+9. [x] README / `plans/web-ui.md` shell section.
 10. [x] Preview sidebar (One Window view). Built: `preview/`
        (store, `usePreview` / `usePreviewReporter` / `OfferPreview`,
        `PreviewPane`), View → Preview Pane (on by default, per device), wired
