@@ -137,9 +137,10 @@ Mine (reversible, say if wrong):
   (local mode) runs only those two, not the rest of `ops::start`.
 - The sender accepts http only to loopback or a private IP literal
   (`peer_url`): a `.tsl` name needs https.
-- noook's 10.255.0.77 is a DHCP lease, not a reservation. If it changes, cad-3
-  keeps the feedback queued (retrying, backoff to 6 h) until `forward set`
-  gets the new address.
+- noook's 10.255.0.77 is already a UniFi fixed address (ops
+  `unifi/config/tomsawyerlabs.yaml`, `host: noook`, MAC 1c:69:7a:0d:50:32,
+  applied 2026-11-20 for the CI VLAN rule). Windows still shows it as "Dhcp"
+  because a reservation is handed out over DHCP.
 - Fix checks run only while `updates.check` is on (an air-gapped server that
   turned update checks off makes no other outbound calls either).
 
