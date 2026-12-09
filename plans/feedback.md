@@ -120,9 +120,11 @@ Mine (reversible, say if wrong):
       cad-3 reaches `/api/v1/health` on noook; ingest without a token → 403.
 - [x] Desktop app runs the forwarder and fix check (it never ran `ops::start`, so
       local-mode feedback could never leave the machine).
-- [ ] **Current:** cad-3 forwards only once a release carries that fix (alpha.4's
-      desktop app stores feedback but never sends it). Cameron to say whether to
-      cut v0.1.0-alpha.5.
+- [x] Released **v0.1.0-alpha.5** (Cameron: "release", 2026-12-08); CI and the
+      Release workflow green, 15 assets, signed. Installed on cad-3 (desktop and
+      CLI, minisign-verified): its desktop app now forwards to noook.
+- [ ] First real item: not yet seen end to end (the app wasn't open on cad-3).
+      Check with `feedback list` on noook after someone sends one.
 
 ## Findings / gotchas
 
