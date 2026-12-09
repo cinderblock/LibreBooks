@@ -4,6 +4,15 @@ Side-issues found while working on something else, each just enough to seed a
 fresh thread. Claim one by marking it `in progress — <thread/branch>` and commit
 that first; remove it (or mark it fixed with the commit) when done.
 
+## CI: `a_connection_error_mid_run_is_reported` fails intermittently on Linux
+
+Seen 2026-12-08 on CI `Rust (ubuntu-latest)` for two commits that changed only
+`plans/` (`2a0c0b9`, run 48179008404; `3eec182`, run 48207523446), while the
+code commits either side passed. `crates/lb-server/tests/import.rs:573`:
+`GET {base}/status?wait=10` after `closeConnection` still returns
+`"running": {"kind":"sync", "phase":"Listing", ...}` instead of `null`. Costs a
+red CI run on unrelated pushes; rerunning the job is the only workaround so far.
+
 ## Playwright: the Report Center scenario failed once under the full suite
 
 Seen 2026-10-22 on `worktree-agent-adcfa6cee1449001f` (web phase F): one full
