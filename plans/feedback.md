@@ -125,9 +125,12 @@ Mine (reversible, say if wrong):
       CLI, minisign-verified): its desktop app now forwards to noook.
 - [x] Weekly triage (Cameron, 2026-12-08): T3 scheduled task "LibreBooks: weekly
       feedback triage" (`scheduled-task:b2ab764e-72ef-4d10-a7cc-9ff5a89f1bae`),
-      Mondays 9:00 AM Pacific, a new thread each run. It fixes easy, obvious
-      items (commit trailer `Fixes-Feedback`, push, resolve) and writes up the
-      rest for Cameron. It never releases or changes infrastructure.
+      Mondays 9:00 AM Pacific, a new thread each run. It watches until 1:00 PM
+      (the accountant works on cad-3 Monday mornings) with a background poll of
+      `feedback list` every 2 minutes, fixes easy, obvious items as they arrive
+      (commit trailer `Fixes-Feedback`, push, resolve), and posts write-ups of
+      the rest for Cameron right away. It never releases or changes
+      infrastructure.
 - [ ] First real item: not yet seen end to end (the app wasn't open on cad-3).
       Check with `feedback list` on noook after someone sends one.
 
